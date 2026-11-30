@@ -462,6 +462,123 @@
 		margin-top: 0.5rem;
 	}
 
+	/* ── Convert flow restyle ─────────────────────────────────────────────
+	   Presentation only: numbered panels, mono eyebrows, a dropzone-style
+	   file input and consistent focus rings. Markup and logic are unchanged. */
+	main {
+		counter-reset: section;
+	}
+
+	.converter-header {
+		border-bottom: none;
+		padding-bottom: 0;
+	}
+	.converter-header::before {
+		content: 'rock-tumbl / convert';
+		display: block;
+		font-family: 'JetBrains Mono', monospace;
+		font-size: 0.7rem;
+		letter-spacing: 0.12em;
+		text-transform: uppercase;
+		color: var(--muted);
+		margin-bottom: 0.75rem;
+	}
+
+	:global(.card-section) {
+		counter-increment: section;
+		position: relative;
+		background: linear-gradient(
+			180deg,
+			color-mix(in srgb, var(--surface-2) 70%, var(--surface)) 0%,
+			var(--surface) 100%
+		);
+		border: 1px solid var(--border);
+		border-radius: 14px;
+		padding: 1.75rem;
+	}
+	:global(.card-section) .section-title::before {
+		content: 'Step ' counter(section, decimal-leading-zero);
+		display: block;
+		font-family: 'JetBrains Mono', monospace;
+		font-size: 0.7rem;
+		font-weight: 500;
+		letter-spacing: 0.12em;
+		text-transform: uppercase;
+		color: var(--accent);
+		margin-bottom: 0.35rem;
+	}
+	:global(.card-section) .section-title {
+		font-size: 1.2rem;
+		letter-spacing: -0.02em;
+	}
+
+	/* Dropzone-style file input with an accent-tinted picker tile. */
+	.field input[type='file'] {
+		padding: 1rem;
+		border: 1px dashed color-mix(in srgb, var(--accent) 45%, var(--border));
+		border-radius: 14px;
+		background: linear-gradient(180deg, var(--accent-glow), transparent), var(--surface-2);
+		color: var(--muted);
+		font-size: 0.875rem;
+		cursor: pointer;
+		transition: border-color 0.15s;
+	}
+	.field input[type='file']:hover {
+		border-color: var(--accent);
+	}
+	.field input[type='file']::file-selector-button {
+		margin-right: 0.75rem;
+		padding: 0.45rem 0.8rem;
+		background: var(--accent-glow);
+		color: var(--accent);
+		border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent);
+		border-radius: 8px;
+		font-family: 'JetBrains Mono', monospace;
+		font-size: 0.75rem;
+		cursor: pointer;
+	}
+
+	.toggle-row {
+		padding: 0.6rem 0.75rem;
+		border: 1px solid var(--border);
+		border-radius: 10px;
+		background: var(--surface-2);
+		cursor: pointer;
+	}
+
+	details {
+		background: var(--surface-2);
+		border: 1px solid var(--border);
+		border-radius: 10px;
+		padding: 0.6rem 0.9rem;
+	}
+	details summary {
+		font-family: 'JetBrains Mono', monospace;
+		font-size: 0.8rem;
+	}
+
+	.field :is(input):focus-visible,
+	:is(a, button, summary, input[type='checkbox']):focus-visible {
+		outline: 2px solid var(--accent);
+		outline-offset: 3px;
+	}
+
+	.auth-input:focus-visible,
+	.btn-auth:focus-visible,
+	.btn-ghost-icon:focus-visible {
+		outline: 2px solid var(--accent);
+		outline-offset: 2px;
+	}
+
+	.btn-primary {
+		margin-top: 0.75rem;
+	}
+	.btn-primary:focus-visible,
+	.btn-secondary:focus-visible {
+		outline: 2px solid var(--accent);
+		outline-offset: 3px;
+	}
+
 	:global(.spin) {
 		animation: spin 0.6s linear infinite;
 	}
