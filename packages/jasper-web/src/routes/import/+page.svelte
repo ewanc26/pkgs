@@ -427,8 +427,8 @@
 	</header>
 
 	<p class="alert alert-info cli-alert" role="note">
-		<strong>Importing a large Instagram archive?</strong> For high-volume imports, we recommend
-		the CLI — it's built to handle the throughput. This web interface is best for smaller imports.
+		<strong>Importing a large Instagram archive?</strong> For high-volume imports, we recommend the CLI
+		— it's built to handle the throughput. This web interface is best for smaller imports.
 	</p>
 
 	<div class="step-viewport">
@@ -445,7 +445,7 @@
 					</div>
 				{:else if step === 0}
 					<div class="card-section">
-						<h2 class="section-title">Sign in</h2>
+						<h2 class="section-title" data-index="01">Sign in</h2>
 						<p class="section-sub" style="margin-bottom: 1.5rem;">
 							Sign in with your AT Protocol identity to import photos.
 						</p>
@@ -468,7 +468,7 @@
 					</div>
 				{:else if step === 1}
 					<div class="card-section">
-						<h2 class="section-title">Choose import type</h2>
+						<h2 class="section-title" data-index="02">Choose import type</h2>
 						{#if profile}
 							<div class="signed-in">
 								{#if profile.avatar}
@@ -571,7 +571,7 @@
 					</div>
 				{:else if step === 2}
 					<div class="card-section">
-						<h2 class="section-title">Upload your export</h2>
+						<h2 class="section-title" data-index="03">Upload your export</h2>
 
 						<div class="upload-mode-selector">
 							<button
@@ -704,8 +704,8 @@
 
 						{#if target === 'grain'}
 							<p class="section-sub">
-								Each Instagram post becomes its own Grain gallery, with the caption as its
-								title and description.
+								Each Instagram post becomes its own Grain gallery, with the caption as its title and
+								description.
 							</p>
 						{/if}
 
@@ -719,7 +719,7 @@
 					</div>
 				{:else if step === 3}
 					<div class="card-section">
-						<h2 class="section-title">{dryRun ? 'Previewing' : 'Importing'}</h2>
+						<h2 class="section-title" data-index="04">{dryRun ? 'Previewing' : 'Importing'}</h2>
 
 						{#if isRunning}
 							<div class="running-indicator">
@@ -787,7 +787,7 @@
 					</div>
 				{:else if step === 4}
 					<div class="card-section">
-						<h2 class="section-title">Organize Existing Photos</h2>
+						<h2 class="section-title" data-index="05">Organize Existing Photos</h2>
 						<p class="section-sub">
 							Photos imported before the gallery fix need to be linked to a gallery to display on
 							Grain.
@@ -847,7 +847,7 @@
 					</div>
 				{:else if step === 5}
 					<div class="card-section">
-						<h2 class="section-title">{dryRun ? 'Previewing' : 'Organizing'}</h2>
+						<h2 class="section-title" data-index="06">{dryRun ? 'Previewing' : 'Organizing'}</h2>
 
 						{#if isRunning}
 							<div class="running-indicator">
@@ -927,24 +927,30 @@
 	}
 
 	header {
-		margin-bottom: 2.5rem;
+		margin-bottom: 2rem;
 		text-align: center;
 	}
 
 	.logo-img {
 		display: block;
-		margin: 0 auto 0.5rem;
+		margin: 0 auto 0.75rem;
+		border-radius: 14px;
 	}
 
 	.tagline {
 		color: var(--muted);
-		font-size: 0.875rem;
+		font-family: 'JetBrains Mono', monospace;
+		font-size: 0.7rem;
+		letter-spacing: 0.1em;
+		text-transform: uppercase;
+		line-height: 1.6;
 		margin: 0;
 	}
 
 	.section-sub {
 		color: var(--muted);
 		font-size: 0.875rem;
+		line-height: 1.5;
 		margin: 0 0 1.5rem 0;
 	}
 
@@ -954,10 +960,17 @@
 		gap: 0.6rem;
 		margin-top: 0.5rem;
 		margin-bottom: 1.5rem;
+		padding: 0.5rem 0.75rem;
+		width: fit-content;
+		max-width: 100%;
+		border: 1px solid var(--border);
+		border-radius: 999px;
+		background: color-mix(in srgb, var(--accent) 7%, transparent);
 	}
 
 	.signed-in-text {
 		white-space: nowrap;
+		font-size: 0.875rem;
 	}
 
 	.avatar {
@@ -974,6 +987,50 @@
 	.step-slide {
 		grid-area: 1 / 1;
 		min-width: 0;
+	}
+
+	.card-section {
+		/* Scoped to this page: the shared card uses 12px and a flat surface. */
+		background: linear-gradient(
+			180deg,
+			color-mix(in srgb, var(--accent) 5%, var(--surface)) 0%,
+			var(--surface) 60%
+		);
+		border: 1px solid var(--border);
+		border-radius: 14px;
+		padding: 2rem;
+		box-shadow:
+			0 1px 0 0 rgba(255, 255, 255, 0.04) inset,
+			0 20px 40px -24px rgba(0, 0, 0, 0.55);
+	}
+
+	/* Numbered section header: mono index, title, and a fading hairline. */
+	.section-title {
+		display: flex;
+		align-items: baseline;
+		gap: 0.75rem;
+		font-size: 1.2rem;
+		font-weight: 500;
+		letter-spacing: -0.02em;
+		color: var(--text);
+		margin: 0 0 0.5rem;
+	}
+	.section-title::before {
+		content: attr(data-index);
+		flex-shrink: 0;
+		font-family: 'JetBrains Mono', monospace;
+		font-size: 0.7rem;
+		font-weight: 500;
+		letter-spacing: 0.1em;
+		color: var(--accent);
+	}
+	.section-title::after {
+		content: '';
+		flex: 1;
+		min-width: 1.5rem;
+		height: 1px;
+		background: linear-gradient(to right, var(--border), transparent);
+		transform: translateY(-0.25rem);
 	}
 
 	.loading-card {
@@ -1005,10 +1062,10 @@
 	}
 
 	.resume-prompt {
-		background: rgba(251, 146, 60, 0.1);
+		background: linear-gradient(180deg, rgba(251, 146, 60, 0.12) 0%, rgba(251, 146, 60, 0.04) 100%);
 		border: 1px solid rgba(251, 146, 60, 0.3);
-		border-radius: 8px;
-		padding: 1rem;
+		border-radius: 14px;
+		padding: 1rem 1.1rem;
 		margin-bottom: 1.5rem;
 	}
 
@@ -1048,10 +1105,14 @@
 		align-items: center;
 		justify-content: space-between;
 		gap: 0.75rem;
-		padding: 0.75rem 1rem;
-		background: var(--bg-secondary);
+		padding: 0.85rem 1rem;
+		background: linear-gradient(
+			180deg,
+			color-mix(in srgb, var(--accent) 5%, var(--surface-2)) 0%,
+			var(--surface-2) 100%
+		);
 		border: 1px solid var(--border);
-		border-radius: 8px;
+		border-radius: 14px;
 	}
 
 	.saved-state-summary {
@@ -1067,7 +1128,8 @@
 	}
 
 	.saved-state-progress {
-		font-size: 0.8rem;
+		font-family: 'JetBrains Mono', monospace;
+		font-size: 0.75rem;
 		color: var(--muted);
 	}
 
@@ -1080,19 +1142,43 @@
 		padding: 0.4rem 0.65rem;
 	}
 
+	/* Choice cards: the icon is the accent-tinted tile (svg element itself). */
 	.choice-card {
-		display: flex;
-		flex-direction: column;
-		gap: 0.25rem;
-		padding: 1.25rem;
-		background: var(--bg-secondary);
+		display: grid;
+		grid-template-columns: auto 1fr;
+		column-gap: 1rem;
+		row-gap: 0.2rem;
+		align-items: center;
+		padding: 1.1rem 1.2rem;
+		background: linear-gradient(
+			180deg,
+			color-mix(in srgb, var(--accent) 5%, var(--surface-2)) 0%,
+			var(--surface-2) 100%
+		);
 		border: 1px solid var(--border);
-		border-radius: 8px;
+		border-radius: 14px;
 		text-align: left;
 		cursor: pointer;
+		color: var(--text);
 		transition:
 			border-color 0.15s,
 			background 0.15s;
+	}
+
+	.choice-card > :global(svg),
+	.upload-mode-btn > :global(svg),
+	.gallery-item > :global(svg) {
+		flex-shrink: 0;
+		box-sizing: content-box;
+		padding: 0.6rem;
+		border-radius: 10px;
+		color: var(--accent);
+		background: color-mix(in srgb, var(--accent) 12%, transparent);
+		border: 1px solid color-mix(in srgb, var(--accent) 28%, transparent);
+	}
+
+	.choice-card > :global(svg) {
+		grid-row: 1 / span 2;
 	}
 
 	.choice-card:hover {
@@ -1108,21 +1194,31 @@
 	.choice-desc {
 		font-size: 0.85rem;
 		color: var(--muted);
+		line-height: 1.45;
 	}
 
 	.file-drop {
 		display: block;
 		padding: 2.5rem;
-		border: 2px dashed var(--border);
-		border-radius: 8px;
+		border: 1px dashed var(--border);
+		border-radius: 14px;
+		background: color-mix(in srgb, var(--accent) 3%, var(--bg));
 		text-align: center;
 		cursor: pointer;
 		margin-bottom: 1rem;
-		transition: border-color 0.15s;
+		transition:
+			border-color 0.15s,
+			background 0.15s;
 	}
 
 	.file-drop:hover {
 		border-color: var(--accent);
+		background: color-mix(in srgb, var(--accent) 7%, var(--bg));
+	}
+
+	.file-drop:focus-within {
+		border-color: var(--accent);
+		box-shadow: 0 0 0 3px var(--accent-glow);
 	}
 
 	.file-drop input {
@@ -1139,7 +1235,9 @@
 
 	.file-name {
 		font-family: 'JetBrains Mono', monospace;
+		font-size: 0.85rem;
 		color: var(--text);
+		overflow-wrap: anywhere;
 	}
 
 	.field {
@@ -1149,20 +1247,34 @@
 
 	.field-label {
 		display: block;
-		font-size: 0.85rem;
+		font-family: 'JetBrains Mono', monospace;
+		font-size: 0.7rem;
 		font-weight: 500;
-		margin-bottom: 0.25rem;
+		letter-spacing: 0.1em;
+		text-transform: uppercase;
+		color: var(--accent);
+		margin-bottom: 0.4rem;
 	}
 
 	.field input[type='text'],
 	.field input[type='number'] {
 		width: 100%;
 		padding: 0.6rem 0.75rem;
-		border-radius: 6px;
+		border-radius: 10px;
 		border: 1px solid var(--border);
 		background: var(--bg);
 		color: var(--text);
 		font-size: 1rem;
+		transition:
+			border-color 0.15s,
+			box-shadow 0.15s;
+	}
+
+	.field input[type='text']:focus,
+	.field input[type='number']:focus {
+		outline: none;
+		border-color: var(--accent);
+		box-shadow: 0 0 0 3px var(--accent-glow);
 	}
 
 	.field input[type='number'] {
@@ -1172,8 +1284,9 @@
 	.field-hint {
 		display: block;
 		font-size: 0.8rem;
+		line-height: 1.45;
 		color: var(--muted);
-		margin-top: 0.25rem;
+		margin-top: 0.3rem;
 	}
 
 	.upload-mode-selector {
@@ -1187,11 +1300,15 @@
 		display: flex;
 		align-items: center;
 		justify-content: center;
-		gap: 0.5rem;
-		padding: 0.75rem 1rem;
-		background: var(--bg-secondary);
+		gap: 0.6rem;
+		padding: 0.7rem 1rem;
+		background: linear-gradient(
+			180deg,
+			color-mix(in srgb, var(--accent) 5%, var(--surface-2)) 0%,
+			var(--surface-2) 100%
+		);
 		border: 1px solid var(--border);
-		border-radius: 6px;
+		border-radius: 14px;
 		cursor: pointer;
 		font-size: 0.9rem;
 		color: var(--text);
@@ -1208,20 +1325,33 @@
 	.upload-mode-btn.selected {
 		border-color: var(--accent);
 		background: var(--bg-hover);
+		box-shadow: inset 0 0 0 1px var(--accent);
 	}
 
 	.checkbox-line {
 		display: flex;
 		align-items: center;
-		gap: 0.5rem;
+		gap: 0.6rem;
 		margin: 1rem 0;
 		cursor: pointer;
 	}
 
+	.checkbox-line input[type='checkbox'] {
+		accent-color: var(--accent);
+		width: 1rem;
+		height: 1rem;
+		margin: 0;
+	}
+
+	/* Mono uppercase eyebrow for sub-groups inside a step. */
 	.subsection-title {
-		font-size: 1rem;
-		font-weight: 600;
-		margin: 1.5rem 0 0.5rem;
+		font-family: 'JetBrains Mono', monospace;
+		font-size: 0.7rem;
+		font-weight: 500;
+		letter-spacing: 0.1em;
+		text-transform: uppercase;
+		color: var(--accent);
+		margin: 1.75rem 0 0.6rem;
 	}
 
 	.target-selector {
@@ -1235,10 +1365,10 @@
 		display: flex;
 		flex-direction: column;
 		gap: 0.15rem;
-		padding: 0.75rem 1rem;
-		background: var(--bg-secondary);
+		padding: 0.8rem 1rem;
+		background: var(--surface-2);
 		border: 1px solid var(--border);
-		border-radius: 6px;
+		border-radius: 14px;
 		cursor: pointer;
 		text-align: left;
 		transition:
@@ -1254,6 +1384,7 @@
 	.target-option.selected {
 		border-color: var(--accent);
 		background: var(--bg-hover);
+		box-shadow: inset 0 0 0 1px var(--accent);
 	}
 
 	.target-name {
@@ -1263,6 +1394,7 @@
 
 	.target-desc {
 		font-size: 0.8rem;
+		line-height: 1.4;
 		color: var(--muted);
 	}
 
@@ -1276,13 +1408,16 @@
 	.gallery-item {
 		display: flex;
 		align-items: center;
-		gap: 0.5rem;
-		padding: 0.75rem 1rem;
-		background: var(--bg-secondary);
+		gap: 0.6rem;
+		padding: 0.65rem 0.9rem;
+		background: var(--surface-2);
 		border: 1px solid var(--border);
-		border-radius: 6px;
+		border-radius: 14px;
+		color: var(--text);
 		cursor: pointer;
-		transition: border-color 0.15s;
+		transition:
+			border-color 0.15s,
+			background 0.15s;
 	}
 
 	.gallery-item:hover {
@@ -1292,6 +1427,7 @@
 	.gallery-item.selected {
 		border-color: var(--accent);
 		background: var(--bg-hover);
+		box-shadow: inset 0 0 0 1px var(--accent);
 	}
 
 	.gallery-title {
@@ -1326,40 +1462,57 @@
 		display: flex;
 		flex-direction: column;
 		align-items: center;
-		gap: 0.5rem;
+		gap: 0.6rem;
+		padding: 1.25rem 1rem;
 		color: var(--accent);
 		margin-bottom: 1rem;
+		border: 1px solid color-mix(in srgb, var(--accent) 25%, transparent);
+		border-radius: 14px;
+		background: color-mix(in srgb, var(--accent) 6%, transparent);
 	}
 
 	.progress-bar {
 		width: 100%;
-		height: 4px;
+		height: 6px;
 		background: var(--border);
-		border-radius: 2px;
+		border-radius: 999px;
 		overflow: hidden;
 	}
 
 	.progress-fill {
 		height: 100%;
 		background: var(--accent);
+		border-radius: 999px;
 		transition: width 0.3s ease;
 	}
 
 	.progress-text {
-		font-size: 0.8rem;
+		font-size: 0.75rem;
 		font-family: 'JetBrains Mono', monospace;
+		color: var(--text);
 	}
 
 	.logs {
 		font-family: 'JetBrains Mono', monospace;
-		font-size: 0.8rem;
+		font-size: 0.78rem;
 		line-height: 1.6;
 		margin-bottom: 1rem;
+		padding: 0.6rem 0.9rem;
+		max-height: 18rem;
+		overflow-y: auto;
+		background: var(--bg);
+		border: 1px solid var(--border);
+		border-radius: 14px;
+		overflow-wrap: anywhere;
+	}
+
+	.logs:empty {
+		display: none;
 	}
 
 	.logs p {
 		margin: 0;
-		padding: 0.25rem 0;
+		padding: 0.2rem 0;
 	}
 
 	.log-info {
@@ -1380,13 +1533,14 @@
 	}
 
 	.alert {
-		padding: 0.75rem 1rem;
-		border-radius: 6px;
+		padding: 0.8rem 1rem;
+		border-radius: 14px;
 		font-size: 0.9rem;
+		line-height: 1.5;
 	}
 
 	.alert-info {
-		background: var(--bg-secondary);
+		background: var(--surface-2);
 		border: 1px solid var(--border);
 	}
 	.cli-alert {
@@ -1414,9 +1568,22 @@
 		color: #ef4444;
 	}
 
+	/* Keyboard focus: a clear accent ring on every control in the flow. */
+	:where(button, a, input, label):focus-visible {
+		outline: 2px solid var(--accent);
+		outline-offset: 2px;
+	}
+
+	.field input:focus-visible,
+	.checkbox-line input:focus-visible {
+		outline-offset: 0;
+	}
+
 	footer {
 		text-align: center;
-		font-size: 0.78rem;
+		font-family: 'JetBrains Mono', monospace;
+		font-size: 0.72rem;
+		letter-spacing: 0.04em;
 		color: var(--muted);
 		margin-top: 2rem;
 	}
@@ -1442,6 +1609,10 @@
 			padding: 2rem 1rem 4rem;
 		}
 
+		.card-section {
+			padding: 1.25rem;
+		}
+
 		.signed-in-text {
 			white-space: normal;
 		}
@@ -1464,6 +1635,10 @@
 
 		.file-drop {
 			padding: 1.75rem 1rem;
+		}
+
+		.choice-card {
+			padding: 1rem;
 		}
 	}
 </style>
