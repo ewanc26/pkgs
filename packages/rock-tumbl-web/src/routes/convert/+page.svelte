@@ -141,13 +141,8 @@
 				await logToolkitUse(count);
 			}
 		} catch (err) {
+			// Shown once, inline: it persists until the next attempt or Clear.
 			errorMsg = err instanceof Error ? err.message : 'Conversion failed';
-			showNotice = true;
-			noticeText = errorMsg;
-			noticeType = 'error';
-			setTimeout(() => {
-				showNotice = false;
-			}, 5000);
 		} finally {
 			uploading = false;
 		}
@@ -235,13 +230,17 @@
 	{/if}
 
 	{#if showNotice}
-		<div class="alert {noticeType === 'error' ? 'alert-error' : 'alert-info'}" aria-live="polite" role="alert">
+		<div
+			class="alert status-alert {noticeType === 'error' ? 'alert-error' : 'alert-info'}"
+			aria-live="polite"
+			role="alert"
+		>
 			{noticeText}
 		</div>
 	{/if}
 
 	{#if errorMsg}
-		<div class="alert alert-error">
+		<div class="alert alert-error status-alert" role="alert">
 			<p>{errorMsg}</p>
 		</div>
 	{/if}
@@ -315,7 +314,7 @@
 	</details>
 
 	{#if result}
-		<div class="card-section">
+		<div class="card-section results-card">
 			<h2 class="section-title">Results</h2>
 			<p class="section-sub">
 				<strong>{result.documents?.length ?? 0}</strong> document(s) converted{#if result.skipped},
@@ -398,7 +397,7 @@
 		color: var(--text);
 		font-size: 1rem;
 		font-family: 'JetBrains Mono', monospace;
-		width: 11rem;
+		width: 13rem;
 		max-width: 100%;
 		transition: border-color 0.15s;
 	}
@@ -429,6 +428,14 @@
 	}
 	.auth-hint {
 		margin-bottom: 1.25rem;
+	}
+	/* Notice/error/done alerts sit above the step cards: match the 1rem gap
+	   used by the other alerts so they don't butt against the card edge. */
+	.status-alert {
+		margin-bottom: 1rem;
+	}
+	.results-card {
+		margin-bottom: 1.5rem;
 	}
 	.auth-hint a {
 		color: var(--accent);
