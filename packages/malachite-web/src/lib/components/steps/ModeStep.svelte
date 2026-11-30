@@ -68,7 +68,15 @@
   .mode-title { font-size: 0.95rem; font-weight: 600; letter-spacing: -0.01em; color: var(--text); }
   .mode-desc  { font-size: 0.78rem; color: var(--muted); line-height: 1.5; }
 
-  @media (max-width: 480px) {
+  /* Nine modes: two columns on narrow screens, where an odd count would leave
+     the last card alone. The final card spans both columns there. Wider screens
+     use three columns, which divides nine evenly. */
+  @media (max-width: 767px) {
     .mode-grid { grid-template-columns: 1fr 1fr; }
+    .mode-card:last-child:nth-child(odd) { grid-column: 1 / -1; }
+  }
+
+  @media (min-width: 768px) {
+    .mode-grid { grid-template-columns: repeat(3, 1fr); }
   }
 </style>
