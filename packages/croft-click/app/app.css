@@ -1,0 +1,182 @@
+/* ── croft.click design system ─────────────────────────────────────────
+   Near-black ink with a cool indigo signal colour. Warm stone text keeps
+   the copy easy on the eye. Each tool supplies its own accent inline
+   (style="--accent: …") and every accent-driven surface reads from it.
+   Tokens live in @theme so utilities (bg-surface, text-muted…) and plain
+   CSS share one source.
+   ────────────────────────────────────────────────────────────────────── */
+
+@import 'tailwindcss';
+
+@theme {
+	--color-bg: #06080d;
+	--color-surface: #0b0e16;
+	--color-surface-2: #131726;
+	--color-line: #1e2336;
+	--color-text: #f5f5f4;
+	--color-muted: #a09b95;
+	--color-faint: #6e6862;
+
+	--color-accent: #7b8cf7;
+	--color-accent-bright: #a5b1ff;
+	--color-accent-glow: rgb(123 140 247 / 0.16);
+
+	--font-sans: 'Inter', system-ui, -apple-system, sans-serif;
+	--font-mono: 'JetBrains Mono', ui-monospace, monospace;
+	--font-display: 'Inter', system-ui, sans-serif;
+
+	--radius-panel: 18px;
+	--radius-tile: 12px;
+}
+
+@layer base {
+	html {
+		background: var(--color-bg);
+		color: var(--color-text);
+		color-scheme: dark;
+	}
+
+	body {
+		margin: 0;
+		min-height: 100vh;
+		font-family: var(--font-sans);
+		-webkit-font-smoothing: antialiased;
+		/* Faint engineering grid, fading out below the hero. */
+		background-image:
+			linear-gradient(to right, rgb(255 255 255 / 0.025) 1px, transparent 1px),
+			linear-gradient(to bottom, rgb(255 255 255 / 0.025) 1px, transparent 1px);
+		background-size: 56px 56px;
+		background-attachment: fixed;
+	}
+
+	a {
+		color: inherit;
+		text-decoration: none;
+	}
+
+	:focus-visible {
+		outline: 2px solid var(--accent, var(--color-accent));
+		outline-offset: 3px;
+		border-radius: 6px;
+	}
+
+	::selection {
+		background: color-mix(in srgb, var(--color-accent) 40%, transparent);
+	}
+}
+
+/* Surfaces ────────────────────────────────────────────────────────────── */
+
+.panel {
+	background: linear-gradient(180deg, var(--color-surface-2) 0%, var(--color-surface) 60%);
+	border: 1px solid var(--color-line);
+	border-radius: var(--radius-panel);
+	box-shadow:
+		0 1px 0 0 rgb(255 255 255 / 0.04) inset,
+		0 30px 60px -40px rgb(0 0 0 / 0.9);
+}
+
+.eyebrow {
+	font-family: var(--font-mono);
+	font-size: 0.7rem;
+	letter-spacing: 0.16em;
+	text-transform: uppercase;
+	color: var(--color-muted);
+}
+
+.stat-number {
+	font-variant-numeric: tabular-nums;
+	letter-spacing: -0.035em;
+	line-height: 1;
+}
+
+/* Motion ──────────────────────────────────────────────────────────────── */
+
+@keyframes spin {
+	to {
+		transform: rotate(360deg);
+	}
+}
+
+@keyframes loading-slide {
+	0% {
+		transform: translateX(-100%);
+	}
+	100% {
+		transform: translateX(333%);
+	}
+}
+
+@keyframes pulse-dot {
+	0%,
+	100% {
+		box-shadow: 0 0 0 0 rgb(123 140 247 / 0.6);
+	}
+	50% {
+		box-shadow: 0 0 0 6px rgb(123 140 247 / 0);
+	}
+}
+
+.spin {
+	animation: spin 0.8s linear infinite;
+}
+
+.live-dot {
+	animation: pulse-dot 2s ease-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	*,
+	*::before,
+	*::after {
+		animation-duration: 0.01ms !important;
+		animation-iteration-count: 1 !important;
+		transition-duration: 0.01ms !important;
+		scroll-behavior: auto !important;
+	}
+}
+
+/* PairingGraph ────────────────────────────────────────────────────────── */
+
+.graph-container {
+	width: 100%;
+	padding: 1rem;
+	overflow: hidden;
+	user-select: none;
+}
+
+.pairing-graph svg {
+	display: block;
+	width: 100%;
+	height: auto;
+	touch-action: none;
+	cursor: grab;
+}
+
+.pairing-graph svg.panning {
+	cursor: grabbing;
+}
+
+.pairing-graph svg a {
+	cursor: pointer;
+}
+
+.pairing-graph svg a .node-circle {
+	transition:
+		fill-opacity 0.15s,
+		stroke-opacity 0.15s,
+		stroke-width 0.15s;
+}
+
+.pairing-graph svg a:hover .node-circle {
+	fill-opacity: 0.32;
+	stroke-opacity: 0.9;
+}
+
+.pairing-graph svg a:focus .node-circle,
+.pairing-graph svg a:focus-visible .node-circle {
+	fill-opacity: 0.35;
+	stroke-opacity: 1;
+	stroke-width: 2.5px;
+	outline: none;
+}

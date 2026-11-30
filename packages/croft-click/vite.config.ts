@@ -1,20 +1,16 @@
-import adapter from '@sveltejs/adapter-vercel';
-import tailwindcss from '@tailwindcss/vite';
-import { sveltekit } from '@sveltejs/kit/vite';
-import { defineConfig } from 'vite';
+import { reactRouter } from "@react-router/dev/vite";
+import tailwindcss from "@tailwindcss/vite";
+import { defineConfig } from "vite";
 
 export default defineConfig({
-	plugins: [tailwindcss(), sveltekit({
-			alias: { $lib: 'src/lib' },
-			adapter: adapter({ runtime: 'nodejs22.x' })
-		})],
+	plugins: [tailwindcss(), reactRouter()],
 
 	server: {
-		host: '127.0.0.1',
-		port: 5175
+		host: "127.0.0.1",
+		port: 5175,
 	},
 
 	build: {
-		target: 'es2022'
-	}
+		target: "es2022",
+	},
 });
