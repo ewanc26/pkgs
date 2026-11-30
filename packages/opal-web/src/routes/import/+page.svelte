@@ -230,7 +230,7 @@
 			>
 				{#if step === 0}
 					<!-- Platform selection -->
-					<section class="step">
+					<section class="step" data-step="01">
 						<h2>Choose a platform</h2>
 						<p class="step-desc">Where are your posts coming from?</p>
 						<div class="platform-grid">
@@ -254,7 +254,7 @@
 					</section>
 				{:else if step === 1}
 					<!-- Auth -->
-					<section class="step">
+					<section class="step" data-step="02">
 						<h2>Sign in with ATProto</h2>
 						<p class="step-desc">Enter your Bluesky handle to authenticate. Nothing is stored.</p>
 						<div class="auth-form">
@@ -278,7 +278,7 @@
 					</section>
 				{:else if step === 2}
 					<!-- File upload -->
-					<section class="step">
+					<section class="step" data-step="03">
 						<h2>Upload your export</h2>
 						<p class="step-desc">
 							{#if platform === 'twitter'}
@@ -311,7 +311,7 @@
 					</section>
 				{:else if step === 3}
 					<!-- Review & import -->
-					<section class="step">
+					<section class="step" data-step="04">
 						<h2>Review posts</h2>
 						{#if convertResult}
 							<p class="step-desc">
@@ -361,7 +361,7 @@
 					</section>
 				{:else if step === 4}
 					<!-- Running -->
-					<section class="step">
+					<section class="step" data-step="05">
 						<h2>{isRunning ? (dryRun ? 'Previewing…' : 'Importing…') : 'Done'}</h2>
 						{#if progress}
 							<div class="progress-bar">
@@ -426,7 +426,7 @@
 	}
 
 	header {
-		margin-bottom: 2.5rem;
+		margin-bottom: 2rem;
 		text-align: center;
 	}
 
@@ -443,7 +443,8 @@
 
 	.cli-note {
 		border: 1px solid var(--border);
-		border-radius: 8px;
+		border-radius: 14px;
+		background: linear-gradient(160deg, var(--surface) 0%, var(--surface-2) 100%);
 		color: var(--muted);
 		font-size: 0.9rem;
 		margin-bottom: 1.5rem;
@@ -461,6 +462,25 @@
 	.step-slide {
 		grid-area: 1 / 1;
 		min-width: 0;
+	}
+
+	/* Numbered section panel: mono eyebrow above the heading. */
+	.step {
+		border: 1px solid var(--border);
+		border-radius: 14px;
+		background: linear-gradient(160deg, var(--surface) 0%, var(--surface-2) 100%);
+		padding: 1.5rem;
+	}
+
+	.step::before {
+		content: 'Step ' attr(data-step);
+		display: block;
+		color: var(--accent);
+		font-family: var(--font-mono, monospace);
+		font-size: 0.7rem;
+		letter-spacing: 0.12em;
+		text-transform: uppercase;
+		margin-bottom: 0.5rem;
 	}
 
 	.step h2 {
@@ -483,18 +503,20 @@
 	.platform-btn {
 		display: flex;
 		flex-direction: column;
-		align-items: center;
-		padding: 1.25rem 1rem;
+		align-items: flex-start;
+		padding: 1rem 1.1rem;
 		border: 1px solid var(--border);
-		border-radius: 4px;
-		background: var(--surface-0);
+		border-radius: 14px;
+		background: var(--surface);
+		color: var(--text);
+		text-align: left;
 		cursor: pointer;
 		transition: border-color 0.15s, background 0.15s;
 	}
 
 	.platform-btn:hover {
 		border-color: var(--accent);
-		background: var(--surface-1);
+		background: var(--surface-2);
 	}
 
 	.platform-name {
@@ -503,7 +525,10 @@
 	}
 
 	.platform-desc {
-		font-size: 0.8rem;
+		font-family: var(--font-mono, monospace);
+		font-size: 0.7rem;
+		letter-spacing: 0.06em;
+		text-transform: uppercase;
 		color: var(--muted);
 	}
 
@@ -522,9 +547,9 @@
 		flex: 1;
 		min-width: 0;
 		padding: 0.5rem 0.75rem;
-		background: var(--surface-0);
+		background: var(--surface);
 		border: 1px solid var(--border);
-		border-radius: 4px;
+		border-radius: 10px;
 		color: var(--text);
 		font-size: 1rem;
 	}
@@ -532,6 +557,16 @@
 	.handle-input:focus {
 		outline: none;
 		border-color: var(--accent);
+		box-shadow: 0 0 0 3px var(--accent-glow);
+	}
+
+	.btn-primary:focus-visible,
+	.btn-secondary:focus-visible,
+	.platform-btn:focus-visible,
+	.toggle-row input:focus-visible,
+	footer a:focus-visible {
+		outline: 2px solid var(--accent);
+		outline-offset: 2px;
 	}
 
 	.step-actions {
@@ -553,9 +588,14 @@
 		background: var(--accent);
 		color: var(--base);
 		border: none;
-		border-radius: 4px;
+		border-radius: 10px;
 		cursor: pointer;
 		font-weight: 600;
+		transition: box-shadow 0.15s, opacity 0.15s;
+	}
+
+	.btn-primary:hover:not(:disabled) {
+		box-shadow: 0 8px 24px -8px var(--accent-glow);
 	}
 
 	.btn-primary:disabled {
@@ -568,23 +608,42 @@
 		background: transparent;
 		color: var(--text);
 		border: 1px solid var(--border);
-		border-radius: 4px;
+		border-radius: 10px;
 		cursor: pointer;
+		transition: border-color 0.15s, color 0.15s;
+	}
+
+	.btn-secondary:hover:not(:disabled) {
+		border-color: var(--accent);
+		color: var(--accent);
+	}
+
+	.btn-secondary:disabled {
+		opacity: 0.5;
+		cursor: not-allowed;
 	}
 
 	.file-drop {
 		display: block;
-		border: 2px dashed var(--border);
-		border-radius: 4px;
+		border: 1px dashed var(--border);
+		border-radius: 14px;
+		background: var(--surface);
 		padding: 2rem;
 		text-align: center;
 		margin-bottom: 1rem;
 		cursor: pointer;
-		transition: border-color 0.15s;
+		transition: border-color 0.15s, background 0.15s;
 	}
 
-	.file-drop:hover {
+	.file-drop:hover,
+	.file-drop:focus-within {
 		border-color: var(--accent);
+		background: var(--surface-2);
+	}
+
+	.file-drop:focus-within {
+		outline: 2px solid var(--accent);
+		outline-offset: 2px;
 	}
 
 	.file-drop input {
@@ -600,7 +659,8 @@
 		max-height: 400px;
 		overflow-y: auto;
 		border: 1px solid var(--border);
-		border-radius: 4px;
+		border-radius: 14px;
+		background: var(--surface);
 		margin-bottom: 1rem;
 	}
 
@@ -613,6 +673,10 @@
 		font-size: 0.85rem;
 	}
 
+	.post-item:last-child {
+		border-bottom: none;
+	}
+
 	.post-text {
 		flex: 1;
 		overflow: hidden;
@@ -622,14 +686,25 @@
 
 	.post-date {
 		color: var(--muted);
-		font-size: 0.75rem;
+		font-family: var(--font-mono, monospace);
+		font-size: 0.7rem;
+		letter-spacing: 0.04em;
 		white-space: nowrap;
+	}
+
+	.toggle-row {
+		display: flex;
+		align-items: center;
+		gap: 0.5rem;
+		font-size: 0.85rem;
+		color: var(--muted);
 	}
 
 	.progress-bar {
 		height: 6px;
-		background: var(--surface-1);
-		border-radius: 3px;
+		background: var(--surface-2);
+		border: 1px solid var(--border);
+		border-radius: 999px;
 		overflow: hidden;
 		margin-bottom: 0.5rem;
 	}
@@ -641,7 +716,9 @@
 	}
 
 	.progress-text {
-		font-size: 0.8rem;
+		font-family: var(--font-mono, monospace);
+		font-size: 0.7rem;
+		letter-spacing: 0.06em;
 		color: var(--muted);
 		margin-bottom: 1rem;
 	}
@@ -696,6 +773,10 @@
 	@media (max-width: 480px) {
 		main {
 			padding: 2rem 1rem 4rem;
+		}
+
+		.step {
+			padding: 1.1rem;
 		}
 
 		.platform-grid {
