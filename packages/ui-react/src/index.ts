@@ -10,3 +10,4 @@ export { LinkCard, type LinkCardProps, type LinkCardBadge } from "./LinkCard";
 export { PostCard, type PostCardProps } from "./PostCard";
 export { ProfileCard, type ProfileCardProps } from "./ProfileCard";
 export type { StandardSiteDocument, ProfileData } from "./types";
+export { mockDocuments, mockProfile, mockProfileBare, mockDocumentStates } from "./fixtures";

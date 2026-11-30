@@ -69,22 +69,16 @@ describe("ui-react smoke", () => {
 	});
 });
 
-import { DocumentCard, LinkCard, PostCard, ProfileCard } from "./index";
+import { DocumentCard, LinkCard, PostCard, ProfileCard, mockDocuments, mockProfile, mockProfileBare } from "./index";
 
 describe("ui-react content cards", () => {
-	const doc = {
-		title: "Hello",
-		url: "https://example.com/p",
-		publishedAt: "2026-01-02T00:00:00Z",
-		publicationName: "Pub",
-		tags: ["a"],
-	};
+	const doc = mockDocuments[0];
 
 	it("renders a document card with its publication and date", () => {
 		const html = renderToString(<DocumentCard document={doc} locale="en-GB" />);
-		expect(html).toContain("Hello");
-		expect(html).toContain("Pub");
-		expect(html).toContain('href="https://example.com/p"');
+		expect(html).toContain(doc.title);
+		expect(html).toContain(doc.publicationName ?? "");
+		expect(html).toContain(`href="${doc.url}"`);
 	});
 
 	it("renders the post list, empty state and skeleton", () => {
@@ -100,12 +94,11 @@ describe("ui-react content cards", () => {
 
 	it("renders a profile card with compact stats and the handle", () => {
 		const html = renderToString(
-			<ProfileCard
-				profile={{ did: "did:plc:x", handle: "ewan.test", postsCount: 1200, followersCount: 3, followsCount: 4 }}
-				locale="en-GB"
-			/>,
+			<ProfileCard profile={mockProfile} locale="en-GB" />,
 		);
-		expect(html).toContain("@ewan.test");
+		expect(html).toContain(`@${mockProfile.handle}`);
 		expect(html).toMatch(/1\.2k/i);
+		const bare = renderToString(<ProfileCard profile={mockProfileBare} locale="en-GB" />);
+		expect(bare).toContain(`@${mockProfileBare.handle}`);
 	});
 });

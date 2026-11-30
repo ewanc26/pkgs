@@ -9,3 +9,9 @@
 - Components must render under `react-dom/server`. Keep browser-only work inside effects.
 - Run `pnpm check && pnpm test` after changes. `src/smoke.test.tsx` renders every export.
 - Do not publish. The package is `private: true`.
+
+## Shared fixtures
+
+- `src/fixtures.ts` holds shared sample data for previews, tests and mock UI states: documents, profiles and the loading/empty/populated document states.
+- All fixture data is fabricated (`example.com` URLs, `did:plc:mock-*` identifiers). Never replace it with real account data.
+- Import these from the package root (`mockDocuments`, `mockProfile`, `mockProfileBare`, `mockDocumentStates`).
