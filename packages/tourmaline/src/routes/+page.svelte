@@ -293,8 +293,8 @@
 		<button type="submit" class="btn-primary" disabled={loading}>
 			{loading ? "Analysing..." : "Analyse"}
 		</button>
-		<!-- Rendered in the form's grid flow, below the input row, so the list
-		     takes its own space instead of overlapping the caption beneath. -->
+		<!-- Absolutely positioned against the form (see .suggestions), so it
+		     overlays the content below rather than shifting it. -->
 		{#if showSuggestions && suggestions.length > 0}
 			<ul class="suggestions" role="listbox">
 				{#each suggestions as actor, i (actor.did)}
@@ -396,28 +396,24 @@
 	scrobbles -- genres, moods, eras, obscurity, and a personality archetype.
 {/snippet}
 
-<!-- The shared hero glow (landing-ui .hero::before) is 130% of the hero width,
-     so on narrow screens it runs past the viewport edge. Clipping on x here
-     stops that from creating a horizontal scrollbar; y stays unclipped. -->
-<div class="home">
-	<LandingPage
-		name="tourmaline"
-		logo="/logo.svg"
-		eyebrow="Open source | No sign-in needed"
-		heading={headingSnippet}
-		sub={subSnippet}
-		githubUrl="https://github.com/ewanc26/pkgs/tree/main/packages/tourmaline"
-		{features}
-		{steps}
-		{siblings}
-		{heroAction}
-		{ctaAction}
-	/>
-</div>
+<LandingPage
+	name="tourmaline"
+	logo="/logo.svg"
+	eyebrow="Open source | No sign-in needed"
+	heading={headingSnippet}
+	sub={subSnippet}
+	githubUrl="https://github.com/ewanc26/pkgs/tree/main/packages/tourmaline"
+	{features}
+	{steps}
+	{siblings}
+	{heroAction}
+	{ctaAction}
+/>
 
 <style>
 	/* ── Search form ──────────────────────────────────────────────────────── */
 	.search-form {
+		position: relative;
 		display: grid;
 		grid-template-columns: minmax(0, 1fr) auto;
 		gap: 0.75rem;
@@ -470,11 +466,14 @@
 		pointer-events: none;
 	}
 
-	/* Suggestions list: in-flow block spanning the whole search row, so it
-	   pushes the hero caption down rather than covering it. */
+	/* Suggestions list: absolutely positioned below the search row so it
+	   overlays the content underneath instead of pushing it down. */
 	.suggestions {
-		grid-column: 1 / -1;
-		margin-top: 0.25rem;
+		position: absolute;
+		top: calc(100% + 0.5rem);
+		left: 0;
+		right: 0;
+		z-index: 50;
 		background: linear-gradient(180deg, var(--surface-2) 0%, var(--surface) 100%);
 		border: 1px solid var(--border);
 		border-radius: 14px;
@@ -610,10 +609,6 @@
 		line-height: 1.5;
 		max-width: 540px;
 		margin: 0 auto;
-	}
-
-	.home {
-		overflow-x: clip;
 	}
 
 	/* ── Responsive ──────────────────────────────────────────────────────── */
