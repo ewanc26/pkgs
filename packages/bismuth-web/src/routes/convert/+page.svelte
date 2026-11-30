@@ -971,7 +971,7 @@
 	.drop-overlay {
 		position: absolute;
 		inset: 0;
-		background: color-mix(in srgb, var(--surface-2) 96%, transparent);
+		background: var(--surface-2);
 		border: 2px dashed var(--accent);
 		border-radius: 14px;
 		display: flex;
