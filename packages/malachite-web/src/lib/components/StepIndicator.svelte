@@ -34,33 +34,40 @@
 </nav>
 
 <style>
+  /* A segmented progress track: pills for each step, joined by a rail. */
   .steps {
     display: flex;
     align-items: center;
     justify-content: center;
-    margin-bottom: 2rem;
+    gap: 0;
+    margin: 0 auto 2.25rem;
+    padding: 0.5rem 0.75rem;
+    max-width: 40rem;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--surface) 80%, transparent);
   }
 
   .step-item {
     display: flex;
-    flex-direction: column;
     align-items: center;
-    gap: 0.25rem;
+    gap: 0.5rem;
     flex-shrink: 0;
+    padding: 0.25rem 0.4rem;
   }
 
   .step-dot {
-    width: 28px;
-    height: 28px;
+    width: 26px;
+    height: 26px;
     border-radius: 50%;
     display: flex;
     align-items: center;
     justify-content: center;
-    font-size: 0.75rem;
+    font-size: 0.7rem;
     font-family: 'JetBrains Mono', monospace;
     font-weight: 500;
-    border: 1.5px solid var(--border);
-    background: var(--surface);
+    border: 1px solid var(--border);
+    background: var(--bg);
     color: var(--muted);
     transition: all 0.2s;
     overflow: hidden;
@@ -72,31 +79,34 @@
     justify-content: center;
   }
 
-  .step-item.done .step-dot  { background: var(--accent); border-color: var(--accent); color: #000; }
-  .step-item.active .step-dot { border-color: var(--accent); color: var(--accent); box-shadow: 0 0 0 3px var(--accent-glow); }
+  .step-item.done .step-dot  { background: var(--accent); border-color: var(--accent); color: var(--bg); }
+  .step-item.active .step-dot { border-color: var(--accent); color: var(--accent); box-shadow: 0 0 0 4px var(--accent-glow); }
 
   .step-label {
-    font-size: 0.65rem;
+    font-size: 0.68rem;
     color: var(--muted);
     text-transform: uppercase;
-    letter-spacing: 0.06em;
+    font-family: 'JetBrains Mono', monospace;
+    letter-spacing: 0.1em;
     white-space: nowrap;
   }
 
-  .step-item.active .step-label { color: var(--accent); }
+  .step-item.active .step-label { color: var(--text); }
+  .step-item.done .step-label { color: var(--accent); }
 
   .step-line {
     flex: 1;
-    height: 1.5px;
+    height: 1px;
     background: var(--border);
-    margin: 0 4px 18px;
-    min-width: 16px;
+    margin: 0 0.35rem;
+    min-width: 12px;
     transition: background 0.2s;
   }
 
   .step-line.done { background: var(--accent); }
 
   @media (max-width: 480px) {
+    .steps { padding: 0.4rem 0.5rem; }
     .step-label { display: none; }
   }
 </style>

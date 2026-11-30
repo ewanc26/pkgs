@@ -27,6 +27,7 @@
 
 <section class="card-section">
   <button class="back-btn inline-flex items-center gap-1" onclick={onback}><ArrowLeft size={13} /> Back</button>
+  <p class="eyebrow">03 · Options</p>
   <h2 class="section-title">{mode === 'deduplicate' ? 'Deduplication options' : mode === 'polish' ? 'Polish options' : 'Import options'}</h2>
 
   {#if mode === 'polish'}
@@ -223,11 +224,26 @@
   }
 
   .toggle.on { background: var(--accent); border-color: var(--accent); }
-  .toggle.on .toggle-thumb { transform: translateX(18px); background: #000; }
+  .toggle.on .toggle-thumb { transform: translateX(18px); background: var(--bg); }
+  .toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
   .polish-note { margin-bottom: 0.5rem; }
-  .danger-zone { margin-top: 1rem; padding: 0 0.75rem; border: 1px solid var(--border); border-radius: 0.5rem; background: var(--surface); }
-  .danger-heading { padding-top: 0.75rem; color: var(--warn); font-size: 0.8rem; font-weight: 600; }
+  .danger-zone {
+    margin-top: 1rem;
+    padding: 0 1rem;
+    border: 1px solid color-mix(in srgb, var(--warn) 30%, var(--border));
+    border-radius: 14px;
+    background: linear-gradient(180deg, var(--surface-2), var(--surface));
+  }
+  .danger-heading {
+    padding-top: 0.85rem;
+    color: var(--warn);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.68rem;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    font-weight: 500;
+  }
   .danger-row { border-bottom: none; }
   .danger-toggle.on { background: var(--warn); border-color: var(--warn); }
   .danger-warning { padding: 0 0 0.75rem; color: var(--warn); font-size: 0.75rem; line-height: 1.4; }

@@ -39,3 +39,48 @@
   --color-error: var(--error);
   --color-warn: var(--warn);
 }
+
+/* ── Import wizard: shared panel, eyebrow and focus styles ─────────────────
+   Presentation only. Refines the shared landing-ui card and button rules for
+   the import steps; accent variables stay per app. */
+.card-section {
+  border-radius: 14px;
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--surface-2) 45%, var(--surface)),
+    var(--surface)
+  );
+}
+
+.eyebrow {
+  display: block;
+  margin: 0 0 0.45rem;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.68rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
+.btn-primary {
+  border-radius: 10px;
+}
+
+.btn-primary:focus-visible,
+.btn-secondary:focus-visible,
+.back-btn:focus-visible,
+.expand-btn:focus-visible,
+.pw-toggle:focus-visible,
+.toggle:focus-visible,
+.link-btn:focus-visible,
+.lastfm-fetch-toggle:focus-visible,
+.lastfm-fetch-cancel:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.field input:focus-visible,
+.field textarea:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}

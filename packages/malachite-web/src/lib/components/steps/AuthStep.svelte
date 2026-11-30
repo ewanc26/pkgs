@@ -88,6 +88,7 @@
 
 <section class="card-section">
 	<button class="back-btn inline-flex items-center gap-1" onclick={onback}><ArrowLeft size={13} /> Back</button>
+	<p class="eyebrow">01 · Sign in</p>
 	<h2 class="section-title">Sign in to ATProto</h2>
 
 	<div class="tabs">
@@ -221,8 +222,12 @@
 	/* ── Tabs ─────────────────────────────────────────────────────────────────── */
 	.tabs {
 		display: flex;
-		gap: 0.5rem;
+		gap: 0.25rem;
+		padding: 0.25rem;
 		margin-bottom: 1.5rem;
+		border: 1px solid var(--border);
+		border-radius: 12px;
+		background: var(--surface-2);
 	}
 
 	.tabs button {
@@ -232,29 +237,40 @@
 		justify-content: center;
 		gap: 0.4rem;
 		padding: 0.55rem 0.75rem;
-		border-radius: 6px;
-		border: 1px solid var(--border);
-		background: var(--surface);
+		border-radius: 9px;
+		border: 1px solid transparent;
+		background: transparent;
 		color: var(--muted);
 		cursor: pointer;
 		font-size: 0.85rem;
-		transition: border-color 0.15s, color 0.15s;
+		transition: background 0.2s, border-color 0.2s, color 0.2s;
 	}
 
-	.tabs button.active {
-		border-color: var(--accent);
+	.tabs button:hover {
 		color: var(--text);
 	}
 
+	.tabs button.active {
+		background: var(--surface);
+		border-color: color-mix(in srgb, var(--accent) 45%, transparent);
+		color: var(--text);
+		box-shadow: 0 6px 16px -10px color-mix(in srgb, var(--accent) 60%, transparent);
+	}
+
+	.tabs button:focus-visible {
+		outline: 2px solid var(--accent);
+		outline-offset: 2px;
+	}
+
 	.badge-tab {
-		font-size: 0.65rem;
+		font-size: 0.6rem;
 		font-family: 'JetBrains Mono', monospace;
 		color: var(--accent);
 		background: color-mix(in srgb, var(--accent) 12%, transparent);
 		padding: 0.1rem 0.35rem;
-		border-radius: 3px;
+		border-radius: 4px;
 		text-transform: uppercase;
-		letter-spacing: 0.04em;
+		letter-spacing: 0.06em;
 	}
 
 	/* ── OAuth note ───────────────────────────────────────────────────────────── */

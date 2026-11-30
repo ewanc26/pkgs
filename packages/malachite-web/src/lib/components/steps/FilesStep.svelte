@@ -116,6 +116,7 @@
 
 <section class="card-section">
   <button class="back-btn inline-flex items-center gap-1" onclick={onback}><ArrowLeft size={13} /> Back</button>
+  <p class="eyebrow">02 · Files</p>
   <h2 class="section-title">
     Upload your exports
   </h2>
@@ -455,27 +456,57 @@
   }
 
   .drop-zone {
-    background: var(--surface-2);
-    border: 1.5px dashed var(--border);
-    border-radius: 8px;
-    padding: 2rem 1.5rem;
+    background: linear-gradient(180deg, var(--surface-2), var(--surface));
+    border: 1px dashed var(--border);
+    border-radius: 14px;
+    padding: 1.75rem 1.25rem 1.5rem;
     display: flex;
     flex-direction: column;
     align-items: center;
     gap: 0.4rem;
     cursor: pointer;
-    transition: border-color 0.15s, background 0.15s;
+    transition: border-color 0.2s, background 0.2s, transform 0.2s cubic-bezier(0.16, 1, 0.3, 1);
     text-align: center;
     user-select: none;
   }
 
   .drop-zone:hover,
-  .drop-zone.dragging { border-color: var(--accent); background: var(--accent-glow); }
-  .drop-zone.filled   { border-style: solid; border-color: var(--accent); }
+  .drop-zone.dragging {
+    border-color: color-mix(in srgb, var(--accent) 60%, transparent);
+    background: linear-gradient(180deg, var(--accent-glow), var(--surface));
+    transform: translateY(-2px);
+  }
+  .drop-zone.filled { border-style: solid; border-color: var(--accent); }
 
-  .drop-icon          { color: var(--muted); display: flex; }
-  .drop-icon.drop-done { color: var(--accent); }
-  .drop-title         { font-size: 0.875rem; font-weight: 500; color: var(--text); }
+  .drop-zone:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  /* Accent-tinted icon tile, matching the mode picker. */
+  .drop-icon {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    margin-bottom: 0.3rem;
+    border-radius: 12px;
+    color: var(--muted);
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    transition: color 0.2s, background 0.2s, border-color 0.2s;
+  }
+  .drop-zone:hover .drop-icon,
+  .drop-zone.dragging .drop-icon {
+    color: var(--accent);
+    border-color: color-mix(in srgb, var(--accent) 35%, transparent);
+  }
+  .drop-icon.drop-done {
+    color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 14%, var(--surface-2));
+    border-color: color-mix(in srgb, var(--accent) 35%, transparent);
+  }
+  .drop-title         { font-size: 0.95rem; font-weight: 600; letter-spacing: -0.01em; color: var(--text); }
   .drop-filename      { font-size: 0.825rem; color: var(--accent); font-family: 'JetBrains Mono', monospace; word-break: break-all; }
   .drop-meta          { font-size: 0.7rem; color: var(--muted); }
   .drop-hint          { font-size: 0.75rem; color: var(--muted); }
@@ -496,10 +527,10 @@
   .lastfm-fetch-toggle:hover { color: var(--accent); }
 
   .lastfm-fetch-form {
-    background: var(--surface-2);
+    background: linear-gradient(180deg, var(--surface-2), var(--surface));
     border: 1px solid var(--border);
-    border-radius: 8px;
-    padding: 1rem 1.1rem;
+    border-radius: 14px;
+    padding: 1.1rem 1.2rem;
   }
 
   .lastfm-fetch-title { font-size: 0.85rem; font-weight: 500; color: var(--text); margin: 0 0 0.3rem; }
@@ -516,12 +547,17 @@
   .lastfm-fetch-fields input {
     background: var(--surface);
     border: 1px solid var(--border);
-    border-radius: 6px;
+    border-radius: 8px;
     padding: 0.5rem 0.65rem;
     font-size: 0.825rem;
     color: var(--text);
+    transition: border-color 0.15s, box-shadow 0.15s;
   }
-  .lastfm-fetch-fields input:focus { outline: none; border-color: var(--accent); }
+  .lastfm-fetch-fields input:focus {
+    outline: none;
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px var(--accent-glow);
+  }
 
   .lastfm-fetch-actions { display: flex; align-items: center; gap: 0.75rem; }
 
