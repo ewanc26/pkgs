@@ -427,8 +427,8 @@
 	</header>
 
 	<p class="alert alert-info cli-alert" role="note">
-		<strong>Importing a large Instagram archive?</strong> For high-volume imports, we recommend
-		the CLI — it's built to handle the throughput. This web interface is best for smaller imports.
+		<strong>Importing a large Instagram archive?</strong> For high-volume imports, we recommend the CLI
+		— it's built to handle the throughput. This web interface is best for smaller imports.
 	</p>
 
 	<div class="step-viewport">
@@ -704,8 +704,8 @@
 
 						{#if target === 'grain'}
 							<p class="section-sub">
-								Each Instagram post becomes its own Grain gallery, with the caption as its
-								title and description.
+								Each Instagram post becomes its own Grain gallery, with the caption as its title and
+								description.
 							</p>
 						{/if}
 
