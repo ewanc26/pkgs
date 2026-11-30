@@ -41,6 +41,54 @@
   --animate-spin-slow: spin 2s linear infinite;
 }
 
+/* ── Shared house-style primitives ─────────────────────────────────────────
+   Presentation only. Used across tool pages so panels, eyebrows and icon
+   tiles read as one system. Colours come from the tokens above. */
+
+/* Visible keyboard focus everywhere, in the accent colour. */
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+/* Mono uppercase eyebrow label, e.g. "01 / OVERVIEW". */
+.tm-eyebrow {
+  font-family: "JetBrains Mono", monospace;
+  font-size: 0.72rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+/* Numbered section header marker. */
+.tm-section-num {
+  font-family: "JetBrains Mono", monospace;
+  font-size: 0.72rem;
+  letter-spacing: 0.12em;
+  color: var(--accent-bright);
+}
+
+/* Panel: 14px radius, subtle gradient surface, 1px var(--border). */
+.tm-panel {
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: linear-gradient(180deg, var(--surface-2) 0%, var(--surface) 100%);
+}
+
+/* Accent-tinted icon tile. */
+.tm-icon-tile {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--accent-glow);
+  color: var(--accent-bright);
+}
+
 @keyframes indeterminate {
   0% {
     transform: translateX(-100%);
