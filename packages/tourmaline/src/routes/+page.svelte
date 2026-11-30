@@ -396,19 +396,24 @@
 	scrobbles -- genres, moods, eras, obscurity, and a personality archetype.
 {/snippet}
 
-<LandingPage
-	name="tourmaline"
-	logo="/logo.svg"
-	eyebrow="Open source | No sign-in needed"
-	heading={headingSnippet}
-	sub={subSnippet}
-	githubUrl="https://github.com/ewanc26/pkgs/tree/main/packages/tourmaline"
-	{features}
-	{steps}
-	{siblings}
-	{heroAction}
-	{ctaAction}
-/>
+<!-- The shared hero glow (landing-ui .hero::before) is 130% of the hero width,
+     so on narrow screens it runs past the viewport edge. Clipping on x here
+     stops that from creating a horizontal scrollbar; y stays unclipped. -->
+<div class="home">
+	<LandingPage
+		name="tourmaline"
+		logo="/logo.svg"
+		eyebrow="Open source | No sign-in needed"
+		heading={headingSnippet}
+		sub={subSnippet}
+		githubUrl="https://github.com/ewanc26/pkgs/tree/main/packages/tourmaline"
+		{features}
+		{steps}
+		{siblings}
+		{heroAction}
+		{ctaAction}
+	/>
+</div>
 
 <style>
 	/* ── Search form ──────────────────────────────────────────────────────── */
@@ -605,6 +610,10 @@
 		line-height: 1.5;
 		max-width: 540px;
 		margin: 0 auto;
+	}
+
+	.home {
+		overflow-x: clip;
 	}
 
 	/* ── Responsive ──────────────────────────────────────────────────────── */
