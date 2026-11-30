@@ -26,7 +26,7 @@
 		<p class="tm-eyebrow mb-2"><span class="tm-section-num">01</span> / Privacy & data</p>
 		<h2>Privacy &amp; data</h2>
 
-		<div class="flex flex-wrap gap-2">
+		<div class="flex flex-wrap gap-2 mb-5">
 			<span class="pill">No tracking</span>
 			<span class="pill">No sign-in to browse</span>
 			<span class="pill">No persistent server storage</span>
@@ -323,6 +323,7 @@
 		border: 1px solid var(--border);
 		color: var(--accent-bright);
 		background: var(--accent-glow);
+		white-space: nowrap;
 	}
 
 	.check-list {

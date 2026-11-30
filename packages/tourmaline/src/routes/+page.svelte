@@ -284,36 +284,6 @@
 				disabled={loading}
 				autocomplete="off"
 			/>
-			{#if showSuggestions && suggestions.length > 0}
-				<ul class="suggestions" role="listbox">
-					{#each suggestions as actor, i (actor.did)}
-						<li
-							class="suggestion {selectedIndex === i
-								? 'selected'
-								: ''}"
-							role="option"
-							aria-selected={selectedIndex === i}
-							onclick={() => selectSuggestion(actor)}
-							onkeydown={(e) => {
-								if (e.key === "Enter") selectSuggestion(actor);
-							}}
-							tabindex={-1}
-						>
-							{#if actor.avatar}
-								<img src={actor.avatar} alt="" class="avatar" />
-							{:else}
-								<div class="avatar avatar-placeholder"></div>
-							{/if}
-							<div class="actor-info">
-								<span class="display-name"
-									>{actor.displayName ?? actor.handle}</span
-								>
-								<span class="handle">@{actor.handle}</span>
-							</div>
-						</li>
-					{/each}
-				</ul>
-			{/if}
 			{#if searchLoading}
 				<div class="search-indicator">
 					<Search size={14} class="animate-pulse" />
@@ -323,6 +293,38 @@
 		<button type="submit" class="btn-primary" disabled={loading}>
 			{loading ? "Analysing..." : "Analyse"}
 		</button>
+		<!-- Rendered in the form's grid flow, below the input row, so the list
+		     takes its own space instead of overlapping the caption beneath. -->
+		{#if showSuggestions && suggestions.length > 0}
+			<ul class="suggestions" role="listbox">
+				{#each suggestions as actor, i (actor.did)}
+					<li
+						class="suggestion {selectedIndex === i
+							? 'selected'
+							: ''}"
+						role="option"
+						aria-selected={selectedIndex === i}
+						onclick={() => selectSuggestion(actor)}
+						onkeydown={(e) => {
+							if (e.key === "Enter") selectSuggestion(actor);
+						}}
+						tabindex={-1}
+					>
+						{#if actor.avatar}
+							<img src={actor.avatar} alt="" class="avatar" />
+						{:else}
+							<div class="avatar avatar-placeholder"></div>
+						{/if}
+						<div class="actor-info">
+							<span class="display-name"
+								>{actor.displayName ?? actor.handle}</span
+							>
+							<span class="handle">@{actor.handle}</span>
+						</div>
+					</li>
+				{/each}
+			</ul>
+		{/if}
 	</form>
 
 	{#if error}
@@ -463,13 +465,11 @@
 		pointer-events: none;
 	}
 
-	/* Suggestions dropdown */
+	/* Suggestions list: in-flow block spanning the whole search row, so it
+	   pushes the hero caption down rather than covering it. */
 	.suggestions {
-		position: absolute;
-		top: 100%;
-		left: 0;
-		right: 0;
-		margin-top: 4px;
+		grid-column: 1 / -1;
+		margin-top: 0.25rem;
 		background: linear-gradient(180deg, var(--surface-2) 0%, var(--surface) 100%);
 		border: 1px solid var(--border);
 		border-radius: 14px;
@@ -478,7 +478,6 @@
 		padding: 0.25rem 0;
 		max-height: 280px;
 		overflow-y: auto;
-		z-index: 100;
 		text-align: left;
 	}
 
