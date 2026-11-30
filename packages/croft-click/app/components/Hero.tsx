@@ -14,7 +14,7 @@ export function Hero({ usageLabel }: { usageLabel?: string }) {
 					<span className="live-dot inline-block h-1.5 w-1.5 rounded-full bg-accent" aria-hidden="true" />
 					Import tools for AT Protocol
 				</p>
-				<h1 className="text-[3.25rem] leading-[0.98] font-bold tracking-[-0.045em] text-text sm:text-[5.5rem]">
+				<h1 className="text-[3.25rem] leading-[0.98] font-semibold tracking-[-0.055em] text-text sm:text-[5.5rem]">
 					Your data,
 					<br />
 					<span className="bg-gradient-to-r from-text via-accent-bright to-accent bg-clip-text text-transparent">
