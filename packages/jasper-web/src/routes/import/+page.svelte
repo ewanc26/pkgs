@@ -1592,6 +1592,22 @@
 		margin-top: 4rem;
 	}
 
+	/* At phone width the three support links stack. Give them one shared
+	   width (the full card width) so "Buy me a coffee" doesn't look wider
+	   than the two ghost buttons. Scoped here so other apps keep their layout. */
+	@media (max-width: 480px) {
+		.support-cta :global(.support-actions) {
+			flex-direction: column;
+			align-items: stretch;
+		}
+
+		.support-cta :global(.support-actions > a) {
+			width: 100%;
+			box-sizing: border-box;
+			justify-content: center;
+		}
+	}
+
 	footer a {
 		color: var(--muted);
 		text-decoration: underline;
