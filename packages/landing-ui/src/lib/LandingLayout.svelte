@@ -138,19 +138,25 @@
 </footer>
 
 <style>
+	/* Floating pill, matching the croft.click hub header. Sits inside the page
+	   width on desktop and inset from the edges on phones. */
 	header {
 		position: sticky;
-		top: 0;
+		top: 0.75rem;
 		z-index: 10;
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
-		padding: 0.6rem 1.5rem;
-		background: color-mix(in srgb, var(--bg) 82%, transparent);
-		backdrop-filter: blur(10px) saturate(140%);
-		-webkit-backdrop-filter: blur(10px) saturate(140%);
-		border-bottom: 1px solid var(--border);
-		box-shadow: 0 8px 24px -16px rgba(0, 0, 0, 0.4);
+		gap: 0.75rem;
+		margin: 0.75rem auto 0;
+		width: min(calc(100% - 1.5rem), 56rem);
+		padding: 0.45rem 0.6rem 0.45rem 1rem;
+		border: 1px solid var(--border);
+		border-radius: 999px;
+		background: color-mix(in srgb, var(--bg) 78%, transparent);
+		backdrop-filter: blur(14px) saturate(140%);
+		-webkit-backdrop-filter: blur(14px) saturate(140%);
+		box-shadow: 0 18px 40px -24px rgba(0, 0, 0, 0.9);
 	}
 	.brand {
 		display: flex;
@@ -232,6 +238,11 @@
 	@media (min-width: 480px) {
 		.support-label {
 			display: inline;
+		}
+	}
+	@media (max-width: 639px) {
+		.version-strip {
+			display: none;
 		}
 	}
 	.version-strip {
