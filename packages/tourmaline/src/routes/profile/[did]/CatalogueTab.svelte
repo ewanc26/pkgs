@@ -29,7 +29,8 @@
 </script>
 
 <!-- Top artists -->
-<div class="mb-6 overflow-hidden rounded border border-[var(--border)] bg-[var(--surface)] p-3 sm:mb-8 sm:p-4">
+<div class="mb-6 overflow-hidden tm-panel p-3 sm:mb-8 sm:p-4">
+    <p class="tm-eyebrow mb-1"><span class="tm-section-num">01</span> / Top Artists</p>
     <h2 class="mb-3 text-base font-semibold sm:mb-4 sm:text-lg">Top Artists</h2>
     <ol class="space-y-2">
         {#each profile.topArtists.slice(0, 25) as artist, i (artist.name)}
@@ -49,7 +50,8 @@
 
 <!-- Top tracks + albums side by side -->
 <div class="mb-6 grid gap-4 sm:mb-8 sm:gap-8 lg:grid-cols-2">
-    <div class="overflow-hidden rounded border border-[var(--border)] bg-[var(--surface)] p-3 sm:p-4">
+    <div class="overflow-hidden tm-panel p-3 sm:p-4">
+        <p class="tm-eyebrow mb-1"><span class="tm-section-num">02</span> / Top Tracks</p>
         <h2 class="mb-3 text-base font-semibold sm:mb-4 sm:text-lg">Top Tracks</h2>
         <ol class="space-y-2">
             {#each profile.topTracks.slice(0, 25) as track, i (i)}
@@ -65,7 +67,8 @@
         </ol>
     </div>
 
-    <div class="overflow-hidden rounded border border-[var(--border)] bg-[var(--surface)] p-3 sm:p-4">
+    <div class="overflow-hidden tm-panel p-3 sm:p-4">
+        <p class="tm-eyebrow mb-1"><span class="tm-section-num">03</span> / Top Albums</p>
         <h2 class="mb-3 text-base font-semibold sm:mb-4 sm:text-lg">Top Albums</h2>
         <ol class="space-y-2">
             {#each profile.topAlbums.slice(0, 25) as album, i (i)}

@@ -31,7 +31,7 @@
 
 <div
 	bind:this={containerEl}
-	class="scroll-reveal rounded border border-[var(--border)] bg-[var(--surface)] p-4 sm:p-6"
+	class="scroll-reveal tm-panel p-4 sm:p-6"
 	class:revealed
 >
 	<div class="mb-4 flex items-start justify-between gap-4">

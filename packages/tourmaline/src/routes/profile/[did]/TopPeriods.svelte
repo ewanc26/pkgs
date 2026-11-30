@@ -30,7 +30,7 @@
 {#if topDays.length > 0 || topWeeks.length > 0}
 	<div class="mb-6 grid gap-4 sm:mb-8 sm:gap-8 lg:grid-cols-2">
 		{#if topDays.length > 0}
-			<div class="overflow-hidden rounded border border-[var(--border)] bg-[var(--surface)] p-3 sm:p-4">
+			<div class="overflow-hidden tm-panel p-3 sm:p-4">
 				<div class="mb-3 flex items-start justify-between gap-4 sm:mb-4">
 					<h2 class="text-base font-semibold sm:text-lg">Biggest Days</h2>
 					<div class="shrink-0 text-[var(--accent)]"><CalendarDays size={18} /></div>
@@ -48,7 +48,7 @@
 		{/if}
 
 		{#if topWeeks.length > 0}
-			<div class="overflow-hidden rounded border border-[var(--border)] bg-[var(--surface)] p-3 sm:p-4">
+			<div class="overflow-hidden tm-panel p-3 sm:p-4">
 				<div class="mb-3 flex items-start justify-between gap-4 sm:mb-4">
 					<h2 class="text-base font-semibold sm:text-lg">Biggest Weeks</h2>
 					<div class="shrink-0 text-[var(--accent)]"><CalendarDays size={18} /></div>

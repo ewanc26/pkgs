@@ -14,14 +14,16 @@
 
 <div class="mb-6 grid gap-4 sm:mb-8 sm:gap-8 lg:grid-cols-2">
     {#if profile.genres.length > 0}
-        <div class="rounded border border-[var(--border)] bg-[var(--surface)] p-3 sm:p-4">
+        <div class="tm-panel p-3 sm:p-4">
+            <p class="tm-eyebrow mb-1"><span class="tm-section-num">01</span> / Genre Profile</p>
             <h2 class="mb-3 text-base font-semibold sm:mb-4 sm:text-lg">Genre Profile</h2>
             <GenreChart genres={profile.genres} />
         </div>
     {/if}
 
     {#if Object.keys(profile.mood).length > 0}
-        <div class="rounded border border-[var(--border)] bg-[var(--surface)] p-3 sm:p-4">
+        <div class="tm-panel p-3 sm:p-4">
+            <p class="tm-eyebrow mb-1"><span class="tm-section-num">02</span> / Mood Profile</p>
             <h2 class="mb-3 text-base font-semibold sm:mb-4 sm:text-lg">Mood Profile</h2>
             <MoodRadar mood={profile.mood} />
         </div>
@@ -29,7 +31,8 @@
 </div>
 
 {#if profile.era.length > 0}
-    <div class="mb-6 rounded border border-[var(--border)] bg-[var(--surface)] p-3 sm:mb-8 sm:p-4">
+    <div class="mb-6 tm-panel p-3 sm:mb-8 sm:p-4">
+        <p class="tm-eyebrow mb-1"><span class="tm-section-num">03</span> / Era Preference</p>
         <h2 class="mb-3 text-base font-semibold sm:mb-4 sm:text-lg">Era Preference</h2>
         <EraBarChart era={profile.era} />
     </div>

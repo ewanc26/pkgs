@@ -117,7 +117,7 @@
 	{/if}
 {/snippet}
 
-<div class="mb-6 overflow-hidden rounded border border-[var(--border)] bg-[var(--surface)] p-3 sm:mb-8 sm:p-4">
+<div class="mb-6 overflow-hidden tm-panel p-3 sm:mb-8 sm:p-4">
 	<div class="mb-3 flex items-start justify-between gap-4 sm:mb-4">
 		<div>
 			<h2 class="text-base font-semibold sm:text-lg">Dataset Explorer</h2>
@@ -152,7 +152,7 @@
 				type="text"
 				placeholder="Search {category}..."
 				bind:value={search}
-				class="w-full rounded border border-[var(--border)] bg-[var(--surface-2)] py-1.5 pr-2 pl-7 text-xs text-[var(--text)] placeholder:text-[var(--text-dim)] focus:border-[var(--accent)] focus:outline-none sm:text-sm"
+				class="w-full rounded border border-[var(--border)] bg-[var(--surface-2)] py-1.5 pr-2 pl-7 text-xs text-[var(--text)] placeholder:text-[var(--text-dim)] focus:border-[var(--accent)] sm:text-sm"
 			/>
 		</div>
 

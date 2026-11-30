@@ -37,7 +37,7 @@
 	}
 </script>
 
-<div class="rounded border border-[var(--border)] bg-[var(--surface)] p-4 sm:p-6">
+<div class="tm-panel p-4 sm:p-6">
 	<!-- Archetype header -->
 	<div class="flex items-start justify-between gap-3">
 		<div class="min-w-0">

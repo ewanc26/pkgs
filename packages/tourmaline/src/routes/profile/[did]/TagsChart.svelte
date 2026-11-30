@@ -43,7 +43,7 @@
 </script>
 
 {#if tags.byScrobbles.length > 0}
-	<div class="mb-6 rounded border border-[var(--border)] bg-[var(--surface)] p-3 sm:mb-8 sm:p-4">
+	<div class="mb-6 tm-panel p-3 sm:mb-8 sm:p-4">
 		<div class="mb-3 flex flex-wrap items-start justify-between gap-3 sm:mb-4">
 			<div>
 				<h2 class="text-base font-semibold sm:text-lg">Top Tags</h2>

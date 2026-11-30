@@ -115,7 +115,7 @@
 	<div class="mt-3 flex justify-end">
 		<button
 			onclick={copyStats}
-			class="flex items-center gap-1.5 rounded border border-[var(--border)] bg-[var(--surface)] px-3 py-1.5 text-xs text-[var(--text-muted)] transition-colors hover:border-[var(--accent)]/40 hover:text-[var(--text)]"
+			class="flex items-center gap-1.5 tm-panel px-3 py-1.5 text-xs text-[var(--text-muted)] transition-colors hover:border-[var(--accent)]/40 hover:text-[var(--text)]"
 		>
 			{#if copied}
 				<Check size={12} class="text-[var(--accent)]" />

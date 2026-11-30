@@ -20,7 +20,7 @@
 </script>
 
 {#if shown.length > 0 || loading}
-	<div class="rounded border border-[var(--border)] bg-[var(--surface)] p-4 sm:p-6">
+	<div class="tm-panel p-4 sm:p-6">
 		<div class="mb-4 flex items-center gap-2">
 			<Sparkles size={15} class="text-[var(--accent)]" />
 			<h2 class="text-base font-semibold sm:text-lg">You might like</h2>

@@ -18,28 +18,32 @@
 </script>
 
 {#if profile.scrobblesByHour.some((n) => n > 0)}
-    <div class="mb-6 rounded border border-[var(--border)] bg-[var(--surface)] p-3 sm:mb-8 sm:p-4">
+    <div class="mb-6 tm-panel p-3 sm:mb-8 sm:p-4">
+        <p class="tm-eyebrow mb-1"><span class="tm-section-num">01</span> / Listening Clock</p>
         <h2 class="mb-3 text-base font-semibold sm:mb-4 sm:text-lg">Listening Clock</h2>
         <ListeningClock scrobblesByHour={profile.scrobblesByHour} />
     </div>
 {/if}
 
 {#if profile.timeline.length > 0}
-    <div class="mb-6 rounded border border-[var(--border)] bg-[var(--surface)] p-3 sm:mb-8 sm:p-4">
+    <div class="mb-6 tm-panel p-3 sm:mb-8 sm:p-4">
+        <p class="tm-eyebrow mb-1"><span class="tm-section-num">02</span> / Hour × Day Heatmap</p>
         <h2 class="mb-3 text-base font-semibold sm:mb-4 sm:text-lg">Hour × Day Heatmap</h2>
         <PunchcardHeatmap timeline={profile.timeline} />
     </div>
 {/if}
 
 {#if profile.dailyScrobbles.length > 0}
-    <div class="mb-6 rounded border border-[var(--border)] bg-[var(--surface)] p-3 sm:mb-8 sm:p-4">
+    <div class="mb-6 tm-panel p-3 sm:mb-8 sm:p-4">
+        <p class="tm-eyebrow mb-1"><span class="tm-section-num">03</span> / Listening Timeline</p>
         <h2 class="mb-3 text-base font-semibold sm:mb-4 sm:text-lg">Listening Timeline</h2>
         <TimelineHeatmap dailyScrobbles={profile.dailyScrobbles} />
     </div>
 {/if}
 
 {#if profile.dailyScrobbles.length > 0}
-    <div class="mb-6 rounded border border-[var(--border)] bg-[var(--surface)] p-3 sm:mb-8 sm:p-4">
+    <div class="mb-6 tm-panel p-3 sm:mb-8 sm:p-4">
+        <p class="tm-eyebrow mb-1"><span class="tm-section-num">04</span> / Scrobbles per Day</p>
         <h2 class="mb-3 text-base font-semibold sm:mb-4 sm:text-lg">Scrobbles per Day</h2>
         <EddingtonChart
             dailyScrobbles={profile.dailyScrobbles}
