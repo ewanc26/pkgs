@@ -329,10 +329,18 @@ interface Feature {
 		margin-bottom: 4rem;
 	}
 
+	/* Centred rows of fixed-width cards, so a partial last row sits in the middle
+	   instead of leaving empty grid cells on the right. */
 	.features {
-		display: grid;
-		grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: center;
 		gap: 0.75rem;
+	}
+
+	.features > .feature-card {
+		flex: 0 1 calc((100% - 1.5rem) / 3);
+		min-width: 0;
 	}
 
 	.feature-card {
@@ -609,16 +617,16 @@ interface Feature {
 		.hero {
 			padding: 1.5rem 0 2.5rem;
 		}
-		.features {
-			grid-template-columns: 1fr 1fr;
+		.features > .feature-card {
+			flex-basis: calc((100% - 0.75rem) / 2);
 		}
 		.cta {
 			padding: 1.75rem 1.25rem;
 		}
 	}
 	@media (max-width: 360px) {
-		.features {
-			grid-template-columns: 1fr;
+		.features > .feature-card {
+			flex-basis: 100%;
 		}
 	}
 </style>
