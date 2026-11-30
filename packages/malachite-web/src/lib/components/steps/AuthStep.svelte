@@ -107,7 +107,7 @@
 				<input
 					type="text"
 					bind:value={oauthHandle}
-					placeholder="you.bsky.social or did:web:example.com"
+					placeholder="you.bsky.social or a DID"
 					autocomplete="username"
 					spellcheck="false"
 					onkeydown={(e) => e.key === 'Enter' && !oauthLoading && oauthHandle && doOAuth()}
@@ -143,7 +143,7 @@
 				<input
 					type="text"
 					bind:value={handle}
-					placeholder="you.bsky.social or did:web:example.com"
+					placeholder="you.bsky.social or a DID"
 					autocomplete="username"
 					spellcheck="false"
 				/>
