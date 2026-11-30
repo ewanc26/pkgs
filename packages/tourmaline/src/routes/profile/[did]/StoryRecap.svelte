@@ -83,7 +83,7 @@
 
 <div
 	bind:this={containerEl}
-	class="scroll-reveal rounded border border-[var(--accent)]/30 bg-[var(--surface)] overflow-hidden"
+	class="scroll-reveal rounded-[14px] border border-[var(--accent)]/30 bg-[var(--surface)] overflow-hidden"
 	class:revealed
 	role="region"
 	aria-label="Story recap"

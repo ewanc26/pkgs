@@ -95,7 +95,7 @@
 	);
 </script>
 
-<div class="rounded border border-[var(--border)] bg-[var(--surface)] p-3 sm:p-4">
+<div class="tm-panel p-3 sm:p-4">
 	<div class="mb-3 flex items-center justify-between sm:mb-4">
 		<div class="flex items-center gap-2">
 			<Cloud size={16} class="text-[var(--accent)]" />

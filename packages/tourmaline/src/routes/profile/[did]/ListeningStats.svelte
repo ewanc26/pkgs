@@ -133,7 +133,7 @@
 </script>
 
 <div class="grid grid-cols-2 gap-3 sm:grid-cols-5 sm:gap-4">
-	<div class="rounded border border-[var(--border)] bg-[var(--surface)] px-3 py-3 sm:p-4">
+	<div class="tm-panel px-3 py-3 sm:p-4">
 		<div class="flex items-center gap-1.5 text-xs text-[var(--text-muted)]">
 			<Flame size={12} class="text-orange-500" />
 			Longest streak
@@ -143,7 +143,7 @@
 		</p>
 	</div>
 
-	<div class="rounded border border-[var(--border)] bg-[var(--surface)] px-3 py-3 sm:p-4">
+	<div class="tm-panel px-3 py-3 sm:p-4">
 		<div class="flex items-center gap-1.5 text-xs text-[var(--text-muted)]">
 			<TrendingUp size={12} class="text-green-500" />
 			Current streak
@@ -153,7 +153,7 @@
 		</p>
 	</div>
 
-	<div class="rounded border border-[var(--border)] bg-[var(--surface)] px-3 py-3 sm:p-4">
+	<div class="tm-panel px-3 py-3 sm:p-4">
 		<div class="flex items-center gap-1.5 text-xs text-[var(--text-muted)]">
 			<Clock size={12} class="text-purple-400" />
 			Longest silence
@@ -166,7 +166,7 @@
 		{/if}
 	</div>
 
-	<div class="rounded border border-[var(--border)] bg-[var(--surface)] px-3 py-3 sm:p-4">
+	<div class="tm-panel px-3 py-3 sm:p-4">
 		<div class="flex items-center gap-1.5 text-xs text-[var(--text-muted)]">
 			<Calendar size={12} class="text-yellow-500" />
 			Biggest day
@@ -177,7 +177,7 @@
 		{/if}
 	</div>
 
-	<div class="rounded border border-[var(--border)] bg-[var(--surface)] px-3 py-3 sm:p-4">
+	<div class="tm-panel px-3 py-3 sm:p-4">
 		<div class="flex items-center gap-1.5 text-xs text-[var(--text-muted)]">
 			<Hash size={12} class="text-blue-400" />
 			Avg per active day
@@ -189,7 +189,7 @@
 
 {#if statsData}
 	<div class="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-5 sm:gap-4">
-		<div class="rounded border border-[var(--border)] bg-[var(--surface)] px-3 py-3 sm:p-4">
+		<div class="tm-panel px-3 py-3 sm:p-4">
 			<div class="flex items-center gap-1.5 text-xs text-[var(--text-muted)]">
 				<Calendar size={12} class="text-indigo-400" />
 				Days scrobbled
@@ -200,7 +200,7 @@
 			</p>
 		</div>
 
-		<div class="rounded border border-[var(--border)] bg-[var(--surface)] px-3 py-3 sm:p-4">
+		<div class="tm-panel px-3 py-3 sm:p-4">
 			<div class="flex items-center gap-1.5 text-xs text-[var(--text-muted)]">
 				<Star size={12} class="text-amber-400" />
 				One-hit wonders
@@ -211,7 +211,7 @@
 			</p>
 		</div>
 
-		<div class="rounded border border-[var(--border)] bg-[var(--surface)] px-3 py-3 sm:p-4">
+		<div class="tm-panel px-3 py-3 sm:p-4">
 			<div class="flex items-center gap-1.5 text-xs text-[var(--text-muted)]">
 				<Zap size={12} class="text-rose-400" />
 				Most popular month
@@ -220,7 +220,7 @@
 			<p class="text-xs text-[var(--text-dim)]">{(statsData.mostPopularMonth?.count ?? 0).toLocaleString()} scrobbles</p>
 		</div>
 
-		<div class="rounded border border-[var(--border)] bg-[var(--surface)] px-3 py-3 sm:p-4">
+		<div class="tm-panel px-3 py-3 sm:p-4">
 			<div class="flex items-center gap-1.5 text-xs text-[var(--text-muted)]">
 				<Disc size={12} class="text-cyan-400" />
 				Tracks without album
@@ -231,7 +231,7 @@
 			</p>
 		</div>
 
-		<div class="rounded border border-[var(--border)] bg-[var(--surface)] px-3 py-3 sm:p-4">
+		<div class="tm-panel px-3 py-3 sm:p-4">
 			<div class="flex items-center gap-1.5 text-xs text-[var(--text-muted)]">
 				<Disc size={12} class="text-cyan-400" />
 				Scrobbles without album
@@ -243,7 +243,7 @@
 		</div>
 
 		{#if statsData.discoveredArtists[0]}
-			<div class="rounded border border-[var(--border)] bg-[var(--surface)] px-3 py-3 sm:p-4">
+			<div class="tm-panel px-3 py-3 sm:p-4">
 				<div class="flex items-center gap-1.5 text-xs text-[var(--text-muted)]">
 					<Sparkle size={12} class="text-emerald-400" />
 					Latest new artist
@@ -254,7 +254,7 @@
 		{/if}
 
 		{#if statsData.mostNewArtistsInAMonth}
-			<div class="rounded border border-[var(--border)] bg-[var(--surface)] px-3 py-3 sm:p-4">
+			<div class="tm-panel px-3 py-3 sm:p-4">
 				<div class="flex items-center gap-1.5 text-xs text-[var(--text-muted)]">
 					<UserPlus size={12} class="text-teal-400" />
 					Biggest discovery month
@@ -265,7 +265,7 @@
 		{/if}
 
 		{#if statsData.mostListenedNewArtist}
-			<div class="rounded border border-[var(--border)] bg-[var(--surface)] px-3 py-3 sm:p-4">
+			<div class="tm-panel px-3 py-3 sm:p-4">
 				<div class="flex items-center gap-1.5 text-xs text-[var(--text-muted)]">
 					<UserPlus size={12} class="text-teal-400" />
 					Best new-artist debut
@@ -276,7 +276,7 @@
 		{/if}
 
 		{#if statsData.bestArtistDay}
-			<div class="rounded border border-[var(--border)] bg-[var(--surface)] px-3 py-3 sm:p-4">
+			<div class="tm-panel px-3 py-3 sm:p-4">
 				<div class="flex items-center gap-1.5 text-xs text-[var(--text-muted)]">
 					<Flame size={12} class="text-orange-400" />
 					Biggest single-artist day

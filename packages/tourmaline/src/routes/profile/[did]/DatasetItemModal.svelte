@@ -74,7 +74,7 @@
 	tabindex="-1"
 >
 	<div
-		class="max-h-[85vh] w-full max-w-lg overflow-y-auto rounded border border-[var(--border)] bg-[var(--surface)] p-4 sm:p-6"
+		class="max-h-[85vh] w-full max-w-lg overflow-y-auto tm-panel p-4 sm:p-6"
 		onclick={(e) => e.stopPropagation()}
 		onkeydown={(e) => e.stopPropagation()}
 		role="dialog"

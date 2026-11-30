@@ -9,7 +9,10 @@ export const GET: RequestHandler = async ({ url }) => {
   const artist = url.searchParams.get("artist")?.trim() ?? "";
 
   if (!track || !artist || track.length > MAX_LEN || artist.length > MAX_LEN) {
-    return json({ error: "Missing or invalid track/artist query params." }, { status: 400 });
+    return json(
+      { error: "Missing or invalid track/artist query params." },
+      { status: 400 },
+    );
   }
 
   try {

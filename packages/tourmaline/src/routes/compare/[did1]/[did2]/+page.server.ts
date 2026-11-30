@@ -13,7 +13,10 @@ interface ResolvedSide {
 async function resolveSide(identifier: string): Promise<ResolvedSide> {
   try {
     const identity = await resolveIdentifier(identifier);
-    const bskyProfile = await fetchBlueskyProfile(identity.pdsUrl, identity.did);
+    const bskyProfile = await fetchBlueskyProfile(
+      identity.pdsUrl,
+      identity.did,
+    );
 
     return {
       did: identity.did,

@@ -95,7 +95,7 @@ src/
 
 ## APIs used
 
-| API         | Purpose                                          | Auth       | Rate limit   |
+| API         | Purpose                                           | Auth       | Rate limit   |
 | ----------- | ------------------------------------------------- | ---------- | ------------ |
 | Slingshot   | Handle → DID resolution                           | None       | None         |
 | MusicBrainz | Genres, MBIDs, release dates                      | User-Agent | 1 req/sec    |
@@ -129,10 +129,10 @@ If you're looking for a persisted cross-session cache: it doesn't exist yet. See
 
 ### Listening context & comparisons
 
-"You're more diverse than most listeners" needs a live distribution of *other* listeners' stats to back it up — and because tourmaline has no database (see [Caching](#apis-used)), it doesn't track one. Two features handle this honestly instead:
+"You're more diverse than most listeners" needs a live distribution of _other_ listeners' stats to back it up — and because tourmaline has no database (see [Caching](#apis-used)), it doesn't track one. Two features handle this honestly instead:
 
 - **Listening context** frames your diversity/obscurity scores against their own documented 0–100 scale, plus one externally-referenced band for daily listening pace, clearly labelled as illustrative rather than a live ranking.
-- **[/compare](#compare)** sidesteps the whole problem: every teal.fm scrobbler already has a public DID and public PDS records, so comparing two *specific* listeners needs no tracked distribution at all — just fetching both profiles the same way one is already fetched.
+- **[/compare](#compare)** sidesteps the whole problem: every teal.fm scrobbler already has a public DID and public PDS records, so comparing two _specific_ listeners needs no tracked distribution at all — just fetching both profiles the same way one is already fetched.
 
 ---
 
@@ -150,12 +150,12 @@ If you're looking for a persisted cross-session cache: it doesn't exist yet. See
 
 Every card renders as an SVG (embedded fonts, so it converts cleanly to PNG for upload), goes through the same OAuth sign-in + post flow at `/share`, and logs a `click.croft.toolkit.use` record. Adding a new card type is a matter of adding an entry to `share/registry.ts` — the posting page itself is card-agnostic.
 
-| Card | Trigger | Description |
-| ---- | ------- | ----------- |
-| Personality | "Share to Bluesky" on the personality card | Archetype, traits, genre/mood bars |
-| Receipt | "Receipt" next to Top Tracks | Receiptify-style till receipt of your top 10 tracks |
-| Festival lineup | "Lineup" next to Top Artists | Instafest-style poster, top artists sized by rank tier |
-| Story recap | "Share" on the story recap card | Whichever recap card you're currently viewing, as a portrait Stories-shaped image |
+| Card            | Trigger                                    | Description                                                                       |
+| --------------- | ------------------------------------------ | --------------------------------------------------------------------------------- |
+| Personality     | "Share to Bluesky" on the personality card | Archetype, traits, genre/mood bars                                                |
+| Receipt         | "Receipt" next to Top Tracks               | Receiptify-style till receipt of your top 10 tracks                               |
+| Festival lineup | "Lineup" next to Top Artists               | Instafest-style poster, top artists sized by rank tier                            |
+| Story recap     | "Share" on the story recap card            | Whichever recap card you're currently viewing, as a portrait Stories-shaped image |
 
 ---
 

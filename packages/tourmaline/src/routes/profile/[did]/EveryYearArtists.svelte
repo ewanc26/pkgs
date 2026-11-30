@@ -14,7 +14,7 @@
 </script>
 
 {#if everyYear.length > 0}
-	<div class="mb-6 overflow-hidden rounded border border-[var(--border)] bg-[var(--surface)] p-3 sm:mb-8 sm:p-4">
+	<div class="mb-6 overflow-hidden tm-panel p-3 sm:mb-8 sm:p-4">
 		<div class="mb-3 flex items-start justify-between gap-4 sm:mb-4">
 			<div>
 				<h2 class="text-base font-semibold sm:text-lg">Every-Year Artists</h2>

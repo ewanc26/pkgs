@@ -442,7 +442,12 @@
 	.search-input:focus {
 		outline: none;
 		border-color: var(--accent);
-		box-shadow: 0 0 0 3px rgba(74, 222, 128, 0.15);
+		box-shadow: 0 0 0 3px var(--accent-glow);
+	}
+
+	.search-input:focus-visible {
+		outline: 2px solid var(--accent);
+		outline-offset: 2px;
 	}
 
 	.search-input::placeholder {
@@ -465,10 +470,10 @@
 		left: 0;
 		right: 0;
 		margin-top: 4px;
-		background: var(--surface);
+		background: linear-gradient(180deg, var(--surface-2) 0%, var(--surface) 100%);
 		border: 1px solid var(--border);
-		border-radius: 6px;
-		box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+		border-radius: 14px;
+		box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
 		list-style: none;
 		padding: 0.25rem 0;
 		max-height: 280px;
@@ -545,6 +550,11 @@
 		background: var(--accent);
 	}
 
+	.btn-primary:focus-visible {
+		outline: 2px solid var(--accent-bright);
+		outline-offset: 2px;
+	}
+
 	.btn-primary:disabled {
 		opacity: 0.5;
 		cursor: not-allowed;
@@ -559,8 +569,11 @@
 	}
 
 	.hero-note {
-		font-size: 0.75rem;
-		color: var(--text-dim);
+		font-family: "JetBrains Mono", monospace;
+		font-size: 0.72rem;
+		letter-spacing: 0.08em;
+		text-transform: uppercase;
+		color: var(--muted);
 		margin-top: 1.5rem;
 	}
 

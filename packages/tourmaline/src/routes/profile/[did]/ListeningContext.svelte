@@ -9,7 +9,8 @@
 </script>
 
 {#if entries.length > 0}
-	<div class="rounded border border-[var(--border)] bg-[var(--surface)] p-4 sm:p-6">
+	<div class="tm-panel p-4 sm:p-6">
+		<p class="tm-eyebrow mb-1"><span class="tm-section-num">01</span> / Where you sit</p>
 		<h2 class="mb-1 text-base font-semibold sm:text-lg">Where you sit</h2>
 		<p class="mb-4 flex items-start gap-1.5 text-xs text-[var(--text-dim)]">
 			<Info size={12} class="mt-0.5 shrink-0" />

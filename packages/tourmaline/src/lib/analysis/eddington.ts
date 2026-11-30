@@ -31,6 +31,8 @@ export function daysToNextEddington(
   eddington: number,
 ): number {
   const target = eddington + 1;
-  const daysAtTarget = [...dailyCounts.values()].filter((c) => c >= target).length;
+  const daysAtTarget = [...dailyCounts.values()].filter(
+    (c) => c >= target,
+  ).length;
   return Math.max(0, target - daysAtTarget);
 }

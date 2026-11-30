@@ -71,7 +71,9 @@ function parseScrobble(v: Record<string, unknown>): TealScrobble {
     originUrl: str(v.originUri, 2048) ?? str(v.originUrl, 2048),
     playedTime: parsePlayedTime(v.playedTime),
     submissionClientAgent: str(v.submissionClientAgent, 256),
-    musicServiceBaseDomain: serviceDomain(v.musicServiceUri) ?? serviceDomain(v.musicServiceBaseDomain),
+    musicServiceBaseDomain:
+      serviceDomain(v.musicServiceUri) ??
+      serviceDomain(v.musicServiceBaseDomain),
     trackDiscriminant: str(v.trackDiscriminant),
     releaseDiscriminant: str(v.releaseDiscriminant),
   };
@@ -114,7 +116,10 @@ function decodeFallbackCursor(cursor: string | null): FallbackCursor | null {
   if (!cursor?.startsWith(FALLBACK_CURSOR_PREFIX)) return null;
   try {
     const parsed = JSON.parse(
-      Buffer.from(cursor.slice(FALLBACK_CURSOR_PREFIX.length), "base64url").toString(),
+      Buffer.from(
+        cursor.slice(FALLBACK_CURSOR_PREFIX.length),
+        "base64url",
+      ).toString(),
     ) as Partial<FallbackCursor>;
     const collection = parsed.collection;
     if (
@@ -133,17 +138,24 @@ function decodeFallbackCursor(cursor: string | null): FallbackCursor | null {
 }
 
 /** Fetch one bounded listRecords page when a PDS cannot produce a CAR export. */
-async function fetchFallbackPage(pdsUrl: string, did: string, state: FallbackCursor): Promise<ScrobbleBatchResult> {
+async function fetchFallbackPage(
+  pdsUrl: string,
+  did: string,
+  state: FallbackCursor,
+): Promise<ScrobbleBatchResult> {
   const collection = TEAL_LEXICONS[state.collection];
   const params = new URLSearchParams({ repo: did, collection, limit: "100" });
   if (state.cursor) params.set("cursor", state.cursor);
 
-  const response = await fetch(`${pdsUrl.replace(/\/$/, "")}/xrpc/com.atproto.repo.listRecords?${params}`);
+  const response = await fetch(
+    `${pdsUrl.replace(/\/$/, "")}/xrpc/com.atproto.repo.listRecords?${params}`,
+  );
   if (!response.ok) throw new Error(`listRecords failed: ${response.status}`);
 
   const data = (await response.json()) as ListRecordsResponse;
   const records = Array.isArray(data.records) ? data.records : [];
-  const source: "legacy" | "stable" = state.collection === 0 ? "legacy" : "stable";
+  const source: "legacy" | "stable" =
+    state.collection === 0 ? "legacy" : "stable";
   const scrobbles: TealScrobble[] = [];
   const rkeys: string[] = [];
   for (const record of records) {
@@ -289,7 +301,10 @@ export async function* streamScrobbleBatch(
     // Some PDSes have very large repos and cannot produce a complete CAR
     // within a serverless request. Fall back to the bounded public records
     // endpoint so those users still get a usable profile.
-    console.warn("[tourmaline] CAR export unavailable; falling back to listRecords", error);
+    console.warn(
+      "[tourmaline] CAR export unavailable; falling back to listRecords",
+      error,
+    );
     const result = await fetchFallbackPage(pdsUrl, did, {
       collection: 0,
       cursor: null,

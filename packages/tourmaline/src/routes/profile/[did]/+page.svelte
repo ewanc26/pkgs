@@ -223,7 +223,7 @@
 
 	<!-- ── Since your last visit ─────────────────────────────────────────────── -->
 	{#if visitDelta}
-		<div class="mb-6 rounded border border-[var(--accent)]/30 bg-[var(--accent)]/5 p-3.5 sm:mb-8 sm:p-4">
+		<div class="mb-6 rounded-[14px] border border-[var(--accent)]/30 bg-[var(--accent)]/5 p-3.5 sm:mb-8 sm:p-4">
 			<p class="text-sm text-[var(--text)]">
 				Welcome back — {visitDelta.daysSinceLastVisit === 1 ? 'a day' : `${visitDelta.daysSinceLastVisit} days`} since your last visit.
 			</p>
@@ -245,7 +245,7 @@
 	{#if phase === 'fetching' || phase === 'idle'}
 		<div class="mb-8 grid gap-4">
 			<!-- Fetching/Processing Card -->
-			<div class="overflow-hidden rounded border border-[var(--border)] bg-[var(--surface)]">
+			<div class="overflow-hidden tm-panel">
 				<div class="p-5">
 					<div class="flex items-center gap-3">
 						<Loader2 size={16} class="shrink-0 animate-spin text-[var(--accent)]" />
@@ -265,7 +265,7 @@
 	<!-- ── Background-fill banner: profile is already shown below (with skeleton
 	     placeholders growing into real data), this just surfaces progress ──── -->
 	{#if (phase === 'computing' || phase === 'enriching') && profile}
-		<div class="mb-6 flex items-center gap-2.5 rounded border border-[var(--border)] bg-[var(--surface)] px-3.5 py-2.5 sm:mb-8">
+		<div class="mb-6 flex items-center gap-2.5 tm-panel px-3.5 py-2.5 sm:mb-8">
 			<Loader2 size={13} class="shrink-0 animate-spin text-[var(--accent)]" />
 			<p class="text-xs text-[var(--text-muted)]">
 				{phase === 'computing'
@@ -277,14 +277,14 @@
 
 	<!-- ── Error state ────────────────────────────────────────────────────── -->
 	{#if phase === 'error'}
-		<div class="mb-8 rounded border border-[var(--error)]/40 bg-[var(--error)]/10 p-5">
+		<div class="mb-8 rounded-[14px] border border-[var(--error)]/40 bg-[var(--error)]/10 p-5">
 			<p class="text-sm font-medium text-[var(--error)]">{error}</p>
 		</div>
 	{/if}
 
 	<!-- ── Empty state ────────────────────────────────────────────────────── -->
 	{#if phase === 'complete' && loaded === 0}
-		<div class="mb-8 rounded border border-[var(--border)] bg-[var(--surface)] p-12 text-center">
+		<div class="mb-8 tm-panel p-12 text-center">
 			<p class="text-sm text-[var(--text-muted)]">No scrobbles found for this user.</p>
 			<p class="mt-2 text-xs text-[var(--text-dim)]">Make sure the handle is correct and scrobbles are public.</p>
 			<a href="/" class="mt-6 inline-block text-sm text-[var(--accent)] hover:underline">Go back</a>
@@ -295,28 +295,28 @@
 	{#if phase !== 'fetching' && phase !== 'idle' && phase !== 'error' && profile && profile.totalScrobbles > 0}
 		<!-- Stats row (always visible) -->
 		<div class="mb-6 grid grid-cols-2 gap-3 sm:mb-8 sm:grid-cols-4 sm:gap-4">
-			<div class="flex flex-col gap-1 rounded border border-[var(--border)] bg-[var(--surface)] px-3 py-3 sm:p-4">
+			<div class="flex flex-col gap-1 tm-panel px-3 py-3 sm:p-4">
 				<div class="flex items-center gap-1.5">
 					<Music2 size={11} class="text-[var(--text-dim)]" />
 					<p class="text-xs text-[var(--text-muted)]">Scrobbles</p>
 				</div>
 				<p class="text-xl font-bold sm:text-2xl">{profile.totalScrobbles.toLocaleString()}</p>
 			</div>
-			<div class="flex flex-col gap-1 rounded border border-[var(--border)] bg-[var(--surface)] px-3 py-3 sm:p-4">
+			<div class="flex flex-col gap-1 tm-panel px-3 py-3 sm:p-4">
 				<div class="flex items-center gap-1.5">
 					<Users size={11} class="text-[var(--text-dim)]" />
 					<p class="text-xs text-[var(--text-muted)]">Unique Artists</p>
 				</div>
 				<p class="text-xl font-bold sm:text-2xl">{profile.uniqueArtists.toLocaleString()}</p>
 			</div>
-			<div class="flex flex-col gap-1 rounded border border-[var(--border)] bg-[var(--surface)] px-3 py-3 sm:p-4">
+			<div class="flex flex-col gap-1 tm-panel px-3 py-3 sm:p-4">
 				<div class="flex items-center gap-1.5">
 					<LayoutGrid size={11} class="text-[var(--text-dim)]" />
 					<p class="text-xs text-[var(--text-muted)]">Diversity</p>
 				</div>
 				<p class="text-xl font-bold sm:text-2xl">{profile.diversityScore}<span class="text-sm text-[var(--text-muted)]">/100</span></p>
 			</div>
-			<div class="flex flex-col gap-1 rounded border border-[var(--border)] bg-[var(--surface)] px-3 py-3 sm:p-4">
+			<div class="flex flex-col gap-1 tm-panel px-3 py-3 sm:p-4">
 				<div class="flex items-center gap-1.5">
 					<Gem size={11} class="text-[var(--text-dim)]" />
 					<p class="text-xs text-[var(--text-muted)]">Obscurity</p>
@@ -351,14 +351,16 @@
 
 			<div class="mb-6 grid gap-4 sm:mb-8 sm:gap-8 lg:grid-cols-2">
 				{#if profile.scrobblesByHour.some((n) => n > 0)}
-					<div class="rounded border border-[var(--border)] bg-[var(--surface)] p-3 sm:p-4">
+					<div class="tm-panel p-3 sm:p-4">
+						<p class="tm-eyebrow mb-1"><span class="tm-section-num">01</span> / Listening Clock</p>
 						<h2 class="mb-3 text-base font-semibold sm:mb-4 sm:text-lg">Listening Clock</h2>
 						<ListeningClock scrobblesByHour={profile.scrobblesByHour} />
 					</div>
 				{/if}
 
 				{#if Object.keys(profile.mood).length > 0 && Object.values(profile.mood).some((v) => v > 0)}
-					<div class="rounded border border-[var(--border)] bg-[var(--surface)] p-3 sm:p-4">
+					<div class="tm-panel p-3 sm:p-4">
+						<p class="tm-eyebrow mb-1"><span class="tm-section-num">02</span> / Mood Profile</p>
 						<h2 class="mb-3 text-base font-semibold sm:mb-4 sm:text-lg">Mood Profile</h2>
 						<MoodRadar mood={profile.mood} />
 					</div>
@@ -366,7 +368,8 @@
 			</div>
 
 			{#if profile.dailyScrobbles.length > 0}
-				<div class="mb-6 rounded border border-[var(--border)] bg-[var(--surface)] p-3 sm:mb-8 sm:p-4">
+				<div class="mb-6 tm-panel p-3 sm:mb-8 sm:p-4">
+					<p class="tm-eyebrow mb-1"><span class="tm-section-num">03</span> / Scrobbles per Year</p>
 					<h2 class="mb-3 text-base font-semibold sm:mb-4 sm:text-lg">Scrobbles per Year</h2>
 					<!-- We need to pass the stats to the chart, but profile is ListenerProfile.
 					     Let's temporarily create a stats object for the chart from existing data. -->
@@ -375,7 +378,8 @@
 			{/if}
 
 			{#if profile.topArtists.length > 0}
-				<div class="mb-6 rounded border border-[var(--border)] bg-[var(--surface)] p-3 sm:mb-8 sm:p-4">
+				<div class="mb-6 tm-panel p-3 sm:mb-8 sm:p-4">
+					<p class="tm-eyebrow mb-1"><span class="tm-section-num">04</span> / Top Artists</p>
 					<h2 class="mb-3 text-base font-semibold sm:mb-4 sm:text-lg">Top Artists</h2>
 					<TopArtistsChart stats={{seenArtists: Object.fromEntries(profile.topArtists.map(a => [a.name, {scrobbles: Array(a.count).fill(0)}]))} as any} />
 				</div>
@@ -403,14 +407,16 @@
 		{:else if activeTab === 'taste'}
 			<div class="mb-6 grid gap-4 sm:mb-8 sm:gap-8 lg:grid-cols-2">
 				{#if profile.genres.length > 0}
-					<div class="rounded border border-[var(--border)] bg-[var(--surface)] p-3 sm:p-4">
+					<div class="tm-panel p-3 sm:p-4">
+						<p class="tm-eyebrow mb-1"><span class="tm-section-num">05</span> / Genre Profile</p>
 						<h2 class="mb-3 text-base font-semibold sm:mb-4 sm:text-lg">Genre Profile</h2>
 						<GenreChart genres={profile.genres} />
 					</div>
 				{/if}
 
 				{#if Object.keys(profile.mood).length > 0}
-					<div class="rounded border border-[var(--border)] bg-[var(--surface)] p-3 sm:p-4">
+					<div class="tm-panel p-3 sm:p-4">
+						<p class="tm-eyebrow mb-1"><span class="tm-section-num">06</span> / Mood Profile</p>
 						<h2 class="mb-3 text-base font-semibold sm:mb-4 sm:text-lg">Mood Profile</h2>
 						<MoodRadar mood={profile.mood} />
 					</div>
@@ -421,7 +427,8 @@
 			<RegionBreakdown regions={profile.regionBreakdown} />
 
 			{#if profile.era.length > 0}
-				<div class="mb-6 rounded border border-[var(--border)] bg-[var(--surface)] p-3 sm:mb-8 sm:p-4">
+				<div class="mb-6 tm-panel p-3 sm:mb-8 sm:p-4">
+					<p class="tm-eyebrow mb-1"><span class="tm-section-num">07</span> / Era Preference</p>
 					<h2 class="mb-3 text-base font-semibold sm:mb-4 sm:text-lg">Era Preference</h2>
 					<EraBarChart era={profile.era} />
 				</div>
@@ -434,7 +441,8 @@
 			{/if}
 
 			{#if profile.monthlyArtistPlays.length >= 3 && profile.topArtists.length > 0}
-				<div class="mb-6 rounded border border-[var(--border)] bg-[var(--surface)] p-3 sm:mb-8 sm:p-4">
+				<div class="mb-6 tm-panel p-3 sm:mb-8 sm:p-4">
+					<p class="tm-eyebrow mb-1"><span class="tm-section-num">08</span> / Cumulative Top Artists</p>
 					<h2 class="mb-1 text-base font-semibold sm:text-lg">Cumulative Top Artists</h2>
 					<p class="mb-3 text-xs text-[var(--text-dim)]">
 						Running scrobble totals for your top 10 artists, month over month
@@ -489,28 +497,32 @@
 			</div>
 
 			{#if profile.scrobblesByHour.some((n) => n > 0)}
-				<div class="mb-6 rounded border border-[var(--border)] bg-[var(--surface)] p-3 sm:mb-8 sm:p-4">
+				<div class="mb-6 tm-panel p-3 sm:mb-8 sm:p-4">
+					<p class="tm-eyebrow mb-1"><span class="tm-section-num">09</span> / Listening Clock</p>
 					<h2 class="mb-3 text-base font-semibold sm:mb-4 sm:text-lg">Listening Clock</h2>
 					<ListeningClock scrobblesByHour={profile.scrobblesByHour} />
 				</div>
 			{/if}
 
 			{#if profile.timeline.length > 0}
-				<div class="mb-6 rounded border border-[var(--border)] bg-[var(--surface)] p-3 sm:mb-8 sm:p-4">
+				<div class="mb-6 tm-panel p-3 sm:mb-8 sm:p-4">
+					<p class="tm-eyebrow mb-1"><span class="tm-section-num">10</span> / Hour × Day Heatmap</p>
 					<h2 class="mb-3 text-base font-semibold sm:mb-4 sm:text-lg">Hour × Day Heatmap</h2>
 					<PunchcardHeatmap timeline={profile.timeline} />
 				</div>
 			{/if}
 
 			{#if profile.dailyScrobbles.length > 0}
-				<div class="mb-6 rounded border border-[var(--border)] bg-[var(--surface)] p-3 sm:mb-8 sm:p-4">
+				<div class="mb-6 tm-panel p-3 sm:mb-8 sm:p-4">
+					<p class="tm-eyebrow mb-1"><span class="tm-section-num">11</span> / Listening Timeline</p>
 					<h2 class="mb-3 text-base font-semibold sm:mb-4 sm:text-lg">Listening Timeline</h2>
 					<TimelineHeatmap dailyScrobbles={profile.dailyScrobbles} />
 				</div>
 			{/if}
 
 			{#if profile.dailyScrobbles.length > 0}
-				<div class="mb-6 rounded border border-[var(--border)] bg-[var(--surface)] p-3 sm:mb-8 sm:p-4">
+				<div class="mb-6 tm-panel p-3 sm:mb-8 sm:p-4">
+					<p class="tm-eyebrow mb-1"><span class="tm-section-num">12</span> / Scrobbles per Day</p>
 					<h2 class="mb-3 text-base font-semibold sm:mb-4 sm:text-lg">Scrobbles per Day</h2>
 					<EddingtonChart
 						dailyScrobbles={profile.dailyScrobbles}
@@ -553,7 +565,7 @@
 			</div>
 
 			<!-- Top artists -->
-			<div class="mb-6 overflow-hidden rounded border border-[var(--border)] bg-[var(--surface)] p-3 sm:mb-8 sm:p-4">
+			<div class="mb-6 overflow-hidden tm-panel p-3 sm:mb-8 sm:p-4">
 				<div class="mb-3 flex items-center justify-between sm:mb-4">
 					<h2 class="text-base font-semibold sm:text-lg">Top Artists</h2>
 					<button
@@ -586,7 +598,8 @@
 			<CatalogueDepth artists={profile.topArtistsByTrackCount} />
 
 			{#if profile.allArtists.length > 0}
-				<div class="mb-6 rounded border border-[var(--border)] bg-[var(--surface)] p-3 sm:mb-8 sm:p-4">
+				<div class="mb-6 tm-panel p-3 sm:mb-8 sm:p-4">
+					<p class="tm-eyebrow mb-1"><span class="tm-section-num">13</span> / Artists by Starting Letter</p>
 					<h2 class="mb-3 text-base font-semibold sm:mb-4 sm:text-lg">Artists by Starting Letter</h2>
 					<LetterChart names={profile.allArtists} />
 				</div>
@@ -598,7 +611,7 @@
 
 			<!-- Top tracks + albums side by side -->
 			<div class="mb-6 grid gap-4 sm:mb-8 sm:gap-8 lg:grid-cols-2">
-				<div class="overflow-hidden rounded border border-[var(--border)] bg-[var(--surface)] p-3 sm:p-4">
+				<div class="overflow-hidden tm-panel p-3 sm:p-4">
 					<div class="mb-3 flex items-center justify-between sm:mb-4">
 						<h2 class="text-base font-semibold sm:text-lg">Top Tracks</h2>
 						<button
@@ -624,7 +637,8 @@
 					</ol>
 				</div>
 
-				<div class="overflow-hidden rounded border border-[var(--border)] bg-[var(--surface)] p-3 sm:p-4">
+				<div class="overflow-hidden tm-panel p-3 sm:p-4">
+					<p class="tm-eyebrow mb-1"><span class="tm-section-num">14</span> / Top Albums</p>
 					<h2 class="mb-3 text-base font-semibold sm:mb-4 sm:text-lg">Top Albums</h2>
 					<ol class="space-y-2">
 						{#each profile.topAlbums.slice(0, 25) as album, i (i)}

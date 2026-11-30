@@ -52,7 +52,7 @@
 
 <div
 	bind:this={containerEl}
-	class="scroll-reveal rounded border border-[var(--border)] bg-[var(--surface)] p-6 text-center sm:p-10"
+	class="scroll-reveal tm-panel p-6 text-center sm:p-10"
 	class:revealed
 >
 	<p class="font-mono text-xs uppercase tracking-widest text-[var(--text-dim)]">

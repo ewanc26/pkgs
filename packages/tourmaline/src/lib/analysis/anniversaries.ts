@@ -54,7 +54,11 @@ export function buildAnniversaries(data: AggregatedData): AnniversaryGroups {
       const years = anniversaryYear - firstDate.getFullYear();
       if (years < 1) continue;
 
-      const date = new Date(anniversaryYear, firstDate.getMonth(), firstDate.getDate());
+      const date = new Date(
+        anniversaryYear,
+        firstDate.getMonth(),
+        firstDate.getDate(),
+      );
       const daysDiff = Math.round((date.getTime() - todayMs) / DAY_MS);
       if (!best || Math.abs(daysDiff) < Math.abs(best.daysDiff)) {
         best = { date, daysDiff, years };
@@ -71,8 +75,10 @@ export function buildAnniversaries(data: AggregatedData): AnniversaryGroups {
     };
 
     if (best.daysDiff === 0) groups.today.push(entry);
-    else if (best.daysDiff > 0 && best.daysDiff <= WINDOW_DAYS) groups.upcoming.push(entry);
-    else if (best.daysDiff < 0 && best.daysDiff >= -WINDOW_DAYS) groups.past.push(entry);
+    else if (best.daysDiff > 0 && best.daysDiff <= WINDOW_DAYS)
+      groups.upcoming.push(entry);
+    else if (best.daysDiff < 0 && best.daysDiff >= -WINDOW_DAYS)
+      groups.past.push(entry);
   }
 
   const byPlayCount = (arr: Anniversary[]) =>
@@ -80,7 +86,9 @@ export function buildAnniversaries(data: AggregatedData): AnniversaryGroups {
 
   return {
     today: byPlayCount(groups.today),
-    upcoming: byPlayCount(groups.upcoming).sort((a, b) => a.daysDiff - b.daysDiff),
+    upcoming: byPlayCount(groups.upcoming).sort(
+      (a, b) => a.daysDiff - b.daysDiff,
+    ),
     past: byPlayCount(groups.past).sort((a, b) => b.daysDiff - a.daysDiff),
   };
 }

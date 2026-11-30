@@ -25,7 +25,8 @@ function diversityTier(score: number): ContextEntry {
     return {
       label: "Diversity",
       tier: "Highly diverse",
-      detail: "Listening is spread thin across many artists — no single act dominates.",
+      detail:
+        "Listening is spread thin across many artists — no single act dominates.",
     };
   }
   if (score >= 55) {
@@ -45,7 +46,8 @@ function diversityTier(score: number): ContextEntry {
   return {
     label: "Diversity",
     tier: "Highly focused",
-    detail: "Listening concentrates heavily on a handful of favourites on repeat.",
+    detail:
+      "Listening concentrates heavily on a handful of favourites on repeat.",
   };
 }
 
@@ -54,7 +56,8 @@ function obscurityTier(score: number): ContextEntry {
     return {
       label: "Obscurity",
       tier: "Deep cuts",
-      detail: "Mostly artists with small global listener counts — off the mainstream radar.",
+      detail:
+        "Mostly artists with small global listener counts — off the mainstream radar.",
     };
   }
   if (score >= 50) {
@@ -111,8 +114,13 @@ function paceTier(avgMinutesPerActiveDay: number): ContextEntry {
   };
 }
 
-export function buildListeningContext(profile: ListenerProfile): ContextEntry[] {
-  const entries: ContextEntry[] = [diversityTier(profile.diversityScore), obscurityTier(profile.obscurityIndex)];
+export function buildListeningContext(
+  profile: ListenerProfile,
+): ContextEntry[] {
+  const entries: ContextEntry[] = [
+    diversityTier(profile.diversityScore),
+    obscurityTier(profile.obscurityIndex),
+  ];
 
   const activeDays = profile.dailyScrobbles.filter((d) => d.count > 0).length;
   if (activeDays > 0 && profile.totalMinutes > 0) {

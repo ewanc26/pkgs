@@ -4,7 +4,9 @@ export interface NewArtistMonthStat {
   count: number;
 }
 
-export function mostNewArtistsMonth(artistFirstListen: Map<string, string>): NewArtistMonthStat | null {
+export function mostNewArtistsMonth(
+  artistFirstListen: Map<string, string>,
+): NewArtistMonthStat | null {
   const counts = new Map<string, number>();
   for (const dateStr of artistFirstListen.values()) {
     const month = dateStr.slice(0, 7);

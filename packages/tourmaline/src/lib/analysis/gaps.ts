@@ -36,7 +36,11 @@ export function topGaps(
     if (timestamps.length < minPlays) continue;
     const gapMs = longestGapMs(timestamps);
     if (gapMs <= 0) continue;
-    entries.push({ key, gapDays: gapMs / 86_400_000, count: playCounts.get(key) ?? timestamps.length });
+    entries.push({
+      key,
+      gapDays: gapMs / 86_400_000,
+      count: playCounts.get(key) ?? timestamps.length,
+    });
   }
   return entries.sort((a, b) => b.gapDays - a.gapDays).slice(0, limit);
 }

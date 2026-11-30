@@ -29,7 +29,9 @@ const PAD = 32;
 function wrapText(text: string, fontSize: number, maxWidth: number): string[] {
   const charWidth = fontSize * 0.52;
   const maxChars = Math.max(4, Math.floor(maxWidth / charWidth));
-  const words = String(text ?? "").split(/\s+/).filter(Boolean);
+  const words = String(text ?? "")
+    .split(/\s+/)
+    .filter(Boolean);
   const lines: string[] = [];
   let current = "";
 

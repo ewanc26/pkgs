@@ -49,7 +49,10 @@ export interface ComparisonResult {
 }
 
 /** Cosine similarity between two name -> weight maps, 0-1. */
-function cosineSimilarity(a: Map<string, number>, b: Map<string, number>): number {
+function cosineSimilarity(
+  a: Map<string, number>,
+  b: Map<string, number>,
+): number {
   if (a.size === 0 || b.size === 0) return 0;
 
   let dot = 0;
@@ -65,17 +68,32 @@ function cosineSimilarity(a: Map<string, number>, b: Map<string, number>): numbe
   return dot / (magA * magB);
 }
 
-export function compareProfiles(a: ListenerProfile, b: ListenerProfile): ComparisonResult {
-  const artistMapA = new Map(a.topArtists.map((x) => [x.name.toLowerCase(), x.count]));
-  const artistMapB = new Map(b.topArtists.map((x) => [x.name.toLowerCase(), x.count]));
-  const genreMapA = new Map(a.genres.map((g) => [g.name.toLowerCase(), g.weight]));
-  const genreMapB = new Map(b.genres.map((g) => [g.name.toLowerCase(), g.weight]));
+export function compareProfiles(
+  a: ListenerProfile,
+  b: ListenerProfile,
+): ComparisonResult {
+  const artistMapA = new Map(
+    a.topArtists.map((x) => [x.name.toLowerCase(), x.count]),
+  );
+  const artistMapB = new Map(
+    b.topArtists.map((x) => [x.name.toLowerCase(), x.count]),
+  );
+  const genreMapA = new Map(
+    a.genres.map((g) => [g.name.toLowerCase(), g.weight]),
+  );
+  const genreMapB = new Map(
+    b.genres.map((g) => [g.name.toLowerCase(), g.weight]),
+  );
 
   const artistSimilarity = cosineSimilarity(artistMapA, artistMapB);
   const genreSimilarity = cosineSimilarity(genreMapA, genreMapB);
-  const compatibilityScore = Math.round(100 * (0.6 * artistSimilarity + 0.4 * genreSimilarity));
+  const compatibilityScore = Math.round(
+    100 * (0.6 * artistSimilarity + 0.4 * genreSimilarity),
+  );
 
-  const nameByLowerA = new Map(a.topArtists.map((x) => [x.name.toLowerCase(), x.name]));
+  const nameByLowerA = new Map(
+    a.topArtists.map((x) => [x.name.toLowerCase(), x.name]),
+  );
 
   const sharedArtists: SharedArtist[] = [];
   for (const [key, countA] of artistMapA) {
@@ -86,12 +104,18 @@ export function compareProfiles(a: ListenerProfile, b: ListenerProfile): Compari
   }
   sharedArtists.sort((x, y) => y.countA + y.countB - (x.countA + x.countB));
 
-  const genreNameByLowerA = new Map(a.genres.map((g) => [g.name.toLowerCase(), g.name]));
+  const genreNameByLowerA = new Map(
+    a.genres.map((g) => [g.name.toLowerCase(), g.name]),
+  );
   const sharedGenres: SharedGenre[] = [];
   for (const [key, weightA] of genreMapA) {
     const weightB = genreMapB.get(key);
     if (weightB) {
-      sharedGenres.push({ name: genreNameByLowerA.get(key)!, weightA, weightB });
+      sharedGenres.push({
+        name: genreNameByLowerA.get(key)!,
+        weightA,
+        weightB,
+      });
     }
   }
   sharedGenres.sort((x, y) => y.weightA + y.weightB - (x.weightA + x.weightB));
@@ -109,13 +133,16 @@ export function compareProfiles(a: ListenerProfile, b: ListenerProfile): Compari
     .slice(0, 15)
     .map((x) => ({ name: x.name, count: x.count }));
 
-  const discoveredByA = new Map(a.discoveredArtists.map((d) => [d.name.toLowerCase(), d.firstListen]));
+  const discoveredByA = new Map(
+    a.discoveredArtists.map((d) => [d.name.toLowerCase(), d.firstListen]),
+  );
   const sharedDiscoveries: SharedDiscovery[] = [];
   for (const d of b.discoveredArtists) {
     const firstA = discoveredByA.get(d.name.toLowerCase());
     if (!firstA) continue;
     const daysApart = Math.abs(
-      (new Date(firstA + "T00:00:00Z").getTime() - new Date(d.firstListen + "T00:00:00Z").getTime()) /
+      (new Date(firstA + "T00:00:00Z").getTime() -
+        new Date(d.firstListen + "T00:00:00Z").getTime()) /
         (1000 * 60 * 60 * 24),
     );
     if (daysApart <= 30) {

@@ -66,7 +66,7 @@
 	type="button"
 	onclick={toggle}
 	disabled={state === 'unavailable'}
-	class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-[var(--border)] text-[var(--text-dim)] transition-colors hover:border-[var(--accent)] hover:text-[var(--accent)] disabled:cursor-not-allowed disabled:opacity-40"
+	class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-[var(--border)] bg-[var(--surface)] text-[var(--muted)] transition-colors hover:border-[var(--accent)] hover:text-[var(--accent)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] disabled:cursor-not-allowed disabled:opacity-40"
 	title={state === 'unavailable' ? 'No preview available' : state === 'playing' ? 'Pause preview' : 'Play 30s preview'}
 	aria-label={state === 'playing' ? `Pause preview of ${track}` : `Play preview of ${track}`}
 >

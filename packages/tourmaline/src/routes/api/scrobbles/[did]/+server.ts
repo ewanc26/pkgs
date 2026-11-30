@@ -1,6 +1,9 @@
 import { json } from "@sveltejs/kit";
 import { CARFetchUnauthorizedError } from "@ewanc26/croft-click-core";
-import { streamScrobbleBatch, type ScrobbleStreamEvent } from "#lib/server/scrobbles.js";
+import {
+  streamScrobbleBatch,
+  type ScrobbleStreamEvent,
+} from "#lib/server/scrobbles.js";
 import { isValidDid, safeCursor, safeEndpoint } from "#lib/server/validate.js";
 import type { RequestHandler } from "./$types";
 
@@ -8,7 +11,10 @@ import type { RequestHandler } from "./$types";
 // flow. The response itself is streamed with backpressure and stays bounded.
 export const config = { maxDuration: 300 };
 
-type WireEvent = { type: "ready" } | ScrobbleStreamEvent | { type: "error"; error: string };
+type WireEvent =
+  | { type: "ready" }
+  | ScrobbleStreamEvent
+  | { type: "error"; error: string };
 
 const encoder = new TextEncoder();
 
@@ -17,7 +23,10 @@ function encodeEvent(event: WireEvent): Uint8Array {
 }
 
 function publicError(error: unknown): string {
-  if (error instanceof Error && error.message.startsWith("CAR fetch failed: 429")) {
+  if (
+    error instanceof Error &&
+    error.message.startsWith("CAR fetch failed: 429")
+  ) {
     return "Rate limit exceeded. Try again in a minute.";
   }
   if (error instanceof CARFetchUnauthorizedError) {
@@ -26,7 +35,9 @@ function publicError(error: unknown): string {
   return "Failed to fetch scrobbles from the PDS.";
 }
 
-function createResponseStream(events: AsyncGenerator<ScrobbleStreamEvent>): ReadableStream<Uint8Array> {
+function createResponseStream(
+  events: AsyncGenerator<ScrobbleStreamEvent>,
+): ReadableStream<Uint8Array> {
   let finished = false;
 
   return new ReadableStream<Uint8Array>({
@@ -50,7 +61,9 @@ function createResponseStream(events: AsyncGenerator<ScrobbleStreamEvent>): Read
       } catch (error) {
         finished = true;
         console.error("[tourmaline] scrobble fetch failed:", error);
-        controller.enqueue(encodeEvent({ type: "error", error: publicError(error) }));
+        controller.enqueue(
+          encodeEvent({ type: "error", error: publicError(error) }),
+        );
         controller.close();
         await events.return(undefined);
       }
@@ -73,7 +86,10 @@ export const GET: RequestHandler = async ({ params, url }) => {
   // any URL on the server's behalf (SSRF into the deployment's network).
   const pdsUrl = safeEndpoint(url.searchParams.get("pdsUrl"));
   if (!pdsUrl) {
-    return json({ error: "Missing or invalid pdsUrl query param." }, { status: 400 });
+    return json(
+      { error: "Missing or invalid pdsUrl query param." },
+      { status: 400 },
+    );
   }
 
   const rawCursor = url.searchParams.get("cursor");
@@ -82,11 +98,14 @@ export const GET: RequestHandler = async ({ params, url }) => {
     return json({ error: "Invalid cursor." }, { status: 400 });
   }
 
-  return new Response(createResponseStream(streamScrobbleBatch(pdsUrl, did, cursor)), {
-    headers: {
-      "Cache-Control": "no-store",
-      "Content-Type": "application/x-ndjson; charset=utf-8",
-      "X-Content-Type-Options": "nosniff",
+  return new Response(
+    createResponseStream(streamScrobbleBatch(pdsUrl, did, cursor)),
+    {
+      headers: {
+        "Cache-Control": "no-store",
+        "Content-Type": "application/x-ndjson; charset=utf-8",
+        "X-Content-Type-Options": "nosniff",
+      },
     },
-  });
+  );
 };

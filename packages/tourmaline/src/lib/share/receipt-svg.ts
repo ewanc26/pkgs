@@ -3,7 +3,17 @@
  * store receipt, monospace throughout. Same dark-green theme and
  * defensive-escaping approach as personality-svg.ts.
  */
-import { BG, SURFACE, BORDER, ACCENT, TEXT, MUTED, DIM, FONT_FACE_CSS, esc } from "./theme";
+import {
+  BG,
+  SURFACE,
+  BORDER,
+  ACCENT,
+  TEXT,
+  MUTED,
+  DIM,
+  FONT_FACE_CSS,
+  esc,
+} from "./theme";
 
 export interface ReceiptCardData {
   displayName?: string;
@@ -29,7 +39,6 @@ const MAX_TRACKS = 12;
  */
 const MONO_CHAR_WIDTH_11PX = 6.8; // slightly generous — safe direction is UNDER-filling, not overlapping
 
-
 /** Decorative barcode — purely visual, not a real scannable code. */
 function barcodeSvg(y: number): string {
   let x = PAD;
@@ -44,7 +53,9 @@ function barcodeSvg(y: number): string {
   while (x < endX) {
     const w = 1 + Math.floor(rand() * 3);
     if (rand() > 0.4) {
-      bars.push(`<rect x="${x}" y="${y}" width="${w}" height="32" fill="${TEXT}" />`);
+      bars.push(
+        `<rect x="${x}" y="${y}" width="${w}" height="32" fill="${TEXT}" />`,
+      );
     }
     x += w + 1;
   }
@@ -61,7 +72,10 @@ export function renderReceiptSvg(card: ReceiptCardData): string {
     month: "2-digit",
     year: "numeric",
   });
-  const time = new Date().toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+  const time = new Date().toLocaleTimeString("en-GB", {
+    hour: "2-digit",
+    minute: "2-digit",
+  });
 
   // ── Layout ──────────────────────────────────────────────────────────
   let y = 0;
@@ -115,14 +129,16 @@ export function renderReceiptSvg(card: ReceiptCardData): string {
       // character (e.g. "&" -> "&amp;"), which would throw off a
       // length-based truncation/width estimate computed after escaping.
       const rawLabel = `${t.name} - ${t.artist}`;
-      const truncatedRaw = rawLabel.length > 44 ? rawLabel.slice(0, 41) + "..." : rawLabel;
+      const truncatedRaw =
+        rawLabel.length > 44 ? rawLabel.slice(0, 41) + "..." : rawLabel;
       const countStr = String(t.count ?? 0);
 
       // Leader as a geometric dashed line, not literal dot characters —
       // width-estimation error just shortens/lengthens it, never overlaps
       // the count the way text-based dots could.
       const nameEndX = PAD + truncatedRaw.length * MONO_CHAR_WIDTH_11PX + 6;
-      const countStartX = WIDTH - PAD - countStr.length * MONO_CHAR_WIDTH_11PX - 8;
+      const countStartX =
+        WIDTH - PAD - countStr.length * MONO_CHAR_WIDTH_11PX - 8;
       const leaderLine =
         countStartX > nameEndX
           ? `<line x1="${nameEndX}" y1="${ty - 4}" x2="${countStartX}" y2="${ty - 4}" stroke="${DIM}" stroke-width="1" stroke-dasharray="1.5,3" />`

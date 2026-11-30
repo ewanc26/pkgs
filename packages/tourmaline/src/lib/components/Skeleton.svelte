@@ -13,7 +13,7 @@
 </script>
 
 <div
-	class="animate-pulse bg-[var(--surface-2)] {rounded}"
+	class="animate-pulse border border-[var(--border)] bg-gradient-to-b from-[var(--surface-2)] to-[var(--surface)] {rounded}"
 	style="width: {width}; height: {height};"
 	aria-hidden="true"
 ></div>
