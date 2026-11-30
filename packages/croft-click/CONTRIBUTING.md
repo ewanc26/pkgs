@@ -1,6 +1,6 @@
 # Contributing to croft-click
 
-The [croft.click](https://croft.click) site itself: the hub for all the tools (SvelteKit, deployed on Vercel). It lives in the [ewanc26/pkgs](https://github.com/ewanc26/pkgs) monorepo.
+The [croft.click](https://croft.click) site itself: the hub for all the tools (React Router, deployed on Vercel). It lives in the [ewanc26/pkgs](https://github.com/ewanc26/pkgs) monorepo.
 
 Start with the [root contributing guide](../../CONTRIBUTING.md) for the workflow common to every package: development setup, commit style, the checks expected before opening a pull request, and the licence terms for contributions.
 
