@@ -230,7 +230,8 @@ interface Feature {
 		position: absolute;
 		top: -3rem;
 		left: 50%;
-		width: min(720px, 130%);
+		/* Capped to the hero width: on phones 130% overflowed the viewport. */
+		width: min(720px, 100%);
 		height: 420px;
 		transform: translateX(-50%);
 		background: radial-gradient(ellipse 50% 50% at 50% 0%, var(--accent-glow), transparent 70%);
