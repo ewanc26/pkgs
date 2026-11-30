@@ -26,6 +26,7 @@ The `tourmaline` package is the core statistical engine and web frontend for the
 - All new visualizations should utilize `BaseChart.svelte` where possible to keep styles consistent.
 
 <!-- allowed-agents -->
+
 ## Allowed agents
 
 Only **Claude** (Anthropic) and **Mistral** (Mistral AI) may be used as coding agents in this repository. This rule supersedes any earlier agent-attribution guidance in this file.

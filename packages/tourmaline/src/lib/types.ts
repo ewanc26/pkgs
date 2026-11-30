@@ -2,7 +2,10 @@ import type { ListeningPhase } from "#lib/analysis/phases.js";
 import type { Recommendation } from "#lib/analysis/recommendations.js";
 import type { AnniversaryGroups } from "#lib/analysis/anniversaries.js";
 import type { RankMover, RankSnapshot } from "#lib/analysis/rank-history.js";
-import type { NewArtistMonthStat, MostListenedNewArtist } from "#lib/analysis/new-artists.js";
+import type {
+  NewArtistMonthStat,
+  MostListenedNewArtist,
+} from "#lib/analysis/new-artists.js";
 import type { TagsProfile } from "#lib/analysis/tags-breakdown.js";
 import type { RegionProfile } from "#lib/analysis/region-breakdown.js";
 
@@ -144,15 +147,32 @@ export interface ListenerProfile {
     count: number;
   }>;
   /** Top 10 artists by distinct weeks active — favourites returned to over a long span, not just a heavy binge. */
-  topArtistsByWeeksActive: Array<{ name: string; weeksActive: number; count: number }>;
+  topArtistsByWeeksActive: Array<{
+    name: string;
+    weeksActive: number;
+    count: number;
+  }>;
   /** Top 10 artists/tracks by longest gap between two consecutive listens (min 5 plays). */
   topArtistGaps: Array<{ name: string; gapDays: number; count: number }>;
-  topTrackGaps: Array<{ name: string; artist: string; gapDays: number; count: number }>;
+  topTrackGaps: Array<{
+    name: string;
+    artist: string;
+    gapDays: number;
+    count: number;
+  }>;
   /** Top 10 artists by distinct tracks played — breadth within one artist's catalogue. */
-  topArtistsByTrackCount: Array<{ name: string; trackCount: number; count: number }>;
+  topArtistsByTrackCount: Array<{
+    name: string;
+    trackCount: number;
+    count: number;
+  }>;
   /** Top 10 artists by earliest/latest average listen date (min 5 plays). */
   goldenOldieArtists: Array<{ name: string; avgDate: string; count: number }>;
-  latestDiscoveryArtists: Array<{ name: string; avgDate: string; count: number }>;
+  latestDiscoveryArtists: Array<{
+    name: string;
+    avgDate: string;
+    count: number;
+  }>;
   /** Artists whose rank (by cumulative play count) moved most between the two most recent months. */
   biggestClimbers: RankMover[];
   biggestFallers: RankMover[];

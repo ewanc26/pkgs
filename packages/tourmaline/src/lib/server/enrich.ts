@@ -263,10 +263,16 @@ export async function dzSearchTrackPreview(
       previewUrl = data.data?.[0]?.preview ?? null;
     }
   } catch (err) {
-    console.warn(`[tourmaline] dzSearchTrackPreview: error for ${track} — ${artist}:`, err);
+    console.warn(
+      `[tourmaline] dzSearchTrackPreview: error for ${track} — ${artist}:`,
+      err,
+    );
   }
 
-  previewCache.set(key, { url: previewUrl, exp: Date.now() + PREVIEW_CACHE_TTL });
+  previewCache.set(key, {
+    url: previewUrl,
+    exp: Date.now() + PREVIEW_CACHE_TTL,
+  });
   return previewUrl;
 }
 

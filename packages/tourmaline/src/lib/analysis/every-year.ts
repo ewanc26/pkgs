@@ -4,7 +4,9 @@
  * partial (you didn't necessarily start listening on Jan 1). Ported from
  * lastfm-stats-web's "every year artists" / "every completed year artists".
  */
-function artistYearSets(monthlyArtistPlays: Map<string, Map<string, number>>): Map<string, Set<string>> {
+function artistYearSets(
+  monthlyArtistPlays: Map<string, Map<string, number>>,
+): Map<string, Set<string>> {
   const artistYears = new Map<string, Set<string>>();
   for (const [month, artists] of monthlyArtistPlays) {
     const year = month.slice(0, 4);
@@ -20,7 +22,10 @@ function artistYearSets(monthlyArtistPlays: Map<string, Map<string, number>>): M
   return artistYears;
 }
 
-function filterEveryYear(artistYears: Map<string, Set<string>>, years: string[]): string[] {
+function filterEveryYear(
+  artistYears: Map<string, Set<string>>,
+  years: string[],
+): string[] {
   if (years.length === 0) return [];
   return [...artistYears.entries()]
     .filter(([, set]) => years.every((y) => set.has(y)))
@@ -32,8 +37,12 @@ export interface EveryYearResult {
   everyCompletedYear: string[];
 }
 
-export function buildEveryYearArtists(monthlyArtistPlays: Map<string, Map<string, number>>): EveryYearResult {
-  const years = [...new Set([...monthlyArtistPlays.keys()].map((m) => m.slice(0, 4)))].sort();
+export function buildEveryYearArtists(
+  monthlyArtistPlays: Map<string, Map<string, number>>,
+): EveryYearResult {
+  const years = [
+    ...new Set([...monthlyArtistPlays.keys()].map((m) => m.slice(0, 4))),
+  ].sort();
   const artistYears = artistYearSets(monthlyArtistPlays);
 
   const everyYear = filterEveryYear(artistYears, years);

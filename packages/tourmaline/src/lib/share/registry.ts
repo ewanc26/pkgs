@@ -7,7 +7,7 @@
  * one card type directly, so adding a new card type is a matter of adding
  * an entry here — not touching the OAuth/posting page.
  */
-import type { Client } from '@atproto/lex';
+import type { Client } from "@atproto/lex";
 import type { PersonalityCardData } from "./personality-svg";
 import { renderPersonalitySvg } from "./personality-svg";
 import type { ReceiptCardData } from "./receipt-svg";
@@ -16,7 +16,13 @@ import type { FestivalCardData } from "./festival-svg";
 import { renderFestivalSvg } from "./festival-svg";
 import type { StoryCardData } from "./story-svg";
 import { renderStorySvg } from "./story-svg";
-import { sharePersonality, shareReceipt, shareFestival, shareStory, type ShareResult } from "./post";
+import {
+  sharePersonality,
+  shareReceipt,
+  shareFestival,
+  shareStory,
+  type ShareResult,
+} from "./post";
 
 export type ShareCardType = "personality" | "receipt" | "festival" | "story";
 
@@ -43,7 +49,10 @@ export function renderCard(envelope: ShareEnvelope): string {
   return handlers[envelope.type].render(envelope.data);
 }
 
-export function shareCard(client: Client, envelope: ShareEnvelope): Promise<ShareResult> {
+export function shareCard(
+  client: Client,
+  envelope: ShareEnvelope,
+): Promise<ShareResult> {
   return handlers[envelope.type].share(client, envelope.data);
 }
 
@@ -52,4 +61,9 @@ export function writeShareEnvelope(type: ShareCardType, data: unknown): void {
   sessionStorage.setItem("tourmaline:share", JSON.stringify({ type, data }));
 }
 
-export type { PersonalityCardData, ReceiptCardData, FestivalCardData, StoryCardData };
+export type {
+  PersonalityCardData,
+  ReceiptCardData,
+  FestivalCardData,
+  StoryCardData,
+};

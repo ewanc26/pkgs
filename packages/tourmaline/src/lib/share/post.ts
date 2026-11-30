@@ -7,10 +7,10 @@
  * only needs to build the SVG, alt text, and post copy.
  */
 
-import { Client } from '@atproto/lex'
-import { RichText } from '@bsky/sdk/richtext'
-import { post } from '@bsky/sdk'
-import { com } from '@bsky/sdk/lexicons'
+import { Client } from "@atproto/lex";
+import { RichText } from "@bsky/sdk/richtext";
+import { post } from "@bsky/sdk";
+import { com } from "@bsky/sdk/lexicons";
 import type { PersonalityCardData } from "./personality-svg";
 import { renderPersonalitySvg } from "./personality-svg";
 import type { ReceiptCardData } from "./receipt-svg";
@@ -138,20 +138,29 @@ export async function sharePersonality(
     alt,
     postText: `I'm a ${card.archetype}!\n\nfound out by using tourmaline by @ewancroft.uk`,
     toolkitExtra:
-      card.totalScrobbles != null ? { scrobblesAnalyzed: card.totalScrobbles } : {},
+      card.totalScrobbles != null
+        ? { scrobblesAnalyzed: card.totalScrobbles }
+        : {},
   });
 }
 
-export async function shareReceipt(client: Client, card: ReceiptCardData): Promise<ShareResult> {
+export async function shareReceipt(
+  client: Client,
+  card: ReceiptCardData,
+): Promise<ShareResult> {
   const svg = renderReceiptSvg(card);
 
   const tracks = (Array.isArray(card.tracks) ? card.tracks : []).slice(0, 5);
-  const trackList = tracks.map((t, i) => `${i + 1}. ${t.name} — ${t.artist}`).join("; ");
+  const trackList = tracks
+    .map((t, i) => `${i + 1}. ${t.name} — ${t.artist}`)
+    .join("; ");
 
   const alt = [
     `Listening receipt for ${card.displayName ?? "this listener"} (${card.rangeLabel ?? "all time"}).`,
     trackList ? `Top tracks: ${trackList}.` : "",
-    card.totalScrobbles != null ? `Total scrobbles: ${card.totalScrobbles}.` : "",
+    card.totalScrobbles != null
+      ? `Total scrobbles: ${card.totalScrobbles}.`
+      : "",
   ]
     .filter(Boolean)
     .join(" ");
@@ -161,17 +170,27 @@ export async function shareReceipt(client: Client, card: ReceiptCardData): Promi
     alt,
     postText: `My listening receipt (${card.rangeLabel ?? "all time"}) 🧾\n\nvia tourmaline by @ewancroft.uk`,
     toolkitExtra:
-      card.totalScrobbles != null ? { scrobblesAnalyzed: card.totalScrobbles } : {},
+      card.totalScrobbles != null
+        ? { scrobblesAnalyzed: card.totalScrobbles }
+        : {},
   });
 }
 
-export async function shareFestival(client: Client, card: FestivalCardData): Promise<ShareResult> {
+export async function shareFestival(
+  client: Client,
+  card: FestivalCardData,
+): Promise<ShareResult> {
   const svg = renderFestivalSvg(card);
 
-  const artists = (Array.isArray(card.artists) ? card.artists : []).slice(0, 10);
+  const artists = (Array.isArray(card.artists) ? card.artists : []).slice(
+    0,
+    10,
+  );
   const alt = [
     `Festival-style lineup poster for ${card.displayName ?? "this listener"} (${card.rangeLabel ?? "all time"}).`,
-    artists.length ? `Lineup, headliners first: ${artists.map((a) => a.name).join(", ")}.` : "",
+    artists.length
+      ? `Lineup, headliners first: ${artists.map((a) => a.name).join(", ")}.`
+      : "",
   ]
     .filter(Boolean)
     .join(" ");
@@ -184,7 +203,10 @@ export async function shareFestival(client: Client, card: FestivalCardData): Pro
   });
 }
 
-export async function shareStory(client: Client, card: StoryCardData): Promise<ShareResult> {
+export async function shareStory(
+  client: Client,
+  card: StoryCardData,
+): Promise<ShareResult> {
   const svg = renderStorySvg(card);
 
   const alt = [

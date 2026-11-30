@@ -32,18 +32,30 @@ export function buildRegionProfile(
   artistInfos: Map<string, ArtistInfo>,
   limit = 15,
 ): RegionProfile {
-  const scrobbleWeights = new Map<string, { areaCode?: string; weight: number }>();
-  const artistWeights = new Map<string, { areaCode?: string; weight: number }>();
+  const scrobbleWeights = new Map<
+    string,
+    { areaCode?: string; weight: number }
+  >();
+  const artistWeights = new Map<
+    string,
+    { areaCode?: string; weight: number }
+  >();
 
   for (const [name, count] of data.artistPlayCounts) {
     const info = artistInfos.get(name);
     if (!info?.area) continue;
 
-    const s = scrobbleWeights.get(info.area) ?? { areaCode: info.areaCode, weight: 0 };
+    const s = scrobbleWeights.get(info.area) ?? {
+      areaCode: info.areaCode,
+      weight: 0,
+    };
     s.weight += count;
     scrobbleWeights.set(info.area, s);
 
-    const a = artistWeights.get(info.area) ?? { areaCode: info.areaCode, weight: 0 };
+    const a = artistWeights.get(info.area) ?? {
+      areaCode: info.areaCode,
+      weight: 0,
+    };
     a.weight += 1;
     artistWeights.set(info.area, a);
   }

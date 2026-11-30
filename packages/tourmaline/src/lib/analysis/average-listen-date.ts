@@ -22,11 +22,18 @@ export function topByAvgDate(
   const entries: AvgDateEntry[] = [];
   for (const [key, timestamps] of timestampsByKey) {
     if (timestamps.length < minPlays) continue;
-    const avgTimestamp = timestamps.reduce((a, b) => a + b, 0) / timestamps.length;
-    entries.push({ key, avgTimestamp, count: playCounts.get(key) ?? timestamps.length });
+    const avgTimestamp =
+      timestamps.reduce((a, b) => a + b, 0) / timestamps.length;
+    entries.push({
+      key,
+      avgTimestamp,
+      count: playCounts.get(key) ?? timestamps.length,
+    });
   }
   entries.sort((a, b) =>
-    order === "oldest" ? a.avgTimestamp - b.avgTimestamp : b.avgTimestamp - a.avgTimestamp,
+    order === "oldest"
+      ? a.avgTimestamp - b.avgTimestamp
+      : b.avgTimestamp - a.avgTimestamp,
   );
   return entries.slice(0, limit);
 }

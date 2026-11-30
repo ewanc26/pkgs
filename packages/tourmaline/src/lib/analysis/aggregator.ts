@@ -361,12 +361,16 @@ export class Aggregator {
 
     // ── Derived stats ─────────────────────────────────────────────────────
     const eddingtonNumber = calcEddington(this.dailyCounts);
-    const daysToNextEddingtonNumber = daysToNextEddington(this.dailyCounts, eddingtonNumber);
+    const daysToNextEddingtonNumber = daysToNextEddington(
+      this.dailyCounts,
+      eddingtonNumber,
+    );
     // Same algorithm applied to per-artist play counts instead of daily
     // counts: largest N such that N artists each have >= N scrobbles.
     const artistCutoverPoint = calcEddington(this.artistCounts);
 
-    let bestArtistDay: { date: string; artist: string; count: number } | null = null;
+    let bestArtistDay: { date: string; artist: string; count: number } | null =
+      null;
     for (const [date, artists] of this.dailyArtistCounts) {
       for (const [artist, count] of artists) {
         if (!bestArtistDay || count > bestArtistDay.count) {
@@ -481,10 +485,16 @@ export class Aggregator {
       artistTimestamps: this.artistTimestamps,
       trackTimestamps: this.trackTimestamps,
       artistWeeksActive: new Map(
-        [...this.artistWeeks.entries()].map(([name, weeks]) => [name, weeks.size]),
+        [...this.artistWeeks.entries()].map(([name, weeks]) => [
+          name,
+          weeks.size,
+        ]),
       ),
       artistTrackCounts: new Map(
-        [...this.artistTracks.entries()].map(([name, tracks]) => [name, tracks.size]),
+        [...this.artistTracks.entries()].map(([name, tracks]) => [
+          name,
+          tracks.size,
+        ]),
       ),
       eddingtonNumber,
       daysToNextEddington: daysToNextEddingtonNumber,

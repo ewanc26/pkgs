@@ -7,7 +7,12 @@
  * can be reused by the compare route without duplicating ~150 lines of
  * fetch/compute/enrich orchestration.
  */
-import type { ListenerProfile, TealScrobble, ArtistInfo, UnusualMonth } from "#lib/types.js";
+import type {
+  ListenerProfile,
+  TealScrobble,
+  ArtistInfo,
+  UnusualMonth,
+} from "#lib/types.js";
 import type { SessionStats } from "#lib/analysis/sessions.js";
 import type { OnThisDayEntry } from "#lib/analysis/on-this-day.js";
 import type { StoryRecap as StoryRecapData } from "#lib/analysis/story-recap.js";
@@ -21,7 +26,11 @@ import { calculateObscurity } from "#lib/analysis/obscurity.js";
 import { buildMoodProfile } from "#lib/analysis/mood.js";
 import { buildEraProfile } from "#lib/analysis/era.js";
 import { buildRemarkableDays } from "#lib/analysis/remarkable-days.js";
-import { buildDiscoveredArtists, buildDiscoveredTracks, buildDiscoveredAlbums } from "#lib/analysis/discovery.js";
+import {
+  buildDiscoveredArtists,
+  buildDiscoveredTracks,
+  buildDiscoveredAlbums,
+} from "#lib/analysis/discovery.js";
 import { buildListeningPhases } from "#lib/analysis/phases.js";
 import { deriveSessions, buildSessionStats } from "#lib/analysis/sessions.js";
 import { buildOnThisDay } from "#lib/analysis/on-this-day.js";
@@ -34,7 +43,10 @@ import { buildAnniversaries } from "#lib/analysis/anniversaries.js";
 import { topGaps } from "#lib/analysis/gaps.js";
 import { topByAvgDate } from "#lib/analysis/average-listen-date.js";
 import { buildRankHistory, biggestMovers } from "#lib/analysis/rank-history.js";
-import { mostNewArtistsMonth, mostListenedNewArtistInMonth } from "#lib/analysis/new-artists.js";
+import {
+  mostNewArtistsMonth,
+  mostListenedNewArtistInMonth,
+} from "#lib/analysis/new-artists.js";
 import { buildEveryYearArtists } from "#lib/analysis/every-year.js";
 import { buildTagsProfile } from "#lib/analysis/tags-breakdown.js";
 import { buildRegionProfile } from "#lib/analysis/region-breakdown.js";
@@ -42,7 +54,13 @@ import { buildRegionProfile } from "#lib/analysis/region-breakdown.js";
 export type RangeKey = "all" | "7d" | "30d" | "90d" | "365d";
 export const RANGES: RangeKey[] = ["all", "7d", "30d", "90d", "365d"];
 
-export type LoadPhase = "idle" | "fetching" | "computing" | "enriching" | "complete" | "error";
+export type LoadPhase =
+  | "idle"
+  | "fetching"
+  | "computing"
+  | "enriching"
+  | "complete"
+  | "error";
 
 export interface ProfileResult {
   profile: ListenerProfile;
@@ -68,7 +86,11 @@ function deduplicateScrobbles(scrobbles: TealScrobble[]): TealScrobble[] {
   const legacyByKey = new Map<string, number>();
 
   for (const scrobble of scrobbles) {
-    const { _tourmalineRecordKey: key, _tourmalineCollection: collection, ...play } = scrobble;
+    const {
+      _tourmalineRecordKey: key,
+      _tourmalineCollection: collection,
+      ...play
+    } = scrobble;
     if (!key || !collection) {
       result.push(play);
       continue;
@@ -81,7 +103,10 @@ function deduplicateScrobbles(scrobbles: TealScrobble[]): TealScrobble[] {
     }
 
     const legacyIndex = legacyByKey.get(key);
-    if (legacyIndex !== undefined && JSON.stringify(result[legacyIndex]) === JSON.stringify(play)) {
+    if (
+      legacyIndex !== undefined &&
+      JSON.stringify(result[legacyIndex]) === JSON.stringify(play)
+    ) {
       result[legacyIndex] = play;
     } else {
       result.push(play);
@@ -104,7 +129,10 @@ export function computeProfile(
   handle: string | undefined,
   displayName: string | undefined,
 ): ProfileResult {
-  const filtered = range === "all" ? scrobbles : filterScrobbles(scrobbles, presetRange(range));
+  const filtered =
+    range === "all"
+      ? scrobbles
+      : filterScrobbles(scrobbles, presetRange(range));
 
   const aggregator = new Aggregator();
   aggregator.add(filtered);
@@ -160,13 +188,23 @@ export function computeProfile(
     .sort((a, b) => b.weeksActive - a.weeksActive)
     .slice(0, 10);
 
-  const topArtistGaps = topGaps(data.artistTimestamps, data.artistPlayCounts, 5, 10).map((g) => ({
+  const topArtistGaps = topGaps(
+    data.artistTimestamps,
+    data.artistPlayCounts,
+    5,
+    10,
+  ).map((g) => ({
     name: g.key,
     gapDays: g.gapDays,
     count: g.count,
   }));
 
-  const topTrackGaps = topGaps(data.trackTimestamps, data.trackPlayCounts, 5, 10).map((g) => {
+  const topTrackGaps = topGaps(
+    data.trackTimestamps,
+    data.trackPlayCounts,
+    5,
+    10,
+  ).map((g) => {
     const sepIdx = g.key.indexOf("|||");
     const name = sepIdx >= 0 ? g.key.slice(0, sepIdx) : g.key;
     const artist = sepIdx >= 0 ? g.key.slice(sepIdx + 3).split(",")[0] : "";
@@ -182,28 +220,46 @@ export function computeProfile(
     .sort((a, b) => b.trackCount - a.trackCount)
     .slice(0, 10);
 
-  const goldenOldieArtists = topByAvgDate(data.artistTimestamps, data.artistPlayCounts, 5, 10, "oldest").map((e) => ({
+  const goldenOldieArtists = topByAvgDate(
+    data.artistTimestamps,
+    data.artistPlayCounts,
+    5,
+    10,
+    "oldest",
+  ).map((e) => ({
     name: e.key,
     avgDate: new Date(e.avgTimestamp).toISOString().slice(0, 10),
     count: e.count,
   }));
-  const latestDiscoveryArtists = topByAvgDate(data.artistTimestamps, data.artistPlayCounts, 5, 10, "newest").map(
-    (e) => ({
-      name: e.key,
-      avgDate: new Date(e.avgTimestamp).toISOString().slice(0, 10),
-      count: e.count,
-    }),
-  );
+  const latestDiscoveryArtists = topByAvgDate(
+    data.artistTimestamps,
+    data.artistPlayCounts,
+    5,
+    10,
+    "newest",
+  ).map((e) => ({
+    name: e.key,
+    avgDate: new Date(e.avgTimestamp).toISOString().slice(0, 10),
+    count: e.count,
+  }));
 
   const rankHistory = buildRankHistory(data.monthlyArtistPlays);
-  const { climbers: biggestClimbers, fallers: biggestFallers } = biggestMovers(rankHistory, 10);
+  const { climbers: biggestClimbers, fallers: biggestFallers } = biggestMovers(
+    rankHistory,
+    10,
+  );
 
   const mostNewArtistsInAMonth = mostNewArtistsMonth(data.artistFirstListen);
-  const mostListenedNewArtist = mostListenedNewArtistInMonth(data.artistFirstListen, data.monthlyArtistPlays);
+  const mostListenedNewArtist = mostListenedNewArtistInMonth(
+    data.artistFirstListen,
+    data.monthlyArtistPlays,
+  );
 
   const everyYear = buildEveryYearArtists(data.monthlyArtistPlays);
   const toRanked = (names: string[]) =>
-    names.map((name) => ({ name, count: data.artistPlayCounts.get(name) ?? 0 })).sort((a, b) => b.count - a.count);
+    names
+      .map((name) => ({ name, count: data.artistPlayCounts.get(name) ?? 0 }))
+      .sort((a, b) => b.count - a.count);
   const everyYearArtists = toRanked(everyYear.everyYear);
   const everyCompletedYearArtists = toRanked(everyYear.everyCompletedYear);
 
@@ -271,7 +327,11 @@ export function computeProfile(
     trackMilestones: data.trackMilestones,
     albumMilestones: data.albumMilestones,
     longestNotListenedGap: data.longestNotListenedGap,
-    recommendations: buildRecommendations(data.topArtists, data.allArtists, artistInfos),
+    recommendations: buildRecommendations(
+      data.topArtists,
+      data.allArtists,
+      artistInfos,
+    ),
     anniversaries: buildAnniversaries(data),
     daysScrobbled: data.daysScrobbled,
     daysScrobbledPercentage: data.daysScrobbledPercentage,
@@ -285,7 +345,10 @@ export function computeProfile(
     scrobblesWithoutAlbumPercentage: data.scrobblesWithoutAlbumPercentage,
     monthlyArtistPlays: [...data.monthlyArtistPlays.entries()]
       .sort(([a], [b]) => a.localeCompare(b))
-      .map(([month, artists]) => [month, [...artists.entries()]] as [string, Array<[string, number]>]),
+      .map(
+        ([month, artists]) =>
+          [month, [...artists.entries()]] as [string, Array<[string, number]>],
+      ),
     artistRankHistory: [...rankHistory.entries()],
     tagsBreakdown,
     regionBreakdown,
@@ -294,7 +357,12 @@ export function computeProfile(
   const sessions = deriveSessions(filtered);
   const sessionStats = buildSessionStats(sessions);
   const onThisDay = buildOnThisDay(filtered);
-  const storyRecap = buildStoryRecap(profile, displayName ?? handle ?? did, phases, range);
+  const storyRecap = buildStoryRecap(
+    profile,
+    displayName ?? handle ?? did,
+    phases,
+    range,
+  );
   const personality = buildPersonality(profile);
 
   return { profile, sessionStats, onThisDay, storyRecap, personality };
@@ -321,7 +389,10 @@ function readArtistCache(name: string): ArtistInfo | null {
 
 function writeArtistCache(name: string, info: ArtistInfo): void {
   try {
-    localStorage.setItem(CACHE_PREFIX + name, JSON.stringify({ info, exp: Date.now() + CACHE_TTL }));
+    localStorage.setItem(
+      CACHE_PREFIX + name,
+      JSON.stringify({ info, exp: Date.now() + CACHE_TTL }),
+    );
   } catch {
     /* storage full or unavailable — silent fail */
   }
@@ -330,7 +401,11 @@ function writeArtistCache(name: string, info: ArtistInfo): void {
 export interface LoadProfileCallbacks {
   onPhase?: (phase: LoadPhase) => void;
   onFetchProgress?: (loaded: number, elapsedSec: number) => void;
-  onEnrichProgress?: (current: number, total: number, elapsedSec: number) => void;
+  onEnrichProgress?: (
+    current: number,
+    total: number,
+    elapsedSec: number,
+  ) => void;
   /** Fired after each enrichment batch (active range only) and once more at the end (all ranges). */
   onResults?: (results: ProfileResults) => void;
 }
@@ -407,7 +482,11 @@ async function readScrobblePage(
 
     if (event.type === "ready") return;
     if (event.type === "error") {
-      throw new Error(typeof event.error === "string" ? event.error : "The scrobble stream failed.");
+      throw new Error(
+        typeof event.error === "string"
+          ? event.error
+          : "The scrobble stream failed.",
+      );
     }
     if (
       event.type === "scrobbles" &&
@@ -497,7 +576,10 @@ export async function loadProfile(
   const fetchStartTime = Date.now();
   let fetchDone = false;
   const fetchTimer = setInterval(() => {
-    onFetchProgress?.(allScrobbles.length, Math.floor((Date.now() - fetchStartTime) / 1000));
+    onFetchProgress?.(
+      allScrobbles.length,
+      Math.floor((Date.now() - fetchStartTime) / 1000),
+    );
   }, 1000);
 
   try {
@@ -505,10 +587,15 @@ export async function loadProfile(
       const params = new URLSearchParams({ pdsUrl });
       if (cursor) params.set("cursor", cursor);
 
-      const res = await fetch(`/api/scrobbles/${encodeURIComponent(did)}?${params}`);
+      const res = await fetch(
+        `/api/scrobbles/${encodeURIComponent(did)}?${params}`,
+      );
       const page = await readScrobblePage(res, (scrobbles) => {
         for (const scrobble of scrobbles) allScrobbles.push(scrobble);
-        onFetchProgress?.(allScrobbles.length, Math.floor((Date.now() - fetchStartTime) / 1000));
+        onFetchProgress?.(
+          allScrobbles.length,
+          Math.floor((Date.now() - fetchStartTime) / 1000),
+        );
       });
       cursor = page.cursor;
       fetchDone = page.done;
@@ -517,7 +604,9 @@ export async function loadProfile(
     clearInterval(fetchTimer);
   }
 
-  allScrobbles = collapseCrossSource(deduplicateScrobbles(allScrobbles)).scrobbles;
+  allScrobbles = collapseCrossSource(
+    deduplicateScrobbles(allScrobbles),
+  ).scrobbles;
 
   if (allScrobbles.length === 0) {
     onPhase?.("complete");
@@ -528,7 +617,14 @@ export async function loadProfile(
   onPhase?.("computing");
   const initialResults: ProfileResults = { ...results };
   for (const range of RANGES) {
-    initialResults[range] = computeProfile(did, allScrobbles, range, artistInfos, handle, displayName);
+    initialResults[range] = computeProfile(
+      did,
+      allScrobbles,
+      range,
+      artistInfos,
+      handle,
+      displayName,
+    );
   }
   results = initialResults;
   onResults?.(results);
@@ -536,7 +632,9 @@ export async function loadProfile(
   // 3. Enrich artists
   onPhase?.("enriching");
   const enrichStartTime = Date.now();
-  const uniqueArtists = Array.from(new Set(allScrobbles.flatMap((s) => s.artists.map((a) => a.name))));
+  const uniqueArtists = Array.from(
+    new Set(allScrobbles.flatMap((s) => s.artists.map((a) => a.name))),
+  );
 
   // Pre-populate from localStorage — artists seen before skip the API entirely.
   for (const name of uniqueArtists) {
@@ -550,7 +648,11 @@ export async function loadProfile(
   let enrichDone = enrichQueue.length === 0;
 
   const enrichTimer = setInterval(() => {
-    onEnrichProgress?.(artistInfos.size, uniqueArtists.length, Math.floor((Date.now() - enrichStartTime) / 1000));
+    onEnrichProgress?.(
+      artistInfos.size,
+      uniqueArtists.length,
+      Math.floor((Date.now() - enrichStartTime) / 1000),
+    );
   }, 1000);
 
   try {
@@ -580,12 +682,23 @@ export async function loadProfile(
         writeArtistCache(name, info as ArtistInfo);
       }
 
-      onEnrichProgress?.(artistInfos.size, uniqueArtists.length, Math.floor((Date.now() - enrichStartTime) / 1000));
+      onEnrichProgress?.(
+        artistInfos.size,
+        uniqueArtists.length,
+        Math.floor((Date.now() - enrichStartTime) / 1000),
+      );
 
       // Only recompute the active range mid-enrichment — recomputing all 5
       // ranges on every batch is expensive for large scrobble sets.
       const midResults = { ...results };
-      midResults[activeRange] = computeProfile(did, allScrobbles, activeRange, artistInfos, handle, displayName);
+      midResults[activeRange] = computeProfile(
+        did,
+        allScrobbles,
+        activeRange,
+        artistInfos,
+        handle,
+        displayName,
+      );
       results = midResults;
       onResults?.(results);
     }
@@ -596,7 +709,14 @@ export async function loadProfile(
   // Full recompute of all ranges now that enrichment is complete.
   const finalResults: ProfileResults = { ...results };
   for (const range of RANGES) {
-    finalResults[range] = computeProfile(did, allScrobbles, range, artistInfos, handle, displayName);
+    finalResults[range] = computeProfile(
+      did,
+      allScrobbles,
+      range,
+      artistInfos,
+      handle,
+      displayName,
+    );
   }
   results = finalResults;
   onResults?.(results);

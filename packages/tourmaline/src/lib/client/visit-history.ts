@@ -55,19 +55,27 @@ function writeSnapshot(did: string, profile: ListenerProfile): void {
  * the current profile, then overwrites the snapshot with the current state.
  * Call once per completed profile load — returns null on a first-ever visit.
  */
-export function checkInAndComputeDelta(did: string, profile: ListenerProfile): VisitDelta | null {
+export function checkInAndComputeDelta(
+  did: string,
+  profile: ListenerProfile,
+): VisitDelta | null {
   const previous = readSnapshot(did);
   writeSnapshot(did, profile);
 
   if (!previous) return null;
 
-  const daysSinceLastVisit = Math.floor((Date.now() - previous.timestamp) / (1000 * 60 * 60 * 24));
+  const daysSinceLastVisit = Math.floor(
+    (Date.now() - previous.timestamp) / (1000 * 60 * 60 * 24),
+  );
 
   // Nothing meaningful to report for a same-day repeat visit.
   if (daysSinceLastVisit < 1) return null;
 
   const newArtists = profile.discoveredArtists
-    .filter((a) => new Date(a.firstListen + "T00:00:00Z").getTime() > previous.timestamp)
+    .filter(
+      (a) =>
+        new Date(a.firstListen + "T00:00:00Z").getTime() > previous.timestamp,
+    )
     .sort((a, b) => b.firstListen.localeCompare(a.firstListen))
     .map((a) => a.name);
 

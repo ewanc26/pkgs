@@ -16,7 +16,12 @@ const WIDTH = 600;
 const PAD = 32;
 
 /** Rank tiers: [count of artists in this tier, font size, letter spacing]. */
-const TIERS: Array<{ count: number; size: number; weight: number; gap: number }> = [
+const TIERS: Array<{
+  count: number;
+  size: number;
+  weight: number;
+  gap: number;
+}> = [
   { count: 3, size: 30, weight: 800, gap: 8 },
   { count: 5, size: 19, weight: 700, gap: 6 },
   { count: 6, size: 14, weight: 600, gap: 5 },
@@ -24,7 +29,12 @@ const TIERS: Array<{ count: number; size: number; weight: number; gap: number }>
 ];
 
 /** Wrap a list of names into lines that roughly fit `maxWidth`, using a crude per-character estimate. */
-function wrapNames(names: string[], fontSize: number, maxWidth: number, separator = "   •   "): string[] {
+function wrapNames(
+  names: string[],
+  fontSize: number,
+  maxWidth: number,
+  separator = "   •   ",
+): string[] {
   const charWidth = fontSize * 0.58;
   const sepWidth = separator.length * charWidth;
   const lines: string[] = [];
@@ -50,7 +60,10 @@ function wrapNames(names: string[], fontSize: number, maxWidth: number, separato
 export function renderFestivalSvg(card: FestivalCardData): string {
   const artists = (Array.isArray(card.artists) ? card.artists : [])
     .filter((a) => a && typeof a === "object" && typeof a.name === "string")
-    .slice(0, TIERS.reduce((sum, t) => sum + t.count, 0));
+    .slice(
+      0,
+      TIERS.reduce((sum, t) => sum + t.count, 0),
+    );
 
   // ── Layout ──────────────────────────────────────────────────────────
   let y = 0;
@@ -65,7 +78,12 @@ export function renderFestivalSvg(card: FestivalCardData): string {
   y += 28;
 
   let cursor = 0;
-  const tierRows: Array<{ lines: string[]; size: number; weight: number; startY: number }> = [];
+  const tierRows: Array<{
+    lines: string[];
+    size: number;
+    weight: number;
+    startY: number;
+  }> = [];
   for (const tier of TIERS) {
     const names = artists.slice(cursor, cursor + tier.count).map((a) => a.name);
     cursor += tier.count;

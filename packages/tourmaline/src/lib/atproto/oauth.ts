@@ -6,7 +6,7 @@
  */
 
 import { BrowserOAuthClient } from "@atproto/oauth-client-browser";
-import { Client } from '@atproto/lex'
+import { Client } from "@atproto/lex";
 
 const SCOPE =
   "atproto repo:app.bsky.feed.post blob:image/png repo:click.croft.toolkit.use";
