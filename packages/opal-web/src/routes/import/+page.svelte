@@ -577,6 +577,14 @@
 		margin-top: 1.5rem;
 	}
 
+	/* landing-ui's .btn-primary / .btn-secondary force width: 100% and a
+	   top margin; size buttons to their content inside the action row. */
+	.step-actions .btn-primary,
+	.step-actions .btn-secondary {
+		width: auto;
+		margin-top: 0;
+	}
+
 	.step-actions-right {
 		display: flex;
 		gap: 0.5rem;
