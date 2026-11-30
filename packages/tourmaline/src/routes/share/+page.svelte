@@ -123,8 +123,7 @@
 </svelte:head>
 
 <div class="mx-auto max-w-lg px-3 py-8 sm:px-4">
-	<div class="flex items-center justify-between">
-		<h1 class="text-lg font-bold text-[var(--text)]">Share to Bluesky</h1>
+	<div class="flex items-center justify-between"><div><p class="tm-eyebrow"><span class="tm-section-num">01</span> / Share</p><h1 class="mt-1 text-lg font-bold text-[var(--text)]">Share to Bluesky</h1></div>
 		{#if agent}
 			<button class="text-sm text-[var(--muted)] hover:text-[var(--text)]" onclick={doLogout}>
 				Sign out
@@ -133,7 +132,7 @@
 	</div>
 
 	{#if error}
-		<div class="mt-4 rounded border border-red-800/30 bg-red-900/20 p-3 text-sm text-red-400">
+		<div class="mt-4 rounded-[14px] border border-red-800/30 bg-red-900/20 p-3 text-sm text-red-400">
 			{error}
 		</div>
 	{/if}
@@ -144,7 +143,7 @@
 			<span class="text-sm text-[var(--text-muted)]">Restoring session...</span>
 		</div>
 	{:else if done}
-		<div class="mt-6 rounded border border-[var(--accent)]/30 bg-[var(--accent)]/10 p-4">
+		<div class="mt-6 rounded-[14px] border border-[var(--accent)]/30 bg-[var(--accent)]/10 p-4">
 			<p class="text-sm font-medium text-[var(--accent)]">Posted!</p>
 			<p class="mt-2 text-sm text-[var(--text-muted)]">Your card is now on Bluesky.</p>
 			<a
@@ -158,15 +157,13 @@
 		</div>
 	{:else if envelope}
 		<!-- SVG preview -->
-		<div class="mt-4 rounded border border-[var(--border)]">
-			{@html svgPreview}
+		<div class="tm-panel mt-4 overflow-hidden p-3"><p class="tm-eyebrow mb-2"><span class="tm-section-num">02</span> / Preview</p>{@html svgPreview}
 		</div>
 
 		{#if agent}
 			<!-- Authenticated: post it -->
 			<button
-				class="mt-6 w-full rounded bg-[var(--accent-dim)] px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[var(--accent)]"
-				onclick={doPost}
+				class="mt-6 w-full rounded-[14px] bg-[var(--accent-dim)] px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[var(--accent)]" onclick={doPost}
 				disabled={posting}
 			>
 				{#if posting}
@@ -178,24 +175,20 @@
 			</button>
 		{:else}
 			<!-- Not authenticated: sign in -->
-			<div class="mt-6 rounded border border-[var(--border)] bg-[var(--surface)] p-4">
-				<p class="text-sm text-[var(--text-muted)]">Sign in to post this card.</p>
-
-				<label class="mt-3 block">
-					<span class="text-xs text-[var(--text-dim)]">Handle</span>
+			<div class="tm-panel mt-6 p-4"><div class="flex items-center gap-3"><span class="tm-icon-tile"><ExternalLink size={14} /></span><div><p class="tm-eyebrow"><span class="tm-section-num">03</span> / Sign in</p><p class="text-sm text-[var(--text-muted)]">Sign in to post this card.</p></div></div><label class="mt-4 block"><span class="tm-eyebrow">Handle</span>
 					<input
 						type="text"
 						bind:value={handle}
 						placeholder="you.bsky.social"
 						autocomplete="username"
 						spellcheck="false"
-						class="mt-1 block w-full rounded border border-[var(--border)] bg-[var(--bg)] px-3 py-2 text-sm text-[var(--text)] placeholder:text-[var(--text-dim)] focus:border-[var(--accent)] focus:outline-none"
+						class="mt-2 block w-full rounded-lg border border-[var(--border)] bg-[var(--bg)] px-3 py-2 text-sm text-[var(--text)] placeholder:text-[var(--text-dim)] focus:border-[var(--accent)]"
 						onkeydown={(e) => e.key === 'Enter' && !signingIn && handle && doSignIn()}
 					/>
 				</label>
 
 				<button
-					class="mt-3 w-full rounded bg-[var(--accent-dim)] px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[var(--accent)] disabled:opacity-50"
+					class="mt-3 w-full rounded-[14px] bg-[var(--accent-dim)] px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[var(--accent)] disabled:opacity-50"
 					onclick={doSignIn}
 					disabled={signingIn || !handle}
 				>
@@ -214,6 +207,6 @@
 	{/if}
 
 	<div class="mt-6 text-center">
-		<a href={profileUrl} class="inline-flex items-center gap-1 text-xs text-[var(--text-dim)] hover:text-[var(--text-muted)]"><ArrowLeft size={12} /> Back to profile</a>
+		<a href={profileUrl} class="tm-eyebrow inline-flex items-center gap-1 hover:text-[var(--text)]"><ArrowLeft size={12} /> Back to profile</a>
 	</div>
 </div>

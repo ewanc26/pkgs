@@ -18,10 +18,12 @@
 		Back to home
 	</a>
 
-	<h1 class="text-2xl font-bold tracking-tight text-[var(--text)]">About Tourmaline</h1>
+	<p class="tm-eyebrow mt-4"><span class="tm-section-num">00</span> / About</p>
+	<h1 class="mt-1 text-2xl font-bold tracking-tight text-[var(--text)]">About Tourmaline</h1>
 
 	<!-- ── Privacy & data ─────────────────────────────────────────────────── -->
 	<section>
+		<p class="tm-eyebrow mb-2"><span class="tm-section-num">01</span> / Privacy & data</p>
 		<h2>Privacy &amp; data</h2>
 
 		<div class="flex flex-wrap gap-2">
@@ -77,6 +79,7 @@
 
 	<!-- ── How it works ───────────────────────────────────────────────────── -->
 	<section>
+		<p class="tm-eyebrow mb-2"><span class="tm-section-num">02</span> / How it works</p>
 		<h2>How it works</h2>
 		<ol class="steps-list">
 			<li>
@@ -123,6 +126,7 @@
 
 	<!-- ── What's analysed ────────────────────────────────────────────────── -->
 	<section>
+		<p class="tm-eyebrow mb-2"><span class="tm-section-num">03</span> / What's analysed</p>
 		<h2>What's analysed</h2>
 		<ul class="check-list">
 			<li><Check size={16} /> Top artists, tracks, and albums</li>
@@ -143,6 +147,7 @@
 
 	<!-- ── Licence ────────────────────────────────────────────────────────── -->
 	<section>
+		<p class="tm-eyebrow mb-2"><span class="tm-section-num">04</span> / Licence</p>
 		<h2>Licence</h2>
 		<p>
 			Tourmaline is free software released under the
@@ -165,10 +170,11 @@
 
 	<!-- ── Credits ────────────────────────────────────────────────────────── -->
 	<section>
+		<p class="tm-eyebrow mb-2"><span class="tm-section-num">05</span> / Credits</p>
 		<h2>Credits</h2>
 
 		<h3>Created by</h3>
-		<div class="person-card">
+		<div class="tm-panel person-card">
 			<div class="flex flex-col gap-0.5">
 				<span class="text-sm font-medium text-[var(--text)]">Ewan Croft</span>
 				<span class="text-xs text-[var(--text-muted)]">Author &amp; maintainer</span>
@@ -249,7 +255,7 @@
 
 	h2 {
 		font-size: 1rem;
-		font-weight: 500;
+		font-weight: 600;
 		color: var(--text);
 		margin-bottom: 1rem;
 		letter-spacing: -0.01em;
@@ -314,9 +320,9 @@
 		font-family: 'JetBrains Mono', monospace;
 		padding: 0.2rem 0.6rem;
 		border-radius: 999px;
-		border: 1px solid rgba(74, 222, 128, 0.35);
-		color: var(--accent);
-		background: rgba(74, 222, 128, 0.08);
+		border: 1px solid var(--border);
+		color: var(--accent-bright);
+		background: var(--accent-glow);
 	}
 
 	.check-list {
@@ -362,7 +368,7 @@
 		justify-content: center;
 		font-size: 0.7rem;
 		font-family: 'JetBrains Mono', monospace;
-		color: var(--accent);
+		color: var(--accent-bright);
 		flex-shrink: 0;
 	}
 
@@ -386,9 +392,6 @@
 		align-items: center;
 		justify-content: space-between;
 		gap: 1rem;
-		background: var(--surface);
-		border: 1px solid var(--border);
-		border-radius: 8px;
 		padding: 0.875rem 1rem;
 	}
 
