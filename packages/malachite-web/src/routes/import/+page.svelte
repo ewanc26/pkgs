@@ -444,7 +444,8 @@
 
 	.cli-note {
 		border: 1px solid var(--border);
-		border-radius: 8px;
+		border-radius: 14px;
+		background: linear-gradient(180deg, var(--surface-2), var(--surface));
 		color: var(--muted);
 		font-size: 0.9rem;
 		margin-bottom: 1.5rem;
@@ -483,15 +484,20 @@
 	footer a:hover {
 		color: var(--accent);
 	}
+	footer a:focus-visible {
+		outline: 2px solid var(--accent);
+		outline-offset: 3px;
+		border-radius: 3px;
+	}
 	.sep {
 		margin: 0 0.4rem;
 	}
 
 	/* ─── Resume banner ─────────────────────────────────────────── */
 	.resume-banner {
-		background: var(--accent-glow, rgba(63, 185, 104, 0.08));
-		border: 1px solid rgba(63, 185, 104, 0.35);
-		border-radius: 8px;
+		background: linear-gradient(180deg, var(--accent-glow), var(--surface));
+		border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent);
+		border-radius: 14px;
 		margin-bottom: 1.5rem;
 		overflow: hidden;
 	}

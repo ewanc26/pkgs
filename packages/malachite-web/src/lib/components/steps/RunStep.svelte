@@ -117,7 +117,10 @@
 
 <section class="card-section run-section">
   <div class="run-header">
-    <h2 class="section-title">{runTitle}</h2>
+    <div class="run-heading">
+      <p class="eyebrow">04 · Run</p>
+      <h2 class="section-title">{runTitle}</h2>
+    </div>
     {#if isRunning && !result}
       <button
         class="btn-cancel"
@@ -223,6 +226,8 @@
     margin-bottom: 1rem;
   }
 
+  .run-heading { min-width: 0; }
+  .run-heading .eyebrow { margin-bottom: 0.35rem; }
   .run-header .section-title { margin: 0; }
 
   .progress-wrap {
@@ -258,7 +263,7 @@
   .log-terminal {
     background: #060d09;
     border: 1px solid var(--border);
-    border-radius: 6px;
+    border-radius: 10px;
     padding: 0.75rem 1rem;
     height: 320px;
     overflow-y: auto;
@@ -272,15 +277,18 @@
   .log-section { color: var(--accent); font-weight: 500; letter-spacing: 0.04em; width: 100%; }
 
   .result-card {
-    background: var(--surface-2);
+    background: linear-gradient(180deg, var(--surface-2), var(--surface));
     border: 1px solid var(--border);
-    border-radius: 8px;
+    border-radius: 14px;
     padding: 1.25rem;
     margin-top: 1rem;
     text-align: center;
   }
 
-  .result-card.success { border-color: rgba(63, 185, 104, 0.4); background: var(--accent-glow); }
+  .result-card.success {
+    border-color: color-mix(in srgb, var(--accent) 40%, transparent);
+    background: linear-gradient(180deg, var(--accent-glow), var(--surface));
+  }
 
   .result-label { font-size: 1rem; font-weight: 600; margin: 0 0 0.25rem; }
   .result-label.success { color: var(--accent); }
