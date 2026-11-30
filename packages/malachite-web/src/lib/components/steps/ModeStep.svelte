@@ -25,33 +25,48 @@
 <style>
   .mode-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
-    gap: 0.75rem;
+    grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+    gap: 0.85rem;
     margin-bottom: 1.5rem;
   }
 
   .mode-card {
-    background: var(--surface-2);
+    position: relative;
+    background: linear-gradient(180deg, var(--surface-2), var(--surface));
     border: 1px solid var(--border);
-    border-radius: 8px;
-    padding: 1.25rem 1rem;
+    border-radius: 14px;
+    padding: 1.3rem 1.15rem 1.2rem;
     cursor: pointer;
     text-align: left;
     display: flex;
     flex-direction: column;
-    gap: 0.4rem;
-    transition: border-color 0.15s, background 0.15s, transform 0.1s;
+    gap: 0.55rem;
+    transition:
+      border-color 0.2s,
+      transform 0.2s cubic-bezier(0.16, 1, 0.3, 1),
+      box-shadow 0.2s;
   }
 
   .mode-card:hover {
-    border-color: var(--accent);
-    background: linear-gradient(135deg, var(--surface-2), rgba(63, 185, 104, 0.06));
-    transform: translateY(-1px);
+    border-color: color-mix(in srgb, var(--accent) 60%, transparent);
+    transform: translateY(-2px);
+    box-shadow: 0 18px 36px -22px color-mix(in srgb, var(--accent) 50%, transparent);
   }
 
-  .mode-icon  { color: var(--accent); display: flex; }
-  .mode-title { font-size: 0.9rem; font-weight: 500; color: var(--text); }
-  .mode-desc  { font-size: 0.75rem; color: var(--muted); line-height: 1.4; }
+  .mode-icon {
+    display: grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    margin-bottom: 0.35rem;
+    border-radius: 10px;
+    color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 14%, var(--surface-2));
+    border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent);
+  }
+
+  .mode-title { font-size: 0.95rem; font-weight: 600; letter-spacing: -0.01em; color: var(--text); }
+  .mode-desc  { font-size: 0.78rem; color: var(--muted); line-height: 1.5; }
 
   @media (max-width: 480px) {
     .mode-grid { grid-template-columns: 1fr 1fr; }
