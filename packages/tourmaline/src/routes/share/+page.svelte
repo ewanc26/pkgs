@@ -157,7 +157,10 @@
 		</div>
 	{:else if envelope}
 		<!-- SVG preview -->
-		<div class="tm-panel mt-4 overflow-hidden p-3"><p class="tm-eyebrow mb-2"><span class="tm-section-num">02</span> / Preview</p>{@html svgPreview}
+		<div class="tm-panel mt-4 overflow-hidden p-3"><p class="tm-eyebrow mb-2"><span class="tm-section-num">02</span> / Preview</p>
+			<!-- The receipt is a fixed-layout 380-unit SVG; at phone width it would
+			     shrink to ~9px type. Give it a minimum width and let the panel scroll. -->
+			<div class="preview-scroll" class:wide={envelope.type === 'receipt'}>{@html svgPreview}</div>
 		</div>
 
 		{#if agent}
@@ -210,3 +213,18 @@
 		<a href={profileUrl} class="tm-eyebrow inline-flex items-center gap-1 hover:text-[var(--text)]"><ArrowLeft size={12} /> Back to profile</a>
 	</div>
 </div>
+
+<style>
+	.preview-scroll {
+		overflow-x: auto;
+	}
+
+	/* Receipt only, phone widths: keep the 380-unit layout at >= 480px so its
+	   text stays readable; the panel scrolls sideways instead of shrinking it.
+	   Above ~540px the panel is wide enough and the receipt fits unchanged. */
+	@media (max-width: 540px) {
+		.preview-scroll.wide :global(svg) {
+			min-width: 480px;
+		}
+	}
+</style>
