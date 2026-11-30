@@ -9,6 +9,7 @@
 	} from "#lib/convert.js";
 	import {
 		ArrowLeft,
+		Check,
 		Copy,
 		Download,
 		Upload,
@@ -581,12 +582,13 @@
 						<div class="output-actions">
 							<button
 								type="button"
-								class="btn-icon"
+								class="btn-icon copy-btn"
 								onclick={copyToClipboard}
 								title="Copy to clipboard"
 							>
 								{#if copied}
-									<span class="copied-label">Copied</span>
+									<Check size={15} />
+									<span class="copied-tip" role="status">Copied</span>
 								{:else}
 									<Copy size={15} />
 								{/if}
@@ -690,8 +692,8 @@
 
 					<div class="results-list" style="margin-top: 1rem;">
 						{#each fetchResults as result}
-							<div class="result-item" style="display: flex; justify-content: space-between; padding: 0.5rem 0;">
-								<span>{result.rkey} — {result.title}</span>
+							<div class="result-item">
+								<span class="result-label">{result.rkey} — {result.title}</span>
 								<button class="btn-icon" onclick={() => downloadFetchResult(result)}>
 									<Download size={15} />
 								</button>
@@ -832,7 +834,7 @@
 		color: var(--text);
 		font-size: 1rem;
 		font-family: 'JetBrains Mono', monospace;
-		width: 11rem;
+		width: 12.5rem;
 		max-width: 100%;
 	}
 	.auth-input::placeholder {
@@ -969,7 +971,7 @@
 	.drop-overlay {
 		position: absolute;
 		inset: 0;
-		background: color-mix(in srgb, var(--accent) 8%, transparent);
+		background: color-mix(in srgb, var(--surface-2) 96%, transparent);
 		border: 2px dashed var(--accent);
 		border-radius: 14px;
 		display: flex;
@@ -1096,6 +1098,14 @@
 		margin-bottom: 0.75rem;
 		gap: 0.75rem;
 	}
+	.output-header > span {
+		white-space: nowrap;
+	}
+	.output-header > .btn-primary {
+		width: auto;
+		flex-shrink: 0;
+		white-space: nowrap;
+	}
 
 	.type-badge {
 		font-family: 'JetBrains Mono', monospace;
@@ -1138,13 +1148,29 @@
 		color: var(--accent);
 	}
 
-	.copied-label {
+	/* Copy confirmation as a tooltip above the icon button, so the 36px
+	   button keeps its size and the label cannot spill into its neighbour. */
+	.copy-btn {
+		position: relative;
+	}
+	.copy-btn:has(.copied-tip) {
+		color: var(--accent);
+	}
+	.copied-tip {
+		position: absolute;
+		bottom: calc(100% + 0.4rem);
+		right: 0;
+		padding: 0.2rem 0.45rem;
+		border: 1px solid var(--border);
+		border-radius: 6px;
+		background: var(--surface-2);
+		color: var(--accent);
 		font-size: 0.65rem;
 		letter-spacing: 0.08em;
 		text-transform: uppercase;
-		color: var(--accent);
 		font-family: 'JetBrains Mono', monospace;
-		padding: 0 0.3rem;
+		white-space: nowrap;
+		pointer-events: none;
 	}
 
 	.output-section .output-area {
@@ -1160,12 +1186,24 @@
 		gap: 0.5rem;
 	}
 	.result-item {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.75rem;
 		background: var(--surface-2);
 		border: 1px solid var(--border);
 		border-radius: 10px;
 		padding: 0.5rem 0.5rem 0.5rem 0.85rem;
 		font-size: 0.825rem;
 		color: var(--text);
+	}
+	.result-label {
+		flex: 1;
+		min-width: 0;
+		overflow-wrap: anywhere;
+	}
+	.result-item > button {
+		flex-shrink: 0;
 	}
 
 	:global(.spin) {
@@ -1204,6 +1242,10 @@
 		.output-header {
 			flex-wrap: wrap;
 			gap: 0.5rem;
+		}
+
+		.output-header > .btn-primary {
+			width: 100%;
 		}
 	}
 </style>
