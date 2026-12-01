@@ -44,7 +44,8 @@
     "@bsky/sdk": "latest",
     "@ewanc26/croft-click-core": "workspace:*",
     "@ewanc26/landing-ui": "workspace:*",
-    "@lucide/svelte": "^0.575.0"
+    "@lucide/svelte": "^0.575.0",
+    "@ewanc26/atproto": "workspace:*"
   },
   "devDependencies": {
     "@sveltejs/adapter-vercel": "^7.0.5",

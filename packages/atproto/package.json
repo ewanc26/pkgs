@@ -31,6 +31,10 @@
       "source": "./src/index.ts",
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
+    },
+    "./oauth": {
+      "types": "./dist/oauth.d.ts",
+      "default": "./dist/oauth.js"
     }
   },
   "main": "./dist/index.js",
@@ -42,12 +46,14 @@
     "check": "tsc --noEmit"
   },
   "peerDependencies": {
-    "@bsky/sdk": ">=0.1.0"
+    "@bsky/sdk": ">=0.1.0",
+    "@atproto/oauth-client-browser": ">=0.3.0"
   },
   "devDependencies": {
     "@atproto/lex": "^0.3.0",
     "@bsky/sdk": "latest",
-    "typescript": "^5.9.3"
+    "typescript": "^5.9.3",
+    "@atproto/oauth-client-browser": "^0.3.41"
   },
   "dependencies": {
     "@ewanc26/croft-click-core": "workspace:*"
