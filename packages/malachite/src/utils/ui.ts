@@ -2,99 +2,17 @@
  * UI utilities for polished CLI output with spinners, progress bars, and colors
  */
 import { getTui } from './tui.js';
-import ora, { Ora } from 'ora';
+export {
+  configureSpinner,
+  startSpinner,
+  updateSpinner,
+  succeedSpinner,
+  failSpinner,
+  warnSpinner,
+  stopSpinner,
+} from '@ewanc26/tui';
 import cliProgress from 'cli-progress';
 import chalk from 'chalk';
-
-// Singleton spinner instance
-let currentSpinner: Ora | null = null;
-/** The label on the terminal interface's spinner, when it is showing one. */
-let tuiStatus: string | null = null;
-
-/** Clear the interface's spinner and leave an outcome line behind. */
-function endTuiStatus(mark?: string, text?: string): boolean {
-  const tui = getTui();
-  if (!tui || tuiStatus === null) return false;
-  tui.status(null);
-  if (mark) console.log(`${mark} ${text ?? tuiStatus}`);
-  tuiStatus = null;
-  return true;
-}
-
-/**
- * Create and start a spinner
- */
-export function startSpinner(text: string): void {
-  stopSpinner(); // Stop any existing spinner
-  const tui = getTui();
-  if (tui) {
-    tuiStatus = text;
-    tui.status(text);
-    return;
-  }
-  currentSpinner = ora({
-    text,
-    color: 'cyan',
-    spinner: 'dots'
-  }).start();
-}
-
-/**
- * Update spinner text
- */
-export function updateSpinner(text: string): void {
-  if (tuiStatus !== null) {
-    tuiStatus = text;
-    getTui()?.status(text);
-  }
-  if (currentSpinner) {
-    currentSpinner.text = text;
-  }
-}
-
-/**
- * Stop and clear spinner with success
- */
-export function succeedSpinner(text?: string): void {
-  if (endTuiStatus(chalk.green('✔'), text)) return;
-  if (currentSpinner) {
-    currentSpinner.succeed(text);
-    currentSpinner = null;
-  }
-}
-
-/**
- * Stop and clear spinner with failure
- */
-export function failSpinner(text?: string): void {
-  if (endTuiStatus(chalk.red('✖'), text)) return;
-  if (currentSpinner) {
-    currentSpinner.fail(text);
-    currentSpinner = null;
-  }
-}
-
-/**
- * Stop and clear spinner with warning
- */
-export function warnSpinner(text?: string): void {
-  if (endTuiStatus(chalk.yellow('⚠'), text)) return;
-  if (currentSpinner) {
-    currentSpinner.warn(text);
-    currentSpinner = null;
-  }
-}
-
-/**
- * Stop and clear spinner without message
- */
-export function stopSpinner(): void {
-  if (endTuiStatus()) return;
-  if (currentSpinner) {
-    currentSpinner.stop();
-    currentSpinner = null;
-  }
-}
 
 /**
  * Create a progress bar for batch processing

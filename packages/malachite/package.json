@@ -88,8 +88,7 @@
     "csv-parse": "^7.0.2",
     "fflate": "^0.8.3",
     "multiformats": "^13.3.1",
-    "open": "^11.0.0",
-    "ora": "^9.0.0"
+    "open": "^11.0.0"
   },
   "devDependencies": {
     "@types/node": "^25.5.0",

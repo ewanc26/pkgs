@@ -139,3 +139,12 @@ export function createTui(options: TuiOptions = {}): Tui {
 }
 
 export { cleanPathInput } from './path.js';
+export {
+  configureSpinner,
+  startSpinner,
+  updateSpinner,
+  succeedSpinner,
+  failSpinner,
+  warnSpinner,
+  stopSpinner,
+} from './spinner.js';
