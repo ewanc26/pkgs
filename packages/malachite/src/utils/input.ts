@@ -1,8 +1,8 @@
 import { getTui } from './tui.js';
+import { cleanPathInput } from '@ewanc26/tui';
 import * as readline from 'readline';
 import chalk from 'chalk';
 import * as fs from 'fs';
-import * as os from 'os';
 import * as path from 'path';
 
 /**
@@ -101,16 +101,6 @@ export function validateFilePath(
  * Turn what a terminal delivers for a typed or dragged-in file into a path:
  * surrounding quotes, shell backslash escapes and a leading `~` are removed.
  */
-export function cleanPathInput(raw: string, platform: NodeJS.Platform = process.platform): string {
-  const trimmed = raw.trim();
-  let cleaned = stripQuotes(trimmed);
-  // Backslashes separate directories on Windows; elsewhere an unquoted one that
-  // does not name a real file is an escape.
-  if (cleaned === trimmed && platform !== 'win32' && !fileExists(cleaned)) {
-    cleaned = cleaned.replace(/\\(.)/g, '$1');
-  }
-  return cleaned === '~' || cleaned.startsWith('~/') ? os.homedir() + cleaned.slice(1) : cleaned;
-}
 
 /**
  * Ask for a file path until it validates. With `optional`, pressing Enter skips

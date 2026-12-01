@@ -137,3 +137,5 @@ export function createTui(options: TuiOptions = {}): Tui {
     },
   };
 }
+
+export { cleanPathInput } from './path.js';

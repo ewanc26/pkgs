@@ -3,7 +3,8 @@ import assert from 'node:assert';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { cleanPathInput, promptPath } from '../utils/input.js';
+import { promptPath } from '../utils/input.js';
+import { cleanPathInput } from '@ewanc26/tui';
 
 describe('file path prompts', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'malachite-path-'));
