@@ -48,5 +48,8 @@
     "@atproto/lex": "^0.3.0",
     "@bsky/sdk": "latest",
     "typescript": "^5.9.3"
+  },
+  "dependencies": {
+    "@ewanc26/croft-click-core": "workspace:*"
   }
 }

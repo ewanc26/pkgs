@@ -25,6 +25,10 @@ importers:
         version: 54.17.1(@emnapi/core@1.11.1)(@emnapi/runtime@1.11.3)(rollup@4.60.1)
 
   packages/atproto:
+    dependencies:
+      '@ewanc26/croft-click-core':
+        specifier: workspace:*
+        version: link:../croft-click-core
     devDependencies:
       '@atproto/lex':
         specifier: ^0.3.0

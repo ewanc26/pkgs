@@ -1,3 +1,4 @@
+import { resolveIdentity as resolveIdentityCore } from '@ewanc26/croft-click-core';
 import { Client } from '@atproto/lex';
 import { app } from '@bsky/sdk/lexicons';
 import type { ResolvedIdentity } from './types.js';
@@ -50,32 +51,7 @@ export async function resolveIdentity(
 	const cached = cache.get<ResolvedIdentity>(cacheKey);
 	if (cached) return cached;
 
-	const _fetch = fetchFn ?? globalThis.fetch;
-	const response = await withTimeout(
-		_fetch(
-			`https://slingshot.microcosm.blue/xrpc/com.bad-example.identity.resolveMiniDoc?identifier=${encodeURIComponent(did)}`
-		),
-		IDENTITY_TIMEOUT
-	);
-
-	if (!response.ok) {
-		throw new Error(
-			`Failed to resolve identifier via Slingshot: ${response.status} ${response.statusText}`
-		);
-	}
-
-	const rawText = await response.text();
-	let data: any;
-	try {
-		data = JSON.parse(rawText);
-	} catch (err) {
-		throw new Error('Failed to parse identity resolver response');
-	}
-
-	if (!data.did || !data.pds) {
-		throw new Error('Invalid response from identity resolver');
-	}
-
+	const data = await resolveIdentityCore(did, { fetch: fetchFn });
 	cache.set(cacheKey, data);
 	return data;
 }
