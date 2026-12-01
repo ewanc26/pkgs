@@ -4,7 +4,6 @@
 import { getTui } from "./tui.js";
 import * as readline from "readline";
 import fs from "fs";
-import os from "os";
 import path from "path";
 
 /**
@@ -137,14 +136,6 @@ export async function promptWithValidation(
  * Turn what a terminal delivers for a typed or dragged-in file into a path:
  * surrounding quotes, shell backslash escapes and a leading `~` are removed.
  */
-export function cleanPathInput(raw: string, platform: NodeJS.Platform = process.platform): string {
-  const trimmed = raw.trim();
-  let cleaned = trimmed.replace(/^(['"])(.*)\1$/, "$2");
-  if (cleaned === trimmed && platform !== "win32" && !fs.existsSync(cleaned)) {
-    cleaned = cleaned.replace(/\\(.)/g, "$1");
-  }
-  return cleaned === "~" || cleaned.startsWith("~/") ? os.homedir() + cleaned.slice(1) : cleaned;
-}
 
 /**
  * Validate a file path exists

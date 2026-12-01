@@ -3,6 +3,7 @@
  * Jasper CLI Entry Point
  * Instagram → AT Protocol Importer (Grain, Spark)
  */
+import { cleanPathInput } from "@ewanc26/tui";
 import {
   parseCliArgs,
   argsToImportOptions,
@@ -26,7 +27,6 @@ import {
   prompt,
   promptWithValidation,
   validateFilePath,
-  cleanPathInput,
   confirm,
   select,
   isNonInteractive,
