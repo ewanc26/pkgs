@@ -1,6 +1,7 @@
 import { Client } from '@atproto/lex'
 import type { ResolvedIdentity } from '../types.js';
-import { cache } from './cache.js';
+import { resolveIdentity } from '@ewanc26/atproto';
+export { resolveIdentity };
 
 export function createAgent(service: string, fetchFn?: typeof fetch): Client {
 	const wrappedFetch = fetchFn
@@ -30,34 +31,6 @@ export function createAgent(service: string, fetchFn?: typeof fetch): Client {
  * @param fetchFn - Optional fetch function for SSR
  * @returns Resolved identity with PDS endpoint
  */
-export async function resolveIdentity(
-	did: string,
-	fetchFn?: typeof fetch
-): Promise<ResolvedIdentity> {
-	const cacheKey = `identity:${did}`;
-	const cached = cache.get<ResolvedIdentity>(cacheKey);
-	if (cached) return cached;
-
-	const _fetch = fetchFn ?? globalThis.fetch;
-
-	const response = await _fetch(
-		`https://slingshot.microcosm.blue/xrpc/com.bad-example.identity.resolveMiniDoc?identifier=${encodeURIComponent(did)}`
-	);
-
-	if (!response.ok) {
-		throw new Error(`Failed to resolve DID: ${response.status} ${response.statusText}`);
-	}
-
-	const rawText = await response.text();
-	const data = JSON.parse(rawText);
-
-	if (!data.did || !data.pds) {
-		throw new Error('Invalid response from identity resolver');
-	}
-
-	cache.set(cacheKey, data);
-	return data;
-}
 
 /**
  * Gets or creates a PDS-specific agent

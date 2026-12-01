@@ -1,6 +1,6 @@
 {
   "name": "@ewanc26/croft-click-core",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "description": "Shared core library for croft.click ATProto tools \u2014 publishing, rate limiting, sync, and data conversion",
   "author": "Ewan Croft",
   "license": "AGPL-3.0-only",

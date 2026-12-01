@@ -30,78 +30,9 @@ export function getOAuthHandle(did: string): Promise<string | undefined> {
   return getStoredOAuthHandle(did);
 }
 
-/**
- * Resolve a handle or DID to get PDS URL
- */
-export async function resolveIdentity(
-  identifier: string,
-): Promise<{ did: string; handle: string; pds: string }> {
-  // Handle DIDs directly
-  if (identifier.startsWith("did:")) {
-    const did = identifier;
-    const didDocUrl = did.startsWith("did:plc:")
-      ? `https://plc.directory/${did}`
-      : `https://${did.slice("did:web:".length)}/.well-known/did.json`;
-
-    const didRes = await fetch(didDocUrl);
-    if (!didRes.ok) {
-      throw new Error(`Failed to fetch DID document: ${didRes.status}`);
-    }
-
-    const didDoc = (await didRes.json()) as {
-      alsoKnownAs?: string[];
-      service?: Array<{ id: string; type: string; serviceEndpoint: string }>;
-    };
-
-    const pdsService = didDoc.service?.find((s) => s.id === "#atproto_pds");
-    if (!pdsService) {
-      throw new Error("No PDS service found in DID document");
-    }
-
-    // Get handle from alsoKnownAs
-    const handle =
-      didDoc.alsoKnownAs
-        ?.find((aka) => aka.startsWith("at://"))
-        ?.slice("at://".length) ?? did;
-
-    return { did, handle, pds: pdsService.serviceEndpoint };
-  }
-
-  // Use the public Bluesky resolver for handles
-  const resolverUrl =
-    "https://public.api.bsky.app/xrpc/com.atproto.identity.resolveHandle";
-  const url = `${resolverUrl}?handle=${encodeURIComponent(identifier)}`;
-
-  const res = await fetch(url);
-  if (!res.ok) {
-    throw new Error(`Failed to resolve handle: ${res.status}`);
-  }
-
-  const data = (await res.json()) as { did: string };
-  const did = data.did;
-  const handle = identifier;
-
-  // Get DID document to find PDS
-  const didDocUrl = did.startsWith("did:plc:")
-    ? `https://plc.directory/${did}`
-    : `https://${did.slice("did:web:".length)}/.well-known/did.json`;
-
-  const didRes = await fetch(didDocUrl);
-  if (!didRes.ok) {
-    throw new Error(`Failed to fetch DID document: ${didRes.status}`);
-  }
-
-  const didDoc = (await didRes.json()) as {
-    service?: Array<{ id: string; type: string; serviceEndpoint: string }>;
-  };
-
-  const pdsService = didDoc.service?.find((s) => s.id === "#atproto_pds");
-  if (!pdsService) {
-    throw new Error("No PDS service found in DID document");
-  }
-
-  return { did, handle, pds: pdsService.serviceEndpoint };
-}
+/** Resolve a handle or DID to its PDS (shared resolver: Slingshot, then direct). */
+import { resolveIdentity } from "@ewanc26/croft-click-core";
+export { resolveIdentity };
 
 /**
  * Login with app password

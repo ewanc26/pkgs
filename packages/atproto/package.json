@@ -1,6 +1,6 @@
 {
   "name": "@ewanc26/atproto",
-  "version": "0.2.14",
+  "version": "0.3.0",
   "description": "AT Protocol service layer extracted from ewancroft.uk",
   "author": "Ewan Croft",
   "license": "AGPL-3.0-only",
@@ -48,5 +48,8 @@
     "@atproto/lex": "^0.3.0",
     "@bsky/sdk": "latest",
     "typescript": "^5.9.3"
+  },
+  "dependencies": {
+    "@ewanc26/croft-click-core": "workspace:*"
   }
 }
