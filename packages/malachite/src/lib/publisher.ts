@@ -1,10 +1,10 @@
 import type { Client } from '@atproto/lex'
+import { deterministicRkeys } from '@ewanc26/tid';
 import { formatDuration, formatDate } from '../utils/helpers.js';
 import { isImportCancelled } from '../utils/killswitch.js';
-import { RateLimiter } from '../utils/rate-limiter.js';
-import { DynamicBatchCalculator, ProactiveRatePacer, retryWithBackoff, isRetryableError, isRateLimitError, errorHeaders, applyWritesWithHeaders, normalizeMusicBrainzId, sanitizePlayRecordMusicBrainzIds, estimateImportDuration, formatImportEstimate, type ImportEstimate } from '@ewanc26/croft-click-core';
+import { fileRateLimitStore } from '../utils/rate-limit-store.js';
+import { RateLimiter, DynamicBatchCalculator, ProactiveRatePacer, retryWithBackoff, isRetryableError, isRateLimitError, errorHeaders, applyWritesWithHeaders, normalizeMusicBrainzId, sanitizePlayRecordMusicBrainzIds, estimateImportDuration, formatImportEstimate, type ImportEstimate } from '@ewanc26/croft-click-core';
 import { formatLocaleNumber } from '../utils/platform.js';
-import { deterministicRkeys } from '../utils/tid.js';
 import type { PlayRecord, Config, PublishResult } from '../types.js';
 import { log } from '../utils/logger.js';
 import { getTui } from '../utils/tui.js';
@@ -130,7 +130,7 @@ export async function publishRecordsWithApplyWrites(
   }
 
   // Initialize systems
-  const rl = new RateLimiter({ headroom: dangerZone ? 0 : 0.15 });
+  const rl = new RateLimiter({ headroom: dangerZone ? 0 : 0.15, store: fileRateLimitStore() });
   const calculator = new DynamicBatchCalculator(); // For performance metrics
   const pacer = new ProactiveRatePacer(); // NEW: Proactive pacing
 
@@ -262,7 +262,7 @@ export async function publishRecordsWithApplyWrites(
     }
 
     // Sit out any 429 first, so the batch is sized for the quota that follows.
-    await rl.waitOutBlock();
+    await rl.waitOutBlock(isImportCancelled);
     if (isImportCancelled()) {
       return handleCancellation(successCount, errorCount, totalRecords);
     }
@@ -324,7 +324,8 @@ export async function publishRecordsWithApplyWrites(
 
     // Reserve quota
     const batchPoints = batch.length * POINTS_PER_RECORD;
-    if (!(await rl.waitForPermit(batchPoints))) {
+    await rl.waitForPermit(batchPoints, isImportCancelled);
+    if (isImportCancelled()) {
       return handleCancellation(successCount, errorCount, totalRecords);
     }
 
@@ -381,7 +382,7 @@ export async function publishRecordsWithApplyWrites(
           const hasRateLimitHeaders = Object.keys(respHeaders).some(k => k.includes('ratelimit'));
           
           if (hasRateLimitHeaders) {
-            rl.updateFromHeaders(respHeaders);
+            rl.updateFromHeaders(respHeaders, batch.length);
             
             // After first response, recalculate optimal settings. Writing the
             // learned state inside updateFromHeaders marks server info as

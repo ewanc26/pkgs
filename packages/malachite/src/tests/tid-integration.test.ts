@@ -6,19 +6,21 @@
 import { describe, it, beforeEach } from 'node:test';
 import assert from 'node:assert';
 import {
-  generateTIDFromISO,
+  generateTID,
   resetTidClock,
   seedTidClock,
   getTidClockState,
-} from '../utils/tid.js';
-import { validateTid, areMonotonic } from '@ewanc26/tid';
+  validateTid,
+  areMonotonic,
+} from '@ewanc26/tid';
+
 import { auditTids, formatAuditReport } from '../utils/tid-audit.js';
 
 beforeEach(() => resetTidClock());
 
 describe('TID Integration - Importer Flow', () => {
   it('should generate a valid TID from an ISO string', () => {
-    const tid = generateTIDFromISO('2020-01-01T00:00:00Z', 'test');
+    const tid = generateTID('2020-01-01T00:00:00Z');
     assert.strictEqual(validateTid(tid), true);
 
     const state = getTidClockState();
@@ -34,10 +36,10 @@ describe('TID Integration - Importer Flow', () => {
     ];
 
     seedTidClock(seed, 0);
-    const tids1 = dates.map(d => generateTIDFromISO(d, 'test'));
+    const tids1 = dates.map(d => generateTID(d));
 
     seedTidClock(seed, 0);
-    const tids2 = dates.map(d => generateTIDFromISO(d, 'test'));
+    const tids2 = dates.map(d => generateTID(d));
 
     assert.deepStrictEqual(tids1, tids2);
   });
@@ -48,7 +50,7 @@ describe('TID Integration - Importer Flow', () => {
       playedTime: new Date(2020, 0, 1, 0, 0, i).toISOString(),
     }));
 
-    const tids = records.map(r => generateTIDFromISO(r.playedTime, 'batch:test'));
+    const tids = records.map(r => generateTID(r.playedTime));
 
     for (const tid of tids) assert.strictEqual(validateTid(tid), true);
     assert.strictEqual(new Set(tids).size, batchSize);
@@ -67,7 +69,7 @@ describe('TID Integration - Importer Flow', () => {
       '2024-12-25T12:00:00Z',
     ];
 
-    const tids = historicalDates.map(d => generateTIDFromISO(d, 'historical'));
+    const tids = historicalDates.map(d => generateTID(d));
 
     for (const tid of tids) assert.strictEqual(validateTid(tid), true);
     assert.strictEqual(new Set(tids).size, historicalDates.length);
@@ -76,7 +78,7 @@ describe('TID Integration - Importer Flow', () => {
 
   it('should audit a batch of TIDs', () => {
     const tids = Array.from({ length: 100 }, (_, i) =>
-      generateTIDFromISO(new Date(2020, 0, 1, 0, 0, i).toISOString(), 'audit-test')
+      generateTID(new Date(2020, 0, 1, 0, 0, i).toISOString())
     );
 
     const report = auditTids(tids);
@@ -124,7 +126,7 @@ describe('TID Integration - Concurrent Batches', () => {
     const allTids: string[] = [];
     for (let b = 0; b < batches; b++) {
       for (let r = 0; r < batchSize; r++) {
-        allTids.push(generateTIDFromISO(new Date(2020, 0, 1, b, r).toISOString(), `batch-${b}`));
+        allTids.push(generateTID(new Date(2020, 0, 1, b, r).toISOString()));
       }
     }
 
