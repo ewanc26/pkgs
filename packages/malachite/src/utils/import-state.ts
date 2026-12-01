@@ -61,11 +61,11 @@ export function calculateFileHash(filePath: string): string {
       .digest('hex');
   }
   
-  // For files, use file size and modification time for quick comparison
-  return crypto
-    .createHash('md5')
-    .update(`${stats.size}-${stats.mtime.toISOString()}`)
-    .digest('hex');
+  // For files, hash the content: a re-fetched export with identical rows must
+  // match, and any changed row must not (size and mtime do neither reliably).
+  const hash = crypto.createHash('sha256');
+  hash.update(fs.readFileSync(filePath));
+  return hash.digest('hex');
 }
 
 /**
