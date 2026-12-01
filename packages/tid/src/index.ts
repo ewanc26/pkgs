@@ -254,3 +254,21 @@ export function seedTidClock(startUs = 0, newClockId = 0): void {
   deterministic = true;
   deterministicUs = startUs;
 }
+
+/**
+ * Compute TIDs for a list of ISO timestamps in input order, with a fixed clock id.
+ *
+ * The default clock id is random per process, so TIDs generated after a restart
+ * differ from earlier ones. Seeding with id 0 makes the result a pure function
+ * of the input order, so a resumed import re-derives identical rkeys. Repeated
+ * timestamps are still disambiguated by the monotonic bump, so every TID in the
+ * list is unique.
+ *
+ * Leaves the module clock seeded (id 0) for the rest of the process, so later
+ * calls stay monotonic.
+ */
+export function deterministicRkeys(isoStrings: string[]): string[] {
+  seedTidClock(0, 0);
+  return isoStrings.map((iso) => generateTID(iso));
+}
+

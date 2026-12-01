@@ -33,6 +33,29 @@ interface State {
 }
 
 /**
+ * Everything the limiter remembers between runs: the learned quota, any active
+ * 429 block and its strike count, and the points-per-record estimate.
+ */
+export interface RateLimitSnapshot {
+  state: { limit: number; remaining: number; resetAt: number; windowSeconds: number } | null;
+  blockedUntil: number | null;
+  strikes: number;
+  observedPointsPerRecord: number | null;
+  lastRemaining: number | null;
+  lastResetAt: number | null;
+}
+
+/**
+ * Optional persistence for the limiter, so a restarted import keeps its quota
+ * and any active 429 block. `load` returns null when nothing is saved yet.
+ * Without a store the limiter is purely in-memory, as before.
+ */
+export interface RateLimitStore {
+  load(): RateLimitSnapshot | null;
+  save(snapshot: RateLimitSnapshot): void;
+}
+
+/**
  * Reported whenever `waitForPermit` decides the caller must wait, and again
  * as a heartbeat during long waits so UIs can show "waiting" instead of a
  * frozen progress card with no explanation.
@@ -82,9 +105,33 @@ export class RateLimiter {
   private lastRemaining: number | null = null;
   private lastResetAt: number | null = null;
 
-  constructor(opts?: { headroom?: number; maxLedgerWaitSeconds?: number }) {
+  private readonly store: RateLimitStore | undefined;
+
+  constructor(opts?: { headroom?: number; maxLedgerWaitSeconds?: number; store?: RateLimitStore }) {
     this.headroom = opts?.headroom ?? 0.15;
     this.maxLedgerWaitSeconds = opts?.maxLedgerWaitSeconds ?? MAX_LEDGER_WAIT_SECONDS;
+    this.store = opts?.store;
+    const saved = this.store?.load();
+    if (saved) {
+      this.state = saved.state;
+      this.blockedUntil = saved.blockedUntil;
+      this.strikes = saved.strikes;
+      this.observedPointsPerRecord = saved.observedPointsPerRecord;
+      this.lastRemaining = saved.lastRemaining;
+      this.lastResetAt = saved.lastResetAt;
+    }
+  }
+
+  /** Write the current state to the store, if one is configured. */
+  private persist(): void {
+    this.store?.save({
+      state: this.state,
+      blockedUntil: this.blockedUntil,
+      strikes: this.strikes,
+      observedPointsPerRecord: this.observedPointsPerRecord,
+      lastRemaining: this.lastRemaining,
+      lastResetAt: this.lastResetAt,
+    });
   }
 
   /**
@@ -96,12 +143,14 @@ export class RateLimiter {
   updateFromHeaders(headers: HeadersInput, batchSize?: number): void {
     // A live response supersedes any earlier refusal.
     if (this.learn(headers, batchSize)) this.noteSuccess();
+    this.persist();
   }
 
   /** Record that a request succeeded, ending any 429 block and its backoff. */
   noteSuccess(): void {
     this.blockedUntil = null;
     this.strikes = 0;
+    this.persist();
   }
 
   /** Absorb quota headers. Returns false when they carry no usable reading. */
@@ -234,6 +283,7 @@ export class RateLimiter {
     this.strikes++;
     this.blockedUntil = until;
     if (this.state) this.state.remaining = 0;
+    this.persist();
   }
 
   /**
@@ -244,6 +294,19 @@ export class RateLimiter {
    * the next 429 simply blocks again.
    */
   async waitOutBlock(
+    isCancelled?: () => boolean,
+    onWait?: (info: PermitWaitInfo) => void,
+    retryNow?: () => boolean,
+  ): Promise<void> {
+    if (this.blockedUntil === null) return;
+    try {
+      await this.sleepOutBlock(isCancelled, onWait, retryNow);
+    } finally {
+      this.persist();
+    }
+  }
+
+  private async sleepOutBlock(
     isCancelled?: () => boolean,
     onWait?: (info: PermitWaitInfo) => void,
     retryNow?: () => boolean,
@@ -320,6 +383,19 @@ export class RateLimiter {
     onWait?: (info: PermitWaitInfo) => void,
     retryNow?: () => boolean,
   ): Promise<void> {
+    try {
+      await this.reserve(pointsNeeded, isCancelled, onWait, retryNow);
+    } finally {
+      this.persist();
+    }
+  }
+
+  private async reserve(
+    pointsNeeded: number,
+    isCancelled?: () => boolean,
+    onWait?: (info: PermitWaitInfo) => void,
+    retryNow?: () => boolean,
+  ): Promise<void> {
     await this.waitOutBlock(isCancelled, onWait, retryNow);
     if (isCancelled?.()) return;
     if (!this.state) return; // no info yet — let first request probe
@@ -372,5 +448,6 @@ export class RateLimiter {
   refund(points: number): void {
     if (!this.state) return;
     this.state.remaining = Math.min(this.state.limit, this.state.remaining + points);
+    this.persist();
   }
 }

@@ -9,12 +9,9 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
-import { deterministicRkeys } from '../utils/tid.js';
+import { deterministicRkeys } from '@ewanc26/tid';
 import { calculateFileHash } from '../utils/import-state.js';
 
-const here = path.dirname(fileURLToPath(import.meta.url));
-const tidModule = path.resolve(here, '../utils/tid.js');
 
 describe('deterministicRkeys', () => {
   const times = [
@@ -32,7 +29,7 @@ describe('deterministicRkeys', () => {
 
   it('is identical across separate processes (simulates a restart)', () => {
     const script =
-      `import(${JSON.stringify(tidModule)}).then(m => ` +
+      `import('@ewanc26/tid').then(m => ` +
       `console.log(JSON.stringify(m.deterministicRkeys(${JSON.stringify(times)}))))`;
     const runs = [0, 1].map(() =>
       JSON.parse(execFileSync(process.execPath, ['--input-type=module', '-e', script], { encoding: 'utf8' })),
