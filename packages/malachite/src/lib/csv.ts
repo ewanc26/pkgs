@@ -4,9 +4,9 @@
  */
 
 import * as fs from 'fs';
-import * as os from 'os';
 import * as path from 'path';
 import type { LastFmCsvRecord, PlayRecord } from '../types.js';
+import { getMalachiteStateDir } from '../utils/platform.js';
 import {
   parseLastFmCsvContent,
   convertToPlayRecord as coreConvert,
@@ -59,10 +59,11 @@ export async function fetchLastFmToTempFile(
 ): Promise<string> {
   const records = await fetchLastFmScrobbles(username, apiKey, options);
   const csv = lastFmRecordsToCsv(records);
-  const filePath = path.join(
-    os.tmpdir(),
-    `malachite-lastfm-${username.trim().replace(/[^a-z0-9_-]/gi, '_')}-${Date.now()}.csv`,
-  );
+  // A stable path per user: the import state is keyed on this path, so a
+  // timestamped name would stop a restarted import from finding its progress (#193).
+  const dir = path.join(getMalachiteStateDir(), 'lastfm');
+  fs.mkdirSync(dir, { recursive: true });
+  const filePath = path.join(dir, `${username.trim().replace(/[^a-z0-9_-]/gi, '_')}.csv`);
   fs.writeFileSync(filePath, csv, 'utf-8');
   return filePath;
 }

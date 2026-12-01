@@ -4,7 +4,7 @@ import { isImportCancelled } from '../utils/killswitch.js';
 import { RateLimiter } from '../utils/rate-limiter.js';
 import { DynamicBatchCalculator, ProactiveRatePacer, retryWithBackoff, isRetryableError, isRateLimitError, errorHeaders, applyWritesWithHeaders, normalizeMusicBrainzId, sanitizePlayRecordMusicBrainzIds, estimateImportDuration, formatImportEstimate, type ImportEstimate } from '@ewanc26/croft-click-core';
 import { formatLocaleNumber } from '../utils/platform.js';
-import { generateTIDFromISO } from '../utils/tid.js';
+import { deterministicRkeys } from '../utils/tid.js';
 import type { PlayRecord, Config, PublishResult } from '../types.js';
 import { log } from '../utils/logger.js';
 import { getTui } from '../utils/tui.js';
@@ -15,6 +15,18 @@ import {
   completeImport,
   getResumeStartIndex,
 } from '../utils/import-state.js';
+
+/** Consecutive 429 responses tolerated before the import stops (#192). */
+const MAX_CONSECUTIVE_RATE_LIMITS = 20;
+
+/**
+ * A `create` whose rkey already exists in the repo. The PDS signals this as a
+ * 409 or with an "already exists" message; the exact shape is not verified
+ * against a live PDS.
+ */
+function isAlreadyExistsError(err: any): boolean {
+  return err?.status === 409 || /already exists/i.test(String(err?.message ?? ''));
+}
 
 /**
  * Publish records using PROACTIVE rate limiting - never hits rate limits
@@ -233,8 +245,13 @@ export async function publishRecordsWithApplyWrites(
     log.blank();
   }
 
+  // Rkeys are fixed by input order, so a re-sent batch after a restart carries
+  // the same rkeys as the attempt that may already be on the PDS (#190).
+  const rkeys = deterministicRkeys(records.map((record) => record.playedTime));
+
   let i = startIndex;
   let batchCounter = 0;
+  let consecutiveRateLimits = 0;
   const showProgress = () => getTui()?.progress({ label: 'Importing', done: i, total: totalRecords });
   showProgress();
   
@@ -295,12 +312,12 @@ export async function publishRecordsWithApplyWrites(
     const batchStartTime = Date.now();
 
     // Build writes array
-    const writes = batch.map((record) => {
+    const writes = batch.map((record, offset) => {
       const sanitizedRecord = sanitizeMbidFields(record, sanitizeOpts);
       return {
         $type: 'com.atproto.repo.applyWrites#create',
         collection: RECORD_TYPE,
-        rkey: generateTIDFromISO(record.playedTime, 'inject:playlist'),
+        rkey: rkeys[i + offset],
         value: sanitizedRecord,
       };
     });
@@ -342,6 +359,7 @@ export async function publishRecordsWithApplyWrites(
       );
 
       // Success!
+      consecutiveRateLimits = 0;
       const batchSuccessCount = response.results?.length || batch.length;
       successCount += batchSuccessCount;
       const batchDuration = Date.now() - batchStartTime;
@@ -456,7 +474,27 @@ export async function publishRecordsWithApplyWrites(
         rl.refund(batchPoints);
         rl.handleRateLimitHit(errorHeaders(err));
         batchCounter--; // the retry is the same batch, not a new one
+        consecutiveRateLimits++;
+        if (consecutiveRateLimits > MAX_CONSECUTIVE_RATE_LIMITS) {
+          // Progress is saved after every successful batch, so a later run resumes here.
+          throw new Error(
+            `Gave up after ${MAX_CONSECUTIVE_RATE_LIMITS} consecutive rate-limit responses from the PDS. ` +
+            `Progress is saved; re-run the import later to resume.`
+          );
+        }
         continue; // the top of the loop sits out the block, then retries
+
+      } else if (isAlreadyExistsError(err)) {
+        // A batch re-sent after a restart: its records were committed before the
+        // interruption. The rkeys are deterministic, so these are the same records (#191).
+        calculator.recordSuccess(batch.length, batchDuration);
+        successCount += batch.length;
+        log.info(`↪️  Batch ${batchCounter}: ${batch.length} records already on the PDS, skipping`);
+        if (importState) {
+          updateImportState(importState, i + batch.length - 1, batch.length, 0);
+        }
+        i += batch.length;
+        showProgress();
 
       } else {
         calculator.recordFailure(batch.length, batchDuration);

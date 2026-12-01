@@ -22,7 +22,7 @@ export {
 } from '@ewanc26/tid';
 export type { DecodedTid, TidClockState } from '@ewanc26/tid';
 
-import { generateTID } from '@ewanc26/tid';
+import { generateTID, seedTidClock } from '@ewanc26/tid';
 
 /**
  * Generate a TID from an ISO 8601 string.
@@ -30,6 +30,23 @@ import { generateTID } from '@ewanc26/tid';
  */
 export function generateTIDFromISO(isoString: string, _context?: string): string {
   return generateTID(isoString);
+}
+
+/**
+ * Compute rkeys for an import in input order, with a fixed clock id.
+ *
+ * The default clock id is random per process, so rkeys generated after a
+ * restart differ from the ones already written. Seeding the clock with id 0
+ * makes the result a pure function of the input order, so a resumed import
+ * re-sends identical rkeys. Repeated timestamps are still disambiguated by the
+ * monotonic bump, so every rkey in the list is unique.
+ *
+ * This leaves the module clock seeded (clock id 0) for the rest of the process
+ * rather than resetting it, so later calls stay monotonic.
+ */
+export function deterministicRkeys(isoStrings: string[]): string[] {
+  seedTidClock(0, 0);
+  return isoStrings.map((iso) => generateTID(iso));
 }
 
 /**
