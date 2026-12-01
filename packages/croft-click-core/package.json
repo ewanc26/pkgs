@@ -36,6 +36,14 @@
     "./paths": {
       "types": "./dist/paths.d.ts",
       "import": "./dist/paths.js"
+    },
+    "./import-state": {
+      "types": "./dist/import-state-store.d.ts",
+      "import": "./dist/import-state-store.js"
+    },
+    "./node": {
+      "types": "./dist/node/import-state-file.d.ts",
+      "import": "./dist/node/import-state-file.js"
     }
   },
   "main": "./dist/index.js",

@@ -5,6 +5,7 @@
 import fs from "fs";
 import path from "path";
 import crypto from "crypto";
+import { fileImportStore } from "@ewanc26/croft-click-core/node";
 import type { ImportState, Target } from "../core/types.js";
 import { IMPORT_STATE_DIR } from "../core/config.js";
 import { getJasperDir, log } from "../utils/logger.js";
@@ -17,11 +18,13 @@ function getImportStateDir(): string {
 }
 
 /**
- * Get the state file path for an export
+ * Saved imports, one file per export path, in the import state directory.
  */
-function getStateFilePath(exportPath: string): string {
-  const hash = hashExportPath(exportPath);
-  return path.join(getImportStateDir(), `${hash}.json`);
+function importStore() {
+  return fileImportStore<ImportState>({
+    dir: getImportStateDir(),
+    onError: (error) => log.warn(`Failed to save import state: ${error.message}`),
+  });
 }
 
 /**
@@ -92,28 +95,11 @@ async function hashFile(filePath: string): Promise<string> {
 }
 
 /**
- * Ensure the import state directory exists
- */
-function ensureStateDir(): void {
-  const dir = getImportStateDir();
-  if (!fs.existsSync(dir)) {
-    fs.mkdirSync(dir, { recursive: true });
-  }
-}
-
-/**
  * Save import state to disk
  */
 export async function saveImportState(state: ImportState): Promise<void> {
-  ensureStateDir();
-  const filePath = getStateFilePath(state.exportPath);
-
-  try {
-    fs.writeFileSync(filePath, JSON.stringify(state, null, 2));
-    log.debug(`Saved import state to ${filePath}`);
-  } catch (error) {
-    log.warn(`Failed to save import state: ${(error as Error).message}`);
-  }
+  importStore().save(hashExportPath(state.exportPath), state);
+  log.debug(`Saved import state for ${state.exportPath}`);
 }
 
 /**
@@ -122,27 +108,18 @@ export async function saveImportState(state: ImportState): Promise<void> {
 export async function loadImportState(
   exportPath: string,
 ): Promise<ImportState | null> {
-  const filePath = getStateFilePath(exportPath);
-
-  if (!fs.existsSync(filePath)) {
+  const state = importStore().load(hashExportPath(exportPath));
+  if (!state) {
     return null;
   }
 
-  try {
-    const content = fs.readFileSync(filePath, "utf-8");
-    const state = JSON.parse(content) as ImportState;
-
-    // Verify the export file still exists
-    if (!fs.existsSync(path.resolve(state.exportPath))) {
-      log.warn("Export file no longer exists at saved path");
-      return null;
-    }
-
-    return state;
-  } catch (error) {
-    log.warn(`Failed to load import state: ${(error as Error).message}`);
+  // Verify the export file still exists
+  if (!fs.existsSync(path.resolve(state.exportPath))) {
+    log.warn("Export file no longer exists at saved path");
     return null;
   }
+
+  return state;
 }
 
 /**
@@ -157,26 +134,8 @@ export async function verifyExportHash(state: ImportState): Promise<boolean> {
  * List all stored import states
  */
 export async function listImportStates(): Promise<ImportState[]> {
-  const dir = getImportStateDir();
-
-  if (!fs.existsSync(dir)) {
-    return [];
-  }
-
-  const states: ImportState[] = [];
-  const files = fs.readdirSync(dir).filter((f) => f.endsWith(".json"));
-
-  for (const file of files) {
-    try {
-      const content = fs.readFileSync(path.join(dir, file), "utf-8");
-      states.push(JSON.parse(content) as ImportState);
-    } catch {
-      // Skip invalid files
-    }
-  }
-
   // Sort by creation date, newest first
-  return states.sort(
+  return importStore().list().sort(
     (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
   );
 }
@@ -185,14 +144,10 @@ export async function listImportStates(): Promise<ImportState[]> {
  * Clear a specific import state
  */
 export async function clearImportState(exportPath: string): Promise<boolean> {
-  const filePath = getStateFilePath(exportPath);
-
-  if (fs.existsSync(filePath)) {
-    fs.unlinkSync(filePath);
-    return true;
-  }
-
-  return false;
+  const key = hashExportPath(exportPath);
+  const existed = importStore().load(key) !== null;
+  importStore().clear(key);
+  return existed;
 }
 
 /**
