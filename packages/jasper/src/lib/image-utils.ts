@@ -6,6 +6,8 @@ import sharp from "sharp";
 import type { GrainAspectRatio } from "../core/types.js";
 import { config } from "../core/config.js";
 import { log } from "../utils/logger.js";
+import { calculateAspectRatio } from "./browser-image-utils.js";
+export { calculateAspectRatio };
 
 /**
  * Image info after processing
@@ -40,23 +42,6 @@ export async function getImageDimensions(
   };
 }
 
-/**
- * Calculate simplified aspect ratio
- * Reduces to smallest integer ratio (e.g., 4:3 instead of 800:600)
- */
-export function calculateAspectRatio(
-  width: number,
-  height: number,
-): GrainAspectRatio {
-  // Find greatest common divisor
-  const gcd = (a: number, b: number): number => (b === 0 ? a : gcd(b, a % b));
-  const divisor = gcd(width, height);
-
-  return {
-    width: width / divisor,
-    height: height / divisor,
-  };
-}
 
 /**
  * Get MIME type from image buffer
