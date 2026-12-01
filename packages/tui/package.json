@@ -1,6 +1,6 @@
 {
   "name": "@ewanc26/tui",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Ink terminal interface shared by the pkgs command-line importers",
   "author": "Ewan Croft",
   "license": "AGPL-3.0-only",
@@ -54,7 +54,9 @@
   },
   "dependencies": {
     "ink": "^8.0.0",
-    "react": "^19.3.1"
+    "react": "^19.3.1",
+    "ora": "^9.0.0",
+    "chalk": "^5.6.2"
   },
   "devDependencies": {
     "@types/node": "^25.5.0",

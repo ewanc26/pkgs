@@ -1,6 +1,6 @@
 {
   "name": "@ewanc26/malachite",
-  "version": "0.23.4",
+  "version": "0.23.5",
   "description": "Import your music listening history to AT Protocol from Last.fm, Spotify, Apple Music, YouTube Music, or ListenBrainz, with deduplication and rate limiting",
   "author": "Ewan Croft",
   "license": "AGPL-3.0-only",
@@ -88,8 +88,7 @@
     "csv-parse": "^7.0.2",
     "fflate": "^0.8.3",
     "multiformats": "^13.3.1",
-    "open": "^11.0.0",
-    "ora": "^9.0.0"
+    "open": "^11.0.0"
   },
   "devDependencies": {
     "@types/node": "^25.5.0",

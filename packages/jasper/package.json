@@ -1,6 +1,6 @@
 {
   "name": "@ewanc26/jasper",
-  "version": "0.9.3",
+  "version": "0.9.4",
   "description": "Convert Instagram data exports into posts, stories, and videos on Grain or Spark",
   "author": "Ewan Croft",
   "license": "AGPL-3.0-only",
@@ -65,7 +65,6 @@
     "@zip.js/zip.js": "^2.7.57",
     "chalk": "^5.6.2",
     "open": "^10.1.0",
-    "ora": "^9.0.0",
     "sharp": "^0.35.5"
   },
   "devDependencies": {
