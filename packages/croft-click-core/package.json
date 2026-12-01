@@ -1,6 +1,6 @@
 {
   "name": "@ewanc26/croft-click-core",
-  "version": "0.8.0",
+  "version": "0.9.0",
   "description": "Shared core library for croft.click ATProto tools \u2014 publishing, rate limiting, sync, and data conversion",
   "author": "Ewan Croft",
   "license": "AGPL-3.0-only",
@@ -36,6 +36,14 @@
     "./paths": {
       "types": "./dist/paths.d.ts",
       "import": "./dist/paths.js"
+    },
+    "./import-state": {
+      "types": "./dist/import-state-store.d.ts",
+      "import": "./dist/import-state-store.js"
+    },
+    "./node": {
+      "types": "./dist/node/import-state-file.d.ts",
+      "import": "./dist/node/import-state-file.js"
     }
   },
   "main": "./dist/index.js",

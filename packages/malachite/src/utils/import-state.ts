@@ -1,6 +1,8 @@
 import fs from 'fs';
 import path from 'path';
 import crypto from 'crypto';
+import { fileImportStore } from '@ewanc26/croft-click-core/node';
+import type { ImportStateStore } from '@ewanc26/croft-click-core/import-state';
 import type { PlayRecord } from '../types.js';
 import { log } from './logger.js';
 import { getMalachiteStateDir } from './platform.js';
@@ -23,25 +25,18 @@ export interface ImportState {
   completed: boolean;
 }
 
-/**
- * Get the state file path for an import
- */
-export function getStateFilePath(inputFile: string, mode: string): string {
-  const stateDir = path.join(getMalachiteStateDir(), 'state');
-  
-  // Create state directory if it doesn't exist
-  if (!fs.existsSync(stateDir)) {
-    fs.mkdirSync(stateDir, { recursive: true });
-  }
-  
-  // Create a unique filename based on input file and mode
-  const hash = crypto
-    .createHash('md5')
-    .update(inputFile + mode)
-    .digest('hex')
-    .substring(0, 8);
-  
-  return path.join(stateDir, `import-${hash}.json`);
+/** The store key for an import: a short hash of the input file and mode. */
+function importKey(inputFile: string, mode: string): string {
+  return crypto.createHash('md5').update(inputFile + mode).digest('hex').substring(0, 8);
+}
+
+/** Saved imports live in `<state dir>/state/import-<key>.json`. */
+function importStore(): ImportStateStore<ImportState> {
+  return fileImportStore<ImportState>({
+    dir: path.join(getMalachiteStateDir(), 'state'),
+    fileName: (key) => `import-${key}.json`,
+    onError: () => log.error('Failed to save state file - progress may be lost on restart'),
+  });
 }
 
 /**
@@ -72,42 +67,24 @@ export function calculateFileHash(filePath: string): string {
  * Load import state from disk
  */
 export function loadImportState(inputFile: string, mode: string): ImportState | null {
-  const stateFile = getStateFilePath(inputFile, mode);
-  
-  if (!fs.existsSync(stateFile)) {
+  const state = importStore().load(importKey(inputFile, mode));
+  if (!state) return null;
+
+  // Check if input file has changed
+  if (state.inputFileHash !== calculateFileHash(inputFile)) {
+    log.warn('Input file has changed since last import - starting fresh');
     return null;
   }
-  
-  try {
-    const data = fs.readFileSync(stateFile, 'utf-8');
-    const state = JSON.parse(data) as ImportState;
-    
-    // Check if input file has changed
-    const currentHash = calculateFileHash(inputFile);
-    if (state.inputFileHash !== currentHash) {
-      log.warn('Input file has changed since last import - starting fresh');
-      return null;
-    }
-    
-    return state;
-  } catch (error) {
-    log.warn('Failed to load state file - starting fresh');
-    return null;
-  }
+
+  return state;
 }
 
 /**
  * Save import state to disk
  */
 export function saveImportState(state: ImportState): void {
-  const stateFile = getStateFilePath(state.inputFile, state.mode);
-  
-  try {
-    state.lastUpdatedAt = new Date().toISOString();
-    fs.writeFileSync(stateFile, JSON.stringify(state, null, 2), 'utf-8');
-  } catch (error) {
-    log.error('Failed to save state file - progress may be lost on restart');
-  }
+  state.lastUpdatedAt = new Date().toISOString();
+  importStore().save(importKey(state.inputFile, state.mode), state);
 }
 
 /**
@@ -166,11 +143,7 @@ export function completeImport(state: ImportState): void {
  * Clear import state (for fresh start)
  */
 export function clearImportState(inputFile: string, mode: string): void {
-  const stateFile = getStateFilePath(inputFile, mode);
-  
-  if (fs.existsSync(stateFile)) {
-    fs.unlinkSync(stateFile);
-  }
+  importStore().clear(importKey(inputFile, mode));
 }
 
 /**
