@@ -40,7 +40,7 @@ importers:
         version: 0.3.42
       '@bsky/sdk':
         specifier: latest
-        version: 1.5.3(@atproto/lex@0.3.6)
+        version: 1.6.0(@atproto/lex@0.3.6)
       typescript:
         specifier: ^5.9.3
         version: 5.9.3
@@ -80,7 +80,7 @@ importers:
         version: 0.4.0
       '@bsky/sdk':
         specifier: latest
-        version: 1.5.3(@atproto/lex@0.3.6)
+        version: 1.6.0(@atproto/lex@0.3.6)
       '@ewanc26/atproto':
         specifier: workspace:*
         version: link:../atproto
@@ -233,7 +233,7 @@ importers:
         version: 0.2.0
       '@bsky/sdk':
         specifier: latest
-        version: 1.5.3(@atproto/lex@0.3.6)
+        version: 1.6.0(@atproto/lex@0.3.6)
       '@ewanc26/tid':
         specifier: workspace:*
         version: link:../tid
@@ -270,7 +270,7 @@ importers:
         version: 0.3.17
       '@bsky/sdk':
         specifier: latest
-        version: 1.5.3(@atproto/lex@0.3.6)
+        version: 1.6.0(@atproto/lex@0.3.6)
       '@ewanc26/croft-click-core':
         specifier: workspace:*
         version: link:../croft-click-core
@@ -319,7 +319,7 @@ importers:
         version: 0.3.41
       '@bsky/sdk':
         specifier: latest
-        version: 1.5.3(@atproto/lex@0.3.6)
+        version: 1.6.0(@atproto/lex@0.3.6)
       '@ewanc26/atproto':
         specifier: workspace:*
         version: link:../atproto
@@ -445,7 +445,7 @@ importers:
         version: 0.3.17
       '@bsky/sdk':
         specifier: latest
-        version: 1.5.3(@atproto/lex@0.3.6)
+        version: 1.6.0(@atproto/lex@0.3.6)
       '@ewanc26/croft-click-core':
         specifier: workspace:*
         version: link:../croft-click-core
@@ -506,7 +506,7 @@ importers:
         version: 0.3.41
       '@bsky/sdk':
         specifier: latest
-        version: 1.5.3(@atproto/lex@0.3.6)
+        version: 1.6.0(@atproto/lex@0.3.6)
       '@ewanc26/atproto':
         specifier: workspace:*
         version: link:../atproto
@@ -620,7 +620,7 @@ importers:
         version: 0.3.17
       '@bsky/sdk':
         specifier: latest
-        version: 1.5.3(@atproto/lex@0.3.6)
+        version: 1.6.0(@atproto/lex@0.3.6)
       '@ewanc26/croft-click-core':
         specifier: workspace:*
         version: link:../croft-click-core
@@ -669,7 +669,7 @@ importers:
         version: 0.3.41
       '@bsky/sdk':
         specifier: latest
-        version: 1.5.3(@atproto/lex@0.3.6)
+        version: 1.6.0(@atproto/lex@0.3.6)
       '@ewanc26/atproto':
         specifier: workspace:*
         version: link:../atproto
@@ -819,7 +819,7 @@ importers:
         version: 0.4.0
       '@bsky/sdk':
         specifier: latest
-        version: 1.5.3(@atproto/lex@0.3.6)
+        version: 1.6.0(@atproto/lex@0.3.6)
       '@ewanc26/atproto':
         specifier: workspace:*
         version: link:../atproto
@@ -899,7 +899,7 @@ importers:
         version: 0.2.0
       '@bsky/sdk':
         specifier: latest
-        version: 1.5.3(@atproto/lex@0.3.6)
+        version: 1.6.0(@atproto/lex@0.3.6)
       '@sveltejs/adapter-auto':
         specifier: ^8.0.1
         version: 8.0.1(@sveltejs/kit@3.4.0(@sveltejs/vite-plugin-svelte@7.0.0(svelte@5.57.1)(vite@8.1.6(@types/node@25.9.1)(esbuild@0.28.2)(jiti@2.6.1)(tsx@4.21.0)))(svelte@5.57.1)(typescript@6.0.2)(vite@8.1.6(@types/node@25.9.1)(esbuild@0.28.2)(jiti@2.6.1)(tsx@4.21.0)))
@@ -959,7 +959,7 @@ importers:
         version: 0.2.0
       '@bsky/sdk':
         specifier: latest
-        version: 1.5.3(@atproto/lex@0.3.6)
+        version: 1.6.0(@atproto/lex@0.3.6)
       '@ewanc26/atproto':
         specifier: workspace:*
         version: link:../atproto
@@ -1068,7 +1068,7 @@ importers:
         version: 0.2.0
       '@bsky/sdk':
         specifier: latest
-        version: 1.5.3(@atproto/lex@0.3.6)
+        version: 1.6.0(@atproto/lex@0.3.6)
       '@ewanc26/self-update':
         specifier: workspace:^
         version: link:../self-update
@@ -1114,7 +1114,7 @@ importers:
         version: 0.3.42
       '@bsky/sdk':
         specifier: latest
-        version: 1.5.3(@atproto/lex@0.3.6)
+        version: 1.6.0(@atproto/lex@0.3.6)
       '@ewanc26/atproto':
         specifier: workspace:*
         version: link:../atproto
@@ -1678,8 +1678,8 @@ packages:
     peerDependencies:
       '@atproto/lex': ^0.3.0
 
-  '@bsky/sdk@1.5.3':
-    resolution: {integrity: sha512-Yl9jbGkNyqIbjZUTGEItXIGkfD47v+w7zZMC+Ep1/BDSrAv06+E2BS0D0ooV36GEUPnWWbT/5ZRqXnGkbHGvvA==}
+  '@bsky/sdk@1.6.0':
+    resolution: {integrity: sha512-FSPVWPTUiuB3MpWyGCP1ucuh/jk5QYxF+qWz7rSY4ewmpDobcRNxbaBaeT6vT3brm6i5BX8fLIubTAD++YaoSg==}
     engines: {node: '>=22.12.0'}
     peerDependencies:
       '@atproto/lex': ^0.3.0
@@ -6775,8 +6775,8 @@ packages:
   wrappy@1.0.2:
     resolution: {integrity: sha512-l4Sp/DRseor9wL6EvV2+TuQn63dMkPjZ/sp9XkghTEbV9KlPS1xUsZ3u7/IQO4wxtcFB4bgpQPRcR3QCvezPcQ==}
 
-  ws@8.21.3:
-    resolution: {integrity: sha512-201TZ/kPWxoPr/OKWjquZR1SWKXcvxdH+e1xrx89b3YbmzLMFCLfnaG1HFIgWzJOEWZ7MvpK++odZufgYR50Rw==}
+  ws@8.23.1:
+    resolution: {integrity: sha512-1rzWDSN0NOi3tpwgHsQExjWRoKUGtjCkJ2gZRaaRtzhYLboMytOI9pj9PU7yCgY37auqdd4OyLofZDbkeuZmPA==}
     engines: {node: '>=10.0.0'}
     peerDependencies:
       bufferutil: ^4.0.1
@@ -7548,7 +7548,7 @@ snapshots:
       '@atproto/syntax': 0.7.4
       tlds: 1.261.0
 
-  '@bsky/sdk@1.5.3(@atproto/lex@0.3.6)':
+  '@bsky/sdk@1.6.0(@atproto/lex@0.3.6)':
     dependencies:
       '@atproto-labs/handle-resolver': 0.4.8
       '@atproto/lex': 0.3.6
@@ -10515,7 +10515,7 @@ snapshots:
       webidl-conversions: 8.0.1
       whatwg-mimetype: 4.0.0
       whatwg-url: 15.1.0
-      ws: 8.21.3
+      ws: 8.23.1
       xml-name-validator: 5.0.0
     transitivePeerDependencies:
       - '@noble/hashes'
@@ -12509,7 +12509,7 @@ snapshots:
 
   wrappy@1.0.2: {}
 
-  ws@8.21.3: {}
+  ws@8.23.1: {}
 
   wsl-utils@0.1.0:
     dependencies:
