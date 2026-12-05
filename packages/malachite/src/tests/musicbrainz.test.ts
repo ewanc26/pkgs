@@ -1,11 +1,15 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import {
   MusicBrainzClient,
   enrichWithMusicBrainz,
   UnresolvedAppleArtistsError,
 } from '@ewanc26/croft-click-core';
 import type { PlayRecord } from '@ewanc26/croft-click-core';
+import { createMusicBrainzCache } from '../utils/musicbrainz-cache.js';
 
 const AGENT = 'malachite-test/0 ( https://example.invalid )';
 
@@ -75,9 +79,82 @@ describe('MusicBrainz client', () => {
     const impl = (async () => {
       throw new Error('network down');
     }) as unknown as typeof fetch;
-    const client = new MusicBrainzClient({ userAgent: AGENT, fetchImpl: impl });
+    const client = new MusicBrainzClient({
+      userAgent: AGENT, fetchImpl: impl, maxAttempts: 2, retryDelayMs: 0, requestIntervalMs: 0,
+    });
 
     assert.strictEqual(await client.lookup({ track: 'stargirl' }), null);
+    assert.strictEqual(client.unavailableCount, 1);
+  });
+
+  it('should retry a dropped connection and not cache an outage as "no match"', async () => {
+    let attempts = 0;
+    let down = true;
+    const impl = (async () => {
+      attempts++;
+      if (down) throw new Error('other side closed');
+      return { ok: true, status: 200, json: async () => RECORDING } as unknown as Response;
+    }) as unknown as typeof fetch;
+    const client = new MusicBrainzClient({
+      userAgent: AGENT, fetchImpl: impl, maxAttempts: 3, retryDelayMs: 0, requestIntervalMs: 0,
+    });
+
+    assert.strictEqual(await client.lookup({ track: 'stargirl' }), null);
+    assert.strictEqual(attempts, 3);
+    assert.strictEqual(client.unavailableCount, 1);
+
+    // Within the run, the same query isn't asked again of a failing service…
+    down = false;
+    assert.strictEqual(await client.lookup({ track: 'stargirl' }), null);
+    assert.strictEqual(attempts, 3);
+
+    // …but nothing was cached, so the next run asks again.
+    const nextRun = new MusicBrainzClient({
+      userAgent: AGENT, fetchImpl: impl, maxAttempts: 3, retryDelayMs: 0, requestIntervalMs: 0,
+    });
+    const match = await nextRun.lookup({ track: 'stargirl' });
+    assert.strictEqual(match?.artists[0].artistName, 'The Weeknd');
+  });
+
+  it('should retry failed recording batches as batches, then leave them for the next run', async () => {
+    let requests = 0;
+    let failuresLeft = 1;
+    const impl = (async () => {
+      requests++;
+      if (failuresLeft-- > 0) return { ok: false, status: 502, json: async () => ({}) } as unknown as Response;
+      return { ok: true, status: 200, json: async () => ({ ...RECORDING, count: 1 }) } as unknown as Response;
+    }) as unknown as typeof fetch;
+    const options = { userAgent: AGENT, fetchImpl: impl, maxAttempts: 1, retryDelayMs: 0, requestIntervalMs: 0, batchRetryPauseMs: 0 };
+    const query = { track: 'stargirl', artist: 'The Weeknd' };
+
+    const recovered = new MusicBrainzClient(options);
+    const events: string[] = [];
+    await recovered.prefetch([query], (event) => events.push(`${event.kind}:${event.stage}`));
+    assert.strictEqual(requests, 2, 'the failed batch is asked again in round 2');
+    assert.ok(events.includes('retry:recordings'));
+    assert.strictEqual((await recovered.lookup(query))?.artists[0].artistName, 'The Weeknd');
+    assert.strictEqual(requests, 2, 'answered by the batch');
+
+    requests = 0;
+    failuresLeft = Infinity;
+    const down = new MusicBrainzClient(options);
+    await down.prefetch([query]);
+    assert.strictEqual(requests, 3, 'three rounds');
+    assert.strictEqual(await down.lookup(query), null);
+    assert.strictEqual(requests, 3, 'not asked again one by one');
+    assert.strictEqual(down.unavailableCount, 1);
+  });
+
+  it('should keep a confirmed "no match" on disk, so the next run doesn\'t ask again', async (t) => {
+    const cacheDir = mkdtempSync(join(tmpdir(), 'malachite-musicbrainz-'));
+    t.after(() => rmSync(cacheDir, { recursive: true, force: true }));
+    const { impl, calls } = stubFetch({ recordings: [] });
+    const options = { userAgent: AGENT, fetchImpl: impl, requestIntervalMs: 0, matchCache: createMusicBrainzCache(cacheDir) };
+
+    assert.strictEqual(await new MusicBrainzClient(options).lookup({ track: 'nothing like it' }), null);
+    assert.strictEqual(calls.length, 1);
+    assert.strictEqual(await new MusicBrainzClient(options).lookup({ track: 'nothing like it' }), null);
+    assert.strictEqual(calls.length, 1, 'answered from disk');
   });
 
   it('should send a User-Agent, which MusicBrainz requires', async () => {
@@ -101,6 +178,26 @@ describe('MusicBrainz enrichment', () => {
     submissionClientAgent: 'malachite/test',
     musicServiceUri: 'https://music.apple.com/',
   };
+
+  it('should reuse a successful match from disk in a separate enrichment run', async (t) => {
+    const cacheDir = mkdtempSync(join(tmpdir(), 'malachite-musicbrainz-'));
+    t.after(() => rmSync(cacheDir, { recursive: true, force: true }));
+    const run = (fetchImpl: typeof fetch) => enrichWithMusicBrainz([base], {
+      userAgent: AGENT,
+      appleCatalog: false,
+      fetchImpl,
+      matchCache: createMusicBrainzCache(cacheDir),
+    });
+
+    const initial = stubFetch(RECORDING);
+    const first = await run(initial.impl);
+    assert.strictEqual(initial.calls.length, 1);
+    assert.strictEqual(first.musicBrainzEnriched, 1);
+
+    const repeat = stubFetch({}, { status: 500 });
+    assert.deepStrictEqual(await run(repeat.impl), first);
+    assert.strictEqual(repeat.calls.length, 0);
+  });
 
   it('should fill in a missing artist', async () => {
     const { impl } = stubFetch(RECORDING);

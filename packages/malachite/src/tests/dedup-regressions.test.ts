@@ -17,6 +17,7 @@ import {
   recordKey as recordKeyCore,
   filterNewRecords as filterNewRecordsCore,
   buildDedupPlan,
+  mergePlayRecords,
   type PlayRecord,
   type ExistingRecord,
 } from '@ewanc26/croft-click-core';
@@ -305,6 +306,25 @@ describe('Bug 5 — historical deduplicate plan', () => {
     assert.strictEqual(plan.groups[0].remove[0].uri, 's1');
   });
 
+  it('between same-source copies with equal metadata, keeps the fuller artist credit', () => {
+    const plain = play({ artists: [{ artistName: 'Чайковский' }], trackName: 'Track', releaseName: 'Album', playedTime: '2026-07-17T11:00:00.000Z', musicServiceUri: 'https://www.last.fm/' });
+    const feat = play({ artists: [{ artistName: 'Чайковский, Rachmaninoff' }], trackName: 'Track', releaseName: 'Album', playedTime: '2026-07-17T11:00:20.000Z', musicServiceUri: 'https://www.last.fm/' });
+    const byName = (value: PlayRecord) => value.artists?.[0]?.artistName === 'Чайковский' ? 'Чайковский' : value.artists?.[0]?.artistName ?? '';
+
+    const plan = buildDedupPlan([mkExisting(plain, 'plain'), mkExisting(feat, 'feat')], {
+      compareValue: (rec) => ({ ...rec.value, artists: [{ artistName: byName(rec.value).split(',')[0]! }] }),
+    });
+    assert.strictEqual(plan.groups.length, 1);
+    assert.strictEqual(plan.groups[0].keep.uri, 'feat');
+
+    // More metadata still wins over a fuller credit.
+    const { releaseName: _drop, ...bare } = feat;
+    const richer = buildDedupPlan([mkExisting(plain, 'plain'), mkExisting(bare as PlayRecord, 'feat')], {
+      compareValue: (rec) => ({ ...rec.value, artists: [{ artistName: byName(rec.value).split(',')[0]! }] }),
+    });
+    assert.strictEqual(richer.groups[0].keep.uri, 'plain');
+  });
+
   it('keeps records that are >60s apart as separate listens', () => {
     const a = play({ artists: [{ artistName: 'Aurora' }], trackName: 'Runaway', playedTime: '2026-07-17T11:00:00.000Z', musicServiceUri: 'https://www.last.fm/' });
     const b = play({ artists: [{ artistName: 'Aurora' }], trackName: 'Runaway', playedTime: '2026-07-17T11:01:05.000Z', musicServiceUri: 'https://open.spotify.com/' }); // 65s later
@@ -363,5 +383,47 @@ describe('Bug 5 — historical deduplicate plan', () => {
     assert.strictEqual(plan.totalDuplicates, 1);
     assert.strictEqual(plan.groups[0].keep.value.musicServiceUri, 'https://www.last.fm/');
     assert.strictEqual(plan.groups[0].remove[0].uri, 'legacy');
+  });
+});
+
+describe('Deduplicate plan with canonical artist names', () => {
+  it('groups "A feat. B" with "A" only when asked to', () => {
+    const solo = play({ artists: [{ artistName: 'Stravinsky' }], trackName: 'Song', musicServiceUri: 'https://www.last.fm/' });
+    const feat = play({ artists: [{ artistName: 'Stravinsky feat. Рахманинов' }], trackName: 'Song', musicServiceUri: 'https://music.apple.com/' });
+    const records = [mkExisting(solo, 'a'), mkExisting(feat, 'b')];
+
+    assert.strictEqual(buildDedupPlan(records).totalDuplicates, 0, 'the full credit by default');
+    assert.strictEqual(buildDedupPlan(records, { matchPrimaryArtist: true }).totalDuplicates, 1);
+  });
+
+  it('merges sources by the primary artist only when asked to', () => {
+    const lastfm = play({ artists: [{ artistName: 'Stravinsky' }], trackName: 'Song', musicServiceUri: 'https://www.last.fm/' });
+    const apple = play({ artists: [{ artistName: 'Stravinsky feat. Рахманинов' }], trackName: 'Song' });
+
+    assert.strictEqual(mergePlayRecords([lastfm], [], [apple]).merged.length, 2);
+    assert.strictEqual(mergePlayRecords([lastfm], [], [apple], [], [], undefined, { matchPrimaryArtist: true }).merged.length, 1);
+  });
+
+  it('groups spellings by the compared value but keeps the richest stored copy', () => {
+    // Same listen: Last.fm spelled it in Latin, Apple in Cyrillic.
+    const lastfm = play({
+      artists: [{ artistName: 'Tchaikovsky' }], trackName: 'Лебединое озеро',
+      musicServiceUri: 'https://www.last.fm/', recordingMbId: 'mbid:rec-1',
+    });
+    const apple = play({ artists: [{ artistName: 'Чайковский' }], trackName: 'Лебединое озеро', playedTime: '2026-08-01T12:00:20.000Z' });
+    const records = [mkExisting(lastfm, 'lastfm'), mkExisting(apple, 'apple')];
+
+    assert.strictEqual(buildDedupPlan(records).totalDuplicates, 0, 'different spellings without canonical names');
+
+    const canonical = (record: ExistingRecord): PlayRecord => ({
+      ...record.value,
+      artists: [{ artistName: 'Чайковский', artistMbId: 'mbid:11111111-1111-1111-1111-111111111111' }],
+    });
+    const plan = buildDedupPlan(records, { compareValue: canonical });
+
+    assert.strictEqual(plan.totalDuplicates, 1);
+    assert.strictEqual(plan.groups[0].keep.uri, 'lastfm', 'the copy with a recording MBID is kept');
+    assert.strictEqual(plan.groups[0].keep.value.artists?.[0]?.artistName, 'Tchaikovsky', 'stored values are untouched');
+    assert.match(plan.groups[0].reason, /"Tchaikovsky" \/ "Чайковский"/);
   });
 });

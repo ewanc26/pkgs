@@ -3,6 +3,7 @@ import { RECORD_TYPE, LEGACY_RECORD_TYPE } from '../config.js';
 import { formatDate } from '../utils/helpers.js';
 import * as ui from '../utils/ui.js';
 import { log } from '../utils/logger.js';
+import { writePlanFile } from './plan-file.js';
 import {
   analyzeLegacyRecords as coreAnalyze,
   migrateLegacyRecords as coreMigrate,
@@ -83,6 +84,18 @@ export function displayPolishPlan(plan: PolishPlan, dryRun = false): void {
   if (dryRun) {
     log.info('DRY RUN: No changes were made.');
   }
+}
+
+/**
+ * Save every legacy record and what happens to it as JSON Lines for review:
+ * `backfill` (copied into production, then deleted) or `delete` (production
+ * already has its rkey). Returns the path.
+ */
+export function writePolishPlan(plan: PolishPlan, dir: string): string {
+  return writePlanFile('polish', [
+    ...plan.toBackfill.map(record => ({ action: 'backfill', uri: record.uri, value: record.value })),
+    ...plan.toDedupe.map(record => ({ action: 'delete', uri: record.uri, value: record.value })),
+  ], dir);
 }
 
 function formatPlay(value: Record<string, unknown>): string {

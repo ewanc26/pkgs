@@ -251,6 +251,18 @@ export class RateLimiter {
     return { limit: this.state.limit, windowSeconds: this.state.windowSeconds };
   }
 
+  /** When the current window resets (Unix seconds), once anything is known about it. */
+  getResetAt(): number | null {
+    return this.state?.resetAt ?? null;
+  }
+
+  /** Whether `waitForPermit(pointsNeeded)` would have to wait for the window to reset. */
+  mustWaitFor(pointsNeeded: number): boolean {
+    if (!this.state) return false;
+    if (Math.floor(Date.now() / 1000) >= this.state.resetAt) return false;
+    return this.state.remaining - Math.floor(this.state.limit * this.headroom) < pointsNeeded;
+  }
+
   hasServerInfo(): boolean {
     return this.state !== null && this.state.limit > 0;
   }

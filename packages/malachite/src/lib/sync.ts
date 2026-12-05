@@ -16,6 +16,7 @@ import * as ui from '../utils/ui.js';
 import { log } from '../utils/logger.js';
 import { isCacheValid, loadCache, saveCache, getCacheInfo } from '../utils/teal-cache.js';
 import { RECORD_TYPES } from '../config.js';
+import { writePlanFile } from './plan-file.js';
 
 interface ExistingRecord {
   uri: string;
@@ -243,10 +244,24 @@ export function displaySyncStats(
 export async function analyzeDuplicates(
   client: Client,
   config: Config,
-  opts?: DedupPlanOptions
+  opts?: DedupPlanOptions & {
+    /**
+     * Rewrite artist names (in memory only) before grouping, so copies that
+     * differ only in spelling ("Tchaikovsky" / "Чайковский") are found too.
+     */
+    canonicalize?: (values: PlayRecord[]) => Promise<PlayRecord[]>;
+  }
 ): Promise<DedupPlan> {
+  const { canonicalize, ...planOpts } = opts ?? {};
   const allRecords = await fetchAllRecords(client, config);
-  return buildDedupPlanCore(allRecords, opts);
+  if (!canonicalize) return buildDedupPlanCore(allRecords, planOpts);
+
+  const canonical = await canonicalize(allRecords.map((record) => record.value));
+  const compareAs = new Map(allRecords.map((record, i) => [record, canonical[i]!]));
+  return buildDedupPlanCore(allRecords, {
+    ...planOpts,
+    compareValue: (record) => compareAs.get(record) ?? record.value,
+  });
 }
 
 /**
@@ -271,8 +286,23 @@ export function displayDedupPlan(plan: DedupPlan): void {
   log.blank();
 
   log.info(`Total records scanned: ${plan.totalRecords.toLocaleString()}`);
-  log.warn(`Duplicates to remove: ${plan.totalDuplicates.toLocaleString()} (keeping ${plan.groups.length.toLocaleString()} unique)`);
+  log.warn(
+    `Duplicates to remove: ${plan.totalDuplicates.toLocaleString()} ` +
+      `(one copy kept in each of ${plan.groups.length.toLocaleString()} group(s))`
+  );
   log.blank();
+}
+
+/**
+ * Save every duplicate group as JSON Lines for review (the record kept, the
+ * copies removed, why); returns the path.
+ */
+export function writeDedupPlan(plan: DedupPlan, dir: string): string {
+  return writePlanFile('dedup', plan.groups.map(group => ({
+    reason: group.reason,
+    keep: { uri: group.keep.uri, value: group.keep.value },
+    remove: group.remove.map(record => ({ uri: record.uri, value: record.value })),
+  })), dir);
 }
 
 /** Re-export the shared executor so the CLI and web delete through one path. */

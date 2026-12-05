@@ -15,6 +15,55 @@ countdown during rate-limit waits. Ctrl+C stops after the current batch; press i
 again to force quit. Pipes, CI and `--non-interactive` get plain text output, as
 does `--no-tui`. The interface needs Node 22 or later.
 
+## Enrichment, Apple Music and artist names
+
+The CLI caches `--enrich` lookups in the Malachite cache directory: MusicBrainz
+matches and Apple catalogue (iTunes Search) answers for 30 days, and confirmed
+"no match" answers for 7. Requests that failed because a service was
+unreachable are never cached, so the next run asks again. Answers are reusable
+after a dry run or after declining publication. `--clear-all-caches` also
+clears them.
+
+Apple Music's Play Activity export logs every pause, scrub and resume as a
+separate row. Malachite merges the segments of one listen, ignores play-start
+and lyrics events, and drops listens played for less than half the track (or
+four minutes), as Last.fm does. Pass `--apple-raw-plays` to import every
+segment as its own play.
+
+With `--enrich`, plays that still have no artist are looked up in Apple's
+catalogue: title + album first, then the title alone, in the play's own
+storefront and then in the account's other storefronts. Those come from the
+countries in `--apple-daily-tracks` (most-played first), or from
+`--apple-storefront ru,am`; Play Activity often leaves the storefront empty,
+and releases sold in one country are missing from another's.
+
+For plays no lookup can attribute (tracks gone from the catalogue, titles too
+generic to search for), `--apple-artist-overrides overrides.json` takes a JSON
+list such as `[{"title": "…", "album": "…", "artist": "…"}]` (`album` is
+optional); only plays without an artist are filled.
+
+Apple Music plays that still have no artist stop the import by default, so
+nothing is published unattributed. `--unresolved-apple skip` leaves them out
+and saves them to `unresolved-apple-*.jsonl` in the logs directory for review;
+`--unresolved-apple allow` (or `--allow-unresolved-apple`) publishes them
+without an artist.
+
+`--canonical-artists` rewrites artist names to their MusicBrainz names (the
+artist's own spelling, such as "Чайковский" for "Tchaikovsky") and adds artist
+MBIDs, both in the import and, in memory only, in the existing records it is
+compared against. A spelling is only rewritten when it exactly matches one
+artist's name or alias. Results are cached for 30 days (misses for 7), and
+lookups that fail because MusicBrainz is unreachable are retried on the next
+run rather than cached.
+
+MusicBrainz lookups run in batches, and each step logs what it is doing, how
+many requests it needs, and an estimate of the time left. A batch that gets no
+answer is retried as a batch in up to two more rounds instead of being split
+into one request per name. Names still unanswered after that are skipped for
+the run; a real import with `--canonical-artists` then stops before publishing
+(pass `--allow-musicbrainz-gaps` to publish those names as they are), while a
+dry run only reports them.
+
 ## Publication rate limiting
 
 Malachite automatically learns the PDS write quota from response headers and
@@ -59,6 +108,16 @@ share artist + track within a **±60 second** window — the conservative
 "cross-source overlap / double-fire" tolerance (a deliberate replay of a short
 track after the window is preserved as a real listen). This window is
 configurable via the `windowMs`/`--dedup-window` option.
+
+With `--canonical-artists`, the `deduplicate` mode also compares artist names
+by their MusicBrainz names (in memory only), catching copies such as
+"Tchaikovsky" / "Чайковский" that two services spelled differently; the `combined`
+import applies the same names to every source before merging them.
+
+The check against existing records matches by the primary artist, so "A feat.
+B" and "A" for the same track at the same time are one listen. `deduplicate`
+and the `combined` merge compare the full first credit unless you pass
+`--match-primary-artist`.
 
 The historical `deduplicate` mode (`--mode deduplicate`) is **dry-run first**:
 it fetches your repo via CAR, builds a reviewable plan that keeps the richest
