@@ -44,6 +44,10 @@
     "./node": {
       "types": "./dist/node/import-state-file.d.ts",
       "import": "./dist/node/import-state-file.js"
+    },
+    "./oauth-node": {
+      "types": "./dist/node/oauth.d.ts",
+      "import": "./dist/node/oauth.js"
     }
   },
   "main": "./dist/index.js",
@@ -68,6 +72,20 @@
   },
   "devDependencies": {
     "@types/node": "^25.5.0",
-    "typescript": "^5.9.3"
+    "typescript": "^5.9.3",
+    "@atproto/oauth-client-node": "^0.3.16",
+    "open": "^11.0.0"
+  },
+  "peerDependencies": {
+    "@atproto/oauth-client-node": ">=0.3.16",
+    "open": ">=10.0.0"
+  },
+  "peerDependenciesMeta": {
+    "@atproto/oauth-client-node": {
+      "optional": true
+    },
+    "open": {
+      "optional": true
+    }
   }
 }

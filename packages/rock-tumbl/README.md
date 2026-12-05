@@ -56,9 +56,9 @@ rock-tumbl --input <archive.zip|export-dir> --site <publication-url|at-uri> [opt
 | `--upload-media` | Upload referenced local media and rewrite document links (requires `--publish`) |
 | `--max-media-bytes` | Skip media files larger than this (default 5242880, 5 MiB) |
 | `--include-private` | Include private and draft posts (excluded by default) |
-| `--handle` | AT Protocol handle (or `ATPROTO_HANDLE`), required with `--publish` |
-| `--password` | App password (or `ATPROTO_APP_PASSWORD`), required with `--publish` |
-| `--service` | PDS override (default `https://bsky.social`) |
+| `--handle` | Account to publish as (or `ATPROTO_HANDLE`). Needed the first time, or when several accounts are signed in |
+| `--login` | Sign in through your browser and exit (with `--handle`) |
+| `--logout` | Forget the saved sign-in (choose one with `--handle`) |
 | `-h`, `--help` | Show help |
 | `--version` | Print the version |
 
@@ -78,8 +78,7 @@ public domain where the blog will live; the new record's AT URI is then used as
 the `site` of every document:
 
 ```bash
-export ATPROTO_HANDLE=you.bsky.social
-export ATPROTO_APP_PASSWORD=...   # an app password, not your main password
+rock-tumbl --login --handle you.bsky.social   # opens your browser, once
 
 rock-tumbl \
   --input tumblr-export.zip \
@@ -135,11 +134,11 @@ rock-tumbl \
   --publish
 ```
 
-Use an
-[app password](https://bsky.app/settings/app-passwords), not your main
-password. The CLI reads `ATPROTO_HANDLE` and `ATPROTO_APP_PASSWORD` from the
-environment, so the password never has to appear in `argv` or shell history;
-`--handle` and `--password` still work when you need them.
+Signing in uses AT Protocol OAuth: rock-tumbl opens your PDS's sign-in page in
+your browser and never sees your password. The sign-in is saved at
+`~/.ewanc26/rock-tumbl/oauth.json` (readable only by you) and refreshes itself,
+so later runs, including non-interactive ones, need nothing more. App passwords
+are no longer accepted.
 
 ## Library
 
@@ -176,12 +175,11 @@ Create a publication and upload a blob programmatically:
 ```ts
 import { StandardSitePublisher } from '@ewanc26/rock-tumbl'
 
-const publisher = new StandardSitePublisher({
-  handle: 'you.bsky.social',
-  password: process.env.ATPROTO_APP_PASSWORD!,
-})
+// `session` is any signed-in session that knows its DID and authenticates
+// requests to its PDS, such as an OAuthSession from @atproto/oauth-client-node.
+const publisher = new StandardSitePublisher({ session })
 
-await publisher.login()
+await publisher.connect()
 
 const publication = await publisher.createPublication({
   url: 'https://myblog.example',

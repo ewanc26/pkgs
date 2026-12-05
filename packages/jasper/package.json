@@ -55,7 +55,6 @@
   },
   "dependencies": {
     "@atproto/lex": "^0.3.0",
-    "@atproto/lex-password-session": "^0.2.0",
     "@atproto/oauth-client-node": "^0.3.16",
     "@bsky/sdk": "latest",
     "@ewanc26/croft-click-core": "workspace:*",

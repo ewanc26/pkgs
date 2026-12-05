@@ -3,7 +3,8 @@
  *
  * Usage:
  *   opal --source <platform> --input <file> [--output <file>] [--publish] [--dry-run]
- *   opal --source <platform> --input <file> --publish --handle <handle> --password <app-password>
+ *   opal --source <platform> --input <file> --publish [--handle <handle>]
+ *   opal --login --handle <handle> | --logout [--handle <handle>]
  */
 
 import { resolve } from 'node:path';
@@ -11,7 +12,8 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { convertData, parseTwitterArchive } from './convert.js';
 import { publishRecords } from './publisher.js';
 import { startTui, stopTui, exit, waitCallbacks } from '@ewanc26/tui/session';
-import { askCredentials, runWizard } from './wizard.js';
+import { runWizard } from './wizard.js';
+import { accountName, listAccounts, oauth, signIn } from './auth.js';
 import type { ConvertOptions, Platform } from './types.js';
 
 const VALID_SOURCES: Platform[] = ['twitter', 'mastodon', 'threads', 'nostr'];
@@ -19,8 +21,11 @@ const VALID_SOURCES: Platform[] = ['twitter', 'mastodon', 'threads', 'nostr'];
 interface CliArgs extends Partial<ConvertOptions> {
   help?: boolean;
   handle?: string;
+  /** No longer supported; parsed only to say so. */
   password?: string;
   nonInteractive?: boolean;
+  login?: boolean;
+  logout?: boolean;
 }
 
 function parseArgs(argv: string[]): CliArgs {
@@ -39,6 +44,10 @@ function parseArgs(argv: string[]): CliArgs {
     }
     if (arg === '--publish') {
       opts.publish = true;
+      continue;
+    }
+    if (arg === '--login' || arg === '--logout') {
+      opts[arg.slice(2)] = true;
       continue;
     }
     if (arg === '--non-interactive') {
@@ -71,39 +80,24 @@ Options:
   --input <file>        Input file path (required)
   --output <file>       Write converted JSON to file
   --publish             Publish to AT Protocol after conversion
-  --handle <handle>     AT Protocol handle or DID (required for --publish)
-  --password <password> App password (required for --publish)
+  --handle <handle>     Account to publish as. Signs in through your browser
+                        the first time; later runs reuse the saved sign-in
+  --login               Sign in through your browser and exit (with --handle)
+  --logout              Forget the saved sign-in (choose one with --handle)
   --dry-run             Show what would be published without publishing
   --non-interactive     Never prompt; plain text output
   --no-tui              Plain text output instead of the terminal interface
   -h, --help            Show this help message
 
 Run opal with no arguments in a terminal to be asked for everything.
+Sign-ins are saved at ~/.ewanc26/opal/oauth.json and refresh automatically.
 
 Examples:
   opal --source twitter --input tweets.js --output posts.json
-  opal --source mastodon --input outbox.json --publish --handle alice.bsky.social --password xxxx-xxxx-xxxx-xxxx
-  opal --source nostr --input events.json --publish --dry-run --handle alice.bsky.social --password xxxx-xxxx-xxxx-xxxx
+  opal --login --handle alice.bsky.social
+  opal --source mastodon --input outbox.json --publish
+  opal --source nostr --input events.json --publish --dry-run --handle alice.bsky.social
 `.trim());
-}
-
-async function login(handle: string, password: string) {
-  // Dynamic import so @atproto/lex is only loaded when publishing
-  const { Client } = await import('@atproto/lex');
-  const { PasswordSession } = await import('@atproto/lex-password-session');
-
-  console.log(`Logging in as ${handle}…`);
-  const session = await PasswordSession.login({
-    service: 'https://bsky.social',
-    identifier: handle,
-    password,
-  });
-
-  const client = new Client(session, { service: 'https://bsky.social' as any });
-
-  const did = client.assertDid ?? 'unknown';
-  console.log(`  DID: ${did}`);
-  return client;
 }
 
 export async function runCLI(): Promise<void> {
@@ -111,6 +105,31 @@ export async function runCLI(): Promise<void> {
 
   if (args.help) {
     printHelp();
+    return;
+  }
+
+  if (args.password !== undefined) {
+    console.error('Error: app passwords are no longer supported.');
+    console.error('  Sign in through your browser once with: opal --login --handle <your.handle>');
+    return exit(1);
+  }
+
+  // Signing in from a script or CI can't open a browser and wait for it.
+  const interactive = !args.nonInteractive && !process.env.CI;
+
+  if (args.login) {
+    if (!args.handle) {
+      console.error('Error: --login needs --handle <your.handle>');
+      return exit(1);
+    }
+    // Asked for explicitly, so a browser sign-in is expected even under CI.
+    await signIn(args.handle, true);
+    return;
+  }
+
+  if (args.logout) {
+    const removed = await oauth.logout(args.handle);
+    console.log(removed ? `Signed out ${args.handle ?? removed}` : 'No saved sign-in found');
     return;
   }
 
@@ -136,14 +155,25 @@ export async function runCLI(): Promise<void> {
     return exit(1);
   }
 
-  if (args.publish && !args.preview && (!args.handle || !args.password) && tui) {
-    Object.assign(args, await askCredentials(tui, args));
-  }
-
-  if (args.publish && !args.preview && (!args.handle || !args.password)) {
-    console.error('Error: --handle and --password are required when using --publish');
-    console.error('  Use --handle <your.handle> --password <app-password>');
-    return exit(1);
+  // Choose the account to publish as: the saved sign-in, or a handle to sign in with.
+  let publishAs = args.handle;
+  if (args.publish && !args.preview && !args.handle) {
+    const accounts = await listAccounts();
+    const only = accounts.length === 1 ? accounts[0]! : null;
+    if (only && (!tui || (await tui.confirm(`Publish as ${accountName(only)}?`, true)))) {
+      args.handle = only.did;
+      publishAs = accountName(only);
+    } else if (tui) {
+      args.handle = (
+        await tui.input('Bluesky handle to publish as (signs in through your browser):', {
+          validate: (answer) => (answer.trim() ? null : 'Enter your handle'),
+        })
+      ).trim();
+      publishAs = args.handle;
+    } else {
+      console.error('Error: not signed in, or several accounts are. Pass --handle <your.handle>.');
+      return exit(1);
+    }
   }
 
   const opts: ConvertOptions = {
@@ -190,7 +220,7 @@ export async function runCLI(): Promise<void> {
     }
 
     if (tui && guided && !args.preview) {
-      const question = `Publish ${result.posts.length} post(s) to Bluesky as ${args.handle}?`;
+      const question = `Publish ${result.posts.length} post(s) to Bluesky as ${publishAs}?`;
       if (!(await tui.confirm(question, false))) {
         console.log('Nothing was published.');
         return stopTui();
@@ -213,7 +243,7 @@ export async function runCLI(): Promise<void> {
     try {
       tui?.status(args.preview ? 'Preparing preview…' : 'Signing in…');
       // A preview sends nothing, so it needs no session.
-      const client = args.preview ? (null as never) : await login(args.handle!, args.password!);
+      const client = args.preview ? (null as never) : await signIn(args.handle, interactive);
       tui?.status(null);
       publishing = true;
       const countdown = waitCallbacks(() => cancelled);

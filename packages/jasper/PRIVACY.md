@@ -76,24 +76,16 @@ jasper --logout  # Remove OAuth session
 
 ## Authentication
 
-### OAuth (Recommended)
+### OAuth
 
-When you sign in via OAuth:
+Jasper signs in only through OAuth. When you sign in:
 
 1. Your browser opens to your PDS (e.g., bsky.app)
 2. You approve the login request
 3. A session token is stored locally
 4. No passwords are stored
 
-The session token allows Jasper to post to your account without needing your password.
-
-### App Password
-
-If you use an app password:
-
-- The password is **not stored** by default
-- It's used only during the current session
-- On subsequent runs, use OAuth instead
+The session token allows Jasper to post to your account without needing your password. It is stored at `~/.ewanc26/jasper/oauth.json`, readable only by your user account. App passwords are no longer accepted.
 
 ---
 
@@ -131,7 +123,7 @@ Jasper is not intended for users under 13 years of age. We do not knowingly coll
 
 - Keep your Instagram export private — it contains personal data
 - Delete your export after importing
-- Use OAuth instead of app passwords
+- Sign out with `jasper --logout` on shared machines
 - Review imported posts on Grain after importing
 
 ### Reporting Issues

@@ -50,18 +50,3 @@ export async function runWizard(tui: Tui): Promise<WizardAnswers> {
 
   return { source, input, output, publish: action !== 'file', preview: action === 'preview' };
 }
-
-/** Ask for whichever sign-in details were not given. */
-export async function askCredentials(
-  tui: Tui,
-  given: { handle?: string; password?: string },
-): Promise<{ handle: string; password: string }> {
-  const required = (what: string) => (answer: string) => (answer.trim() ? null : `Enter ${what}`);
-  const handle =
-    given.handle ??
-    (await tui.input('Bluesky handle or DID:', { validate: required('your handle') })).trim();
-  const password =
-    given.password ??
-    (await tui.input('App password:', { mask: true, validate: required('an app password') }));
-  return { handle, password };
-}

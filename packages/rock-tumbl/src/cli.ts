@@ -9,12 +9,11 @@
  *
  * Examples:
  *   rock-tumbl --input export.zip --site https://myblog.croft.click --dry-run
- *   ATPROTO_HANDLE=you.bsky.social ATPROTO_APP_PASSWORD=... \
- *     rock-tumbl --input export.zip --site https://myblog.croft.click --publish
- *   ATPROTO_HANDLE=you.bsky.social ATPROTO_APP_PASSWORD=... \
- *     rock-tumbl --input export.zip --site https://myblog.croft.click \
- *       --publish --create-publication --publication-name "My Tumblr archive" \
- *       --upload-media
+ *   rock-tumbl --login --handle you.bsky.social
+ *   rock-tumbl --input export.zip --site https://myblog.croft.click --publish
+ *   rock-tumbl --input export.zip --site https://myblog.croft.click \
+ *     --publish --create-publication --publication-name "My Tumblr archive" \
+ *     --upload-media
  */
 
 import { parseArgs } from 'node:util'
@@ -25,6 +24,7 @@ import { convertArchive, validateSite } from './convert.js'
 import { rewriteMediaReferences, uploadArchiveMedia } from './media.js'
 import { normalizePublicationUrl, publicationWellKnownBody, publicationWellKnownPath } from './publication.js'
 import { StandardSitePublisher } from './publisher.js'
+import { accountName, listAccounts, oauth, signIn } from './auth.js'
 import type { ConvertOptions } from './types.js'
 import { startTui, stopTui, exit, waitCallbacks } from '@ewanc26/tui/session'
 import { runWizard } from './wizard.js'
@@ -44,8 +44,12 @@ interface CliArgs {
   uploadMedia?: boolean
   maxMediaBytes?: string
   handle?: string
+  /** No longer supported; parsed only to say so. */
   password?: string
+  /** No longer supported; parsed only to say so. */
   service?: string
+  login?: boolean
+  logout?: boolean
   nonInteractive?: boolean
   version?: boolean
 }
@@ -71,6 +75,8 @@ function parseCliArgs(argv: string[]): CliArgs {
       handle: { type: 'string' },
       password: { type: 'string' },
       service: { type: 'string' },
+      login: { type: 'boolean', default: false },
+      logout: { type: 'boolean', default: false },
       'non-interactive': { type: 'boolean', default: false },
       'no-tui': { type: 'boolean', default: false },
       help: { type: 'boolean', short: 'h', default: false },
@@ -95,6 +101,8 @@ function parseCliArgs(argv: string[]): CliArgs {
     handle: values.handle as string | undefined,
     password: values.password as string | undefined,
     service: values.service as string | undefined,
+    login: values.login as boolean,
+    logout: values.logout as boolean,
     nonInteractive: values['non-interactive'] as boolean,
     help: values.help as boolean,
     version: values.version as boolean,
@@ -130,9 +138,11 @@ Options:
   --publish             Publish documents to Standard.site after conversion
   --dry-run             Preview what would be published without writing records
   --include-private     Include private/draft posts (excluded by default)
-  --handle HANDLE       AT Protocol handle (or ATPROTO_HANDLE)
-  --password PASS       App password (or ATPROTO_APP_PASSWORD)
-  --service URL         PDS override (default: https://bsky.social)
+  --handle HANDLE       Account to publish as (or ATPROTO_HANDLE). Signs in
+                        through your browser the first time; later runs reuse
+                        the saved sign-in
+  --login               Sign in through your browser and exit (with --handle)
+  --logout              Forget the saved sign-in (choose one with --handle)
   --non-interactive     Never prompt; plain text output
   --no-tui              Plain text output instead of the terminal interface
   -h, --help            Show this help message
@@ -149,7 +159,9 @@ Examples:
 Run rock-tumbl with no arguments in a terminal to be asked for everything.
 
 Authentication:
-  Set ATPROTO_HANDLE and ATPROTO_APP_PASSWORD, or pass --handle/--password.
+  Sign in once with --login --handle HANDLE; it opens your browser. The sign-in
+  is saved at ~/.ewanc26/rock-tumbl/oauth.json and refreshes automatically, so
+  later runs, including non-interactive ones, need no password.
 `.trim())
 }
 
@@ -168,6 +180,34 @@ export async function runCLI(argv: string[] = process.argv.slice(2)): Promise<vo
 
   if (args.help) {
     printHelp()
+    return
+  }
+
+  if (args.password !== undefined || args.service !== undefined) {
+    return fail(
+      'app passwords are no longer supported (--password, --service). ' +
+        'Sign in through your browser once with: rock-tumbl --login --handle <your.handle>',
+    )
+  }
+  if (process.env.ATPROTO_APP_PASSWORD) {
+    console.warn('Ignoring ATPROTO_APP_PASSWORD: rock-tumbl now signs in through your browser (--login).')
+  }
+
+  // Signing in from a script or CI can't open a browser and wait for it.
+  const interactive = !args.nonInteractive && !process.env.CI
+  const givenHandle = args.handle ?? process.env.ATPROTO_HANDLE
+
+  if (args.login) {
+    if (!givenHandle) return fail('--login needs --handle <your.handle>')
+    // Asked for explicitly, so a browser sign-in is expected even under CI.
+    const session = await signIn(givenHandle, true)
+    console.log(`Signed in as ${session.handle ?? session.did}`)
+    return
+  }
+
+  if (args.logout) {
+    const removed = await oauth.logout(givenHandle)
+    console.log(removed ? `Signed out ${givenHandle ?? removed}` : 'No saved sign-in found')
     return
   }
 
@@ -198,19 +238,25 @@ export async function runCLI(argv: string[] = process.argv.slice(2)): Promise<vo
 
   if (args.uploadMedia && !args.publish) return fail('--upload-media requires --publish')
 
-  // Prefer environment variables so app passwords need not appear in argv or
-  // shell history; explicit flags still win.
+  // Choose the account to publish as: the saved sign-in, or a handle to sign in with.
   let handle = args.handle ?? process.env.ATPROTO_HANDLE
-  let password = args.password ?? process.env.ATPROTO_APP_PASSWORD
-  if (args.publish && tui) {
-    const required = (what: string) => (answer: string) => (answer.trim() ? null : `Enter ${what}`)
-    handle ??= (await tui.input('Handle or DID:', { validate: required('your handle') })).trim()
-    password ??= await tui.input('App password:', { mask: true, validate: required('an app password') })
-  }
-  if (args.publish && (!handle || !password)) {
-    return fail(
-      '--handle and --password (or ATPROTO_HANDLE / ATPROTO_APP_PASSWORD) are required when using --publish',
-    )
+  let publishAs = handle
+  if (args.publish && !handle) {
+    const accounts = await listAccounts()
+    const only = accounts.length === 1 ? accounts[0]! : null
+    if (only && (!tui || (await tui.confirm(`Publish as ${accountName(only)}?`, true)))) {
+      handle = only.did
+      publishAs = accountName(only)
+    } else if (tui) {
+      handle = (
+        await tui.input('Handle to publish as (signs in through your browser):', {
+          validate: (answer) => (answer.trim() ? null : 'Enter your handle'),
+        })
+      ).trim()
+      publishAs = handle
+    } else {
+      return fail('not signed in, or several accounts are. Pass --handle <your.handle>.')
+    }
   }
 
   let maxMediaBytes: number | undefined
@@ -241,7 +287,7 @@ export async function runCLI(argv: string[] = process.argv.slice(2)): Promise<vo
   }
 
   if (tui && guided && args.publish) {
-    const question = `Publish ${archive.posts.length} post(s) as ${handle}?`
+    const question = `Publish ${archive.posts.length} post(s) as ${publishAs}?`
     if (!(await tui.confirm(question, false))) {
       console.log('Nothing was published.')
       return stopTui()
@@ -263,12 +309,10 @@ export async function runCLI(argv: string[] = process.argv.slice(2)): Promise<vo
         }
         countdown.onWait(wait)
       },
-      handle: handle!,
-      password: password!,
-      service: args.service,
+      session: (await signIn(handle, interactive)).session,
       onLog: (level, msg) => console.log(`  [${level}] ${msg}`),
     })
-    await publisher.login()
+    await publisher.connect()
 
     if (args.createPublication) {
       const publication = await publisher.createPublication(

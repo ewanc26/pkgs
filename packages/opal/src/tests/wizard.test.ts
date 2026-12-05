@@ -4,7 +4,7 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Tui } from '@ewanc26/tui';
-import { askCredentials, checkInputFile, runWizard } from '../wizard.js';
+import { checkInputFile, runWizard } from '../wizard.js';
 
 const dir = mkdtempSync(join(tmpdir(), 'opal-'));
 const file = join(dir, 'out box.json');
@@ -37,13 +37,5 @@ describe('opal wizard', () => {
       source: 'mastodon', input: file, output: undefined, publish: true, preview: true,
     });
     assert.equal(asked.length, 3);
-  });
-
-  it('asks only for the missing sign-in details, masking the password', async () => {
-    const { tui, asked } = scripted(['secret']);
-    assert.deepEqual(await askCredentials(tui, { handle: 'a.example' }), {
-      handle: 'a.example', password: 'secret',
-    });
-    assert.deepEqual(asked, [{ message: 'App password:', mask: true }]);
   });
 });
