@@ -177,3 +177,33 @@ describe('migrateLegacyRecords', () => {
     assert.strictEqual(deleted.length, 0);
   });
 });
+
+describe('rate-limit headers from @atproto/lex', () => {
+  it('polish waits for the reset a 429 names, not a fallback hour', async () => {
+    const plan = buildPolishPlan([play('rkeyA', 'Track A')], []);
+    let attempts = 0;
+    const client = {
+      assertDid: 'did:plc:test',
+      xrpc: async () => {
+        attempts++;
+        if (attempts === 1) {
+          const err: any = new Error('Rate Limit Exceeded');
+          err.status = 429;
+          err.headers = new Headers({
+            'ratelimit-limit': '5000', 'ratelimit-remaining': '0',
+            'ratelimit-reset': '1', 'ratelimit-policy': '5000;w=3600',
+          });
+          throw err;
+        }
+        return { body: { results: [{}] }, headers: new Headers() };
+      },
+    } as unknown as Client;
+
+    const started = Date.now();
+    const result = await migrateLegacyRecords(client, plan);
+
+    assert.strictEqual(result.backfilled, 1);
+    assert.strictEqual(result.deleted, 1);
+    assert.ok(Date.now() - started < 10_000, 'waited for the named reset');
+  });
+});
