@@ -69,7 +69,7 @@
 		background: var(--surface-2);
 		border-radius: 2px;
 		overflow: hidden;
-		margin-bottom: 0.4rem;
+		margin: 1rem 0 0.4rem;
 	}
 	.run-progress-bar {
 		height: 100%;
