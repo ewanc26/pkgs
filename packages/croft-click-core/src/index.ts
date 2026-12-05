@@ -31,6 +31,8 @@ export {
 export * from './mbid.js';
 export * from './merge.js';
 export * from './musicbrainz.js';
+export * from './musicbrainz-http.js';
+export * from './listenbrainz-lookup.js';
 export * from './normalize.js';
 export * from './proactive-rate-pacer.js';
 export * from './record-rate-cap.js';

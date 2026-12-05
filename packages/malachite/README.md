@@ -17,6 +17,13 @@ does `--no-tui`. The interface needs Node 22 or later.
 
 ## Enrichment and Apple Music
 
+The CLI caches `--enrich` lookups in the Malachite cache directory: MusicBrainz
+matches and Apple catalogue (iTunes Search) answers for 30 days, and confirmed
+"no match" answers for 7. Requests that failed because a service was
+unreachable are never cached, so the next run asks again. Answers are reusable
+after a dry run or after declining publication. `--clear-all-caches` also
+clears them.
+
 Apple Music's Play Activity export logs every pause, scrub and resume as a
 separate row. Malachite merges the segments of one listen, ignores play-start
 and lyrics events, and drops listens played for less than half the track (or
@@ -40,6 +47,12 @@ nothing is published unattributed. `--unresolved-apple skip` leaves them out
 and saves them to `unresolved-apple-*.jsonl` in the logs directory for review;
 `--unresolved-apple allow` (or `--allow-unresolved-apple`) publishes them
 without an artist.
+
+MusicBrainz lookups run in batches, and each step logs what it is doing, how
+many requests it needs, and an estimate of the time left. A batch that gets no
+answer is retried as a batch in up to two more rounds instead of being split
+into one request per track. Lookups still unanswered after that are skipped
+for the run and asked again on the next one.
 
 ## Publication rate limiting
 

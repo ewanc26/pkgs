@@ -97,6 +97,10 @@ export interface CommandLineArgs {
   rocksky?: boolean;
   /** Apple catalogue storefronts to search with --enrich, comma-separated (e.g. "ru,am"). */
   'apple-storefront'?: string;
+  /** Tracks per batched MusicBrainz recording search (default 5). */
+  'musicbrainz-batch-size'?: number;
+  'recording-lookup'?: string;
+  'listenbrainz-token'?: string;
   'clear-cache'?: boolean;
   'clear-all-caches'?: boolean;
   'clear-credentials'?: boolean;

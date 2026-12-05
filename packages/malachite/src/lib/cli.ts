@@ -31,6 +31,9 @@ import {
   enrichWithMusicBrainz,
   UnresolvedAppleArtistsError,
   filterNewRecords as filterNewRecordsCore,
+  MusicBrainzClient,
+  ListenBrainzRecordingClient,
+  type RecordingLookupClient,
 } from '@ewanc26/croft-click-core';
 import { publishRecordsWithApplyWrites } from './publisher.js';
 import { prompt, confirm, menu, promptPath, isNonInteractive } from '../utils/input.js';
@@ -45,6 +48,8 @@ import { ensureRockskyAccess, crossPostToRocksky, analyzeRockskyDuplicates } fro
 import { Logger, LogLevel, setGlobalLogger, log } from '../utils/logger.js';
 import { registerKillswitch, killswitchSignal, isImportCancelled } from '../utils/killswitch.js';
 import { clearCache, clearAllCaches } from '../utils/teal-cache.js';
+import { createAppleCatalogCache, createListenBrainzLookupCache, createMusicBrainzCache } from '../utils/musicbrainz-cache.js';
+import { createMusicBrainzReporter } from '../utils/musicbrainz-progress.js';
 import { 
   loadCredentials, 
   hasStoredCredentials, 
@@ -59,7 +64,7 @@ import {
   clearImportState,
   ImportState,
 } from '../utils/import-state.js';
-import { formatLocaleNumber, getMalachiteLogsDir } from '../utils/platform.js';
+import { formatLocaleNumber, getMalachiteCacheDir, getMalachiteLogsDir } from '../utils/platform.js';
 
 /**
  * Show help message
@@ -147,6 +152,20 @@ ${'\x1b[1m'}MODE:${'\x1b[0m'}
                                                  to fm.teal.feed.play (a migration
                                                  subtool — not a Polish-language
                                                  version of Malachite, sorry)
+  --musicbrainz-batch-size <n>   Tracks per batched MusicBrainz recording search
+                                 for --enrich (default 5, max 25).
+                                 Bigger is faster unless many of your tracks
+                                 have lots of versions on MusicBrainz.
+  --recording-lookup <service>   Where --enrich looks up recordings:
+                                 musicbrainz (default) or listenbrainz, the
+                                 ListenBrainz MBID mapper: 50 tracks per request
+                                 and no MusicBrainz search outages. Its answers
+                                 are kept only for the same title and artist.
+                                 Plays with no artist still go to MusicBrainz.
+  --listenbrainz-token <token>   ListenBrainz user token, needed for
+                                 --recording-lookup listenbrainz (or set the
+                                 LISTENBRAINZ_TOKEN env var); it's free, see
+                                 https://listenbrainz.org/settings/
 
 ${'\x1b[1m'}BATCH CONFIGURATION:${'\x1b[0m'}
   -b, --batch-size <number>      ${'\x1b[2m'}Deprecated, no effect — batching is automatic and adapts to live rate limits${'\x1b[0m'}
@@ -283,6 +302,9 @@ export function parseCommandLineArgs(): CommandLineArgs {
     'dedup-window': { type: 'string' },
     rocksky: { type: 'boolean', default: false },
     'apple-storefront': { type: 'string' },
+    'musicbrainz-batch-size': { type: 'string' },
+    'recording-lookup': { type: 'string' },
+    'listenbrainz-token': { type: 'string' },
     'clear-cache': { type: 'boolean', default: false },
     'clear-all-caches': { type: 'boolean', default: false },
     'clear-credentials': { type: 'boolean', default: false },
@@ -346,6 +368,9 @@ export function parseCommandLineArgs(): CommandLineArgs {
        'dedup-window': values['dedup-window'] ? Number(values['dedup-window']) : undefined,
        rocksky: values.rocksky,
        'apple-storefront': values['apple-storefront'],
+       'musicbrainz-batch-size': values['musicbrainz-batch-size'] ? Number(values['musicbrainz-batch-size']) : undefined,
+       'recording-lookup': values['recording-lookup'],
+       'listenbrainz-token': values['listenbrainz-token'] || process.env.LISTENBRAINZ_TOKEN,
      };
 
     if (values.mode) {
@@ -766,6 +791,9 @@ function writeUnresolvedApplePlays(records: PlayRecord[]): string {
   return file;
 }
 
+/** One reporter per run, shared by every MusicBrainz client it creates. */
+const musicBrainzReporter = createMusicBrainzReporter();
+
 /**
  * Storefronts for Apple catalogue lookups: --apple-storefront, else the
  * countries in --apple-daily-tracks (most-played first), else the core's US.
@@ -791,6 +819,40 @@ function appleStorefronts(args: CommandLineArgs): string[] | undefined {
   }
   log.info('Apple catalogue storefront: US (pass --apple-storefront to choose)');
   return undefined;
+}
+
+/**
+ * The recording lookup for --enrich: MusicBrainz, or with
+ * --recording-lookup listenbrainz the ListenBrainz mapper, which hands what it
+ * can't take (plays with no artist) to MusicBrainz.
+ */
+function createRecordingClient(args: CommandLineArgs): RecordingLookupClient {
+  const userAgent = `malachite/v${VERSION} ( https://github.com/ewanc26/pkgs )`;
+  const musicBrainz = new MusicBrainzClient({
+    userAgent,
+    matchCache: createMusicBrainzCache(getMalachiteCacheDir()),
+    recordingBatchSize: args['musicbrainz-batch-size'],
+    onAttemptFailed: musicBrainzReporter.onAttemptFailed,
+  });
+  const service = (args['recording-lookup'] ?? 'musicbrainz').toLowerCase();
+  if (service === 'musicbrainz') return musicBrainz;
+  if (service !== 'listenbrainz') {
+    throw new Error(`Invalid --recording-lookup: ${args['recording-lookup']}. Use musicbrainz or listenbrainz.`);
+  }
+  const token = args['listenbrainz-token'];
+  if (!token) {
+    throw new Error(
+      '--recording-lookup listenbrainz needs a ListenBrainz user token: pass --listenbrainz-token ' +
+      'or set LISTENBRAINZ_TOKEN (free, see https://listenbrainz.org/settings/).'
+    );
+  }
+  return new ListenBrainzRecordingClient({
+    token,
+    userAgent,
+    matchCache: createListenBrainzLookupCache(getMalachiteCacheDir()),
+    fallback: musicBrainz,
+    onAttemptFailed: musicBrainzReporter.onAttemptFailed,
+  });
 }
 
 export async function runCLI(): Promise<void> {
@@ -1326,18 +1388,18 @@ export async function runCLI(): Promise<void> {
           `MusicBrainz allows one request per second, so this will take a while.`
         );
         const beforeEnrich = records;
-        let lastLogged = 0;
         const result = await enrichWithMusicBrainz(records, {
           userAgent: `malachite/v${VERSION} ( https://github.com/ewanc26/pkgs )`,
+          matchCache: createMusicBrainzCache(getMalachiteCacheDir()),
+          recordingBatchSize: args['musicbrainz-batch-size'],
+          recordingClient: createRecordingClient(args),
           // skip also needs the core to return, rather than throw on, the
           // plays it couldn't attribute; they are taken out just below.
           allowUnresolvedApple: (args['unresolved-apple'] ?? 'stop') !== 'stop',
-          onProgress: ({ processed, total }) => {
-            if (processed - lastLogged >= 50 || processed === total) {
-              lastLogged = processed;
-              log.info(`  ${formatLocaleNumber(processed)}/${formatLocaleNumber(total)} looked up...`);
-            }
-          },
+          onAttemptFailed: musicBrainzReporter.onAttemptFailed,
+          onMusicBrainzEvent: musicBrainzReporter.onEvent,
+          onAppleCatalogProgress: musicBrainzReporter.onAppleCatalog,
+          appleCatalogCache: createAppleCatalogCache(getMalachiteCacheDir()),
           appleCatalogStorefronts: appleStorefronts(args),
         }).catch((err: unknown) => {
           if (err instanceof UnresolvedAppleArtistsError) {
@@ -1349,6 +1411,12 @@ export async function runCLI(): Promise<void> {
         });
         records = result.records;
         log.success(`Filled in ${formatLocaleNumber(result.enriched)} artist name(s)`);
+        if (result.musicBrainzUnavailable > 0) {
+          log.warn(
+            `${formatLocaleNumber(result.musicBrainzUnavailable)} MusicBrainz lookup(s) failed because ` +
+            `the service could not be reached. Running again later will retry them.`
+          );
+        }
 
         const filledAt = records.flatMap((record, i) =>
           record.artists?.length && !beforeEnrich[i]?.artists?.length ? [i] : []);

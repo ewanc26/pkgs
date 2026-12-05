@@ -7,9 +7,13 @@ import assert from 'node:assert';
 import {
   AppleCatalogClient,
   dominantScript,
+  enrichWithMusicBrainz,
+  splitFeaturedTitle,
 } from '@ewanc26/croft-click-core';
 import type { PlayRecord } from '@ewanc26/croft-click-core';
 import { applyAppleArtistOverrides } from '../lib/apple-overrides.js';
+
+const AGENT = 'malachite-test/0 ( https://example.invalid )';
 
 const play = (overrides: Partial<PlayRecord> = {}): PlayRecord => ({
   $type: 'fm.teal.feed.play',
@@ -39,6 +43,12 @@ describe('Helpers', () => {
     assert.strictEqual(dominantScript('1999'), undefined);
   });
 
+  it('splits a featured artist out of a title', () => {
+    assert.deepStrictEqual(splitFeaturedTitle('Лебединое озеро (feat. Rachmaninoff)'), { title: 'Лебединое озеро', featured: 'Rachmaninoff' });
+    assert.deepStrictEqual(splitFeaturedTitle('Every Snowflake Is Different (Just Like You) [feat. My Chemical Romance]'),
+      { title: 'Every Snowflake Is Different (Just Like You)', featured: 'My Chemical Romance' });
+    assert.deepStrictEqual(splitFeaturedTitle('Вальс'), { title: 'Вальс' });
+  });
 });
 
 describe('Apple catalogue: cases from a real import', () => {
@@ -79,6 +89,36 @@ describe('Apple catalogue: cases from a real import', () => {
       { durationMs: 117000 },
     );
     assert.strictEqual(match?.artistName, 'Yo Gabba Gabba');
+  });
+});
+
+describe('MusicBrainz: featured artist in the title', () => {
+  it('asks again with the featured artist split out', async () => {
+    const queries: string[] = [];
+    const impl = (async (input: string | URL) => {
+      const query = new URL(String(input)).searchParams.get('query')!;
+      queries.push(query);
+      const found = query === 'recording:"Лебединое озеро" AND artist:"Rachmaninoff"';
+      return {
+        ok: true, status: 200,
+        json: async () => ({
+          recordings: found ? [{
+            id: '11111111-2222-3333-4444-555555555555', score: 100, title: 'Лебединое озеро', length: 204000,
+            'artist-credit': [
+              { name: 'Stravinsky', joinphrase: ' feat. ', artist: { id: 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee', name: 'Stravinsky' } },
+              { name: 'Rachmaninoff', artist: { id: 'bbbbbbbb-bbbb-cccc-dddd-eeeeeeeeeeee', name: 'Rachmaninoff' } },
+            ],
+          }] : [],
+        }),
+      } as unknown as Response;
+    }) as unknown as typeof fetch;
+
+    const result = await enrichWithMusicBrainz([play({ trackName: 'Лебединое озеро (feat. Rachmaninoff)', releaseName: 'Лебединое озеро' })], {
+      userAgent: AGENT, fetchImpl: impl, requestIntervalMs: 0, retryDelayMs: 0, appleCatalog: false,
+    });
+
+    assert.deepStrictEqual(result.records[0].artists?.map((a) => a.artistName), ['Stravinsky', 'Rachmaninoff']);
+    assert.strictEqual(queries.length, 2, 'the full title first, then split');
   });
 });
 

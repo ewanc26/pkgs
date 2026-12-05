@@ -7,6 +7,10 @@ import {
   UnresolvedAppleArtistsError,
 } from '@ewanc26/croft-click-core';
 import type { AppleMusicRecord, PlayRecord } from '@ewanc26/croft-click-core';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { createAppleCatalogCache } from '../utils/musicbrainz-cache.js';
 
 const AGENT = 'malachite-test/0 ( https://example.invalid )';
 
@@ -120,6 +124,34 @@ describe('Apple catalogue matching', () => {
     });
 
     assert.strictEqual(result.records[0].artists?.[0].artistName, 'Gardens of Gaia');
+  });
+
+  it('should answer a later run from the disk cache, but not cache a failed request', async (t) => {
+    const cacheDir = mkdtempSync(join(tmpdir(), 'malachite-apple-'));
+    t.after(() => rmSync(cacheDir, { recursive: true, force: true }));
+    const record = convertAppleMusicToPlayRecord(appleSource(), AGENT);
+    assert.ok(record);
+    const run = (impl: typeof fetch) => enrichWithMusicBrainz([record], {
+      userAgent: AGENT,
+      fetchImpl: emptyMusicBrainz(),
+      appleCatalogFetchImpl: impl,
+      appleCatalogRequestIntervalMs: 0,
+      appleCatalogCache: createAppleCatalogCache(cacheDir),
+      allowUnresolvedApple: true,
+    });
+
+    const down = (async () => ({ ok: false, status: 503, json: async () => ({}) })) as unknown as typeof fetch;
+    assert.strictEqual((await run(down)).appleEnriched, 0);
+
+    const { impl, calls } = appleFetch([
+      { kind: 'song', artistName: 'Correct Ambient Artist', trackName: 'Canyon', collectionName: 'Canyon', trackTimeMillis: 163100, trackId: 2 },
+    ]);
+    assert.strictEqual((await run(impl)).appleEnriched, 1, 'the failure was not remembered');
+    assert.strictEqual(calls.length, 1);
+
+    const offline = (async () => { throw new Error('should not be asked'); }) as unknown as typeof fetch;
+    const cached = await run(offline);
+    assert.strictEqual(cached.records[0].artists?.[0].artistName, 'Correct Ambient Artist');
   });
 
   it('should reuse one title search and rescore it for different durations', async () => {
