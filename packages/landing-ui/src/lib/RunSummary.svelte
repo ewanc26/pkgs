@@ -82,4 +82,7 @@
 		justify-content: center;
 		margin-top: 1rem;
 	}
+	.summary-actions :global(button) {
+		justify-content: center;
+	}
 </style>

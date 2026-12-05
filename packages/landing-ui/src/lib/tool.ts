@@ -27,11 +27,14 @@ export interface LogEntry {
 	timestamp?: number;
 }
 
-/** The outcome choices, worded as the CLIs word them. */
+/**
+ * The outcome choices. The labels match the CLIs' `chooseOutcome`; the hints
+ * describe what the web apps do (they sign in first and publish on the click).
+ */
 export function outcomeOptions(target: string, { file = true }: { file?: boolean } = {}) {
 	return [
 		{ value: 'preview' as const, label: 'Preview', hint: 'See what would be written; nothing is sent' },
-		...(file ? [{ value: 'file' as const, label: 'Save as a JSON file', hint: 'No sign-in needed' }] : []),
-		{ value: 'publish' as const, label: `Publish to ${target}`, hint: 'Asks again before writing' }
+		...(file ? [{ value: 'file' as const, label: 'Save as a JSON file', hint: 'Download the converted records' }] : []),
+		{ value: 'publish' as const, label: `Publish to ${target}`, hint: 'Write them to your account' }
 	];
 }
