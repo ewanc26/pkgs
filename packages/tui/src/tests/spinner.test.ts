@@ -4,6 +4,9 @@ import type { Tui } from '../index.js';
 import { setTui } from '../session.js';
 import { startSpinner, succeedSpinner, configureSpinner } from '../spinner.js';
 
+// pnpm -r forces colour, so compare the text without its escape codes.
+const strip = (text: string) => text.replace(/\x1b\[[0-9;]*m/g, '');
+
 function fakeTui() {
   const statuses: Array<string | null> = [];
   const tui = { status: (text: string | null) => statuses.push(text) } as unknown as Tui;
@@ -21,7 +24,7 @@ describe('spinner inside the terminal interface', () => {
     setTui(tui);
     const lines: string[] = [];
     const log = console.log;
-    console.log = (...args: unknown[]) => lines.push(args.join(' '));
+    console.log = (...args: unknown[]) => lines.push(strip(args.join(' ')));
     try {
       startSpinner('Working');
       succeedSpinner('Done');
@@ -38,7 +41,7 @@ describe('spinner inside the terminal interface', () => {
     configureSpinner({ indent: '  ' });
     const lines: string[] = [];
     const log = console.log;
-    console.log = (...args: unknown[]) => lines.push(args.join(' '));
+    console.log = (...args: unknown[]) => lines.push(strip(args.join(' ')));
     try {
       startSpinner('Working');
       succeedSpinner('Done');
