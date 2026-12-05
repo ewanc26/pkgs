@@ -106,6 +106,8 @@ export const POSTS_JSON_PATHS = [
 export const STORIES_JSON_PATHS = [
   "your_instagram_activity/content/stories_1.json",
   "your_instagram_activity/media/stories_1.json",
+  "your_instagram_activity/content/stories.json", // 2025+ format ({"ig_stories": [...]})
+  "your_instagram_activity/media/stories.json",
 ];
 
 /**

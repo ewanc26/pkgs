@@ -68,6 +68,38 @@ export function normalizedFirstArtist(record: PlayRecord): string {
   return normalizeString(record.artists?.[0]?.artistName ?? '');
 }
 
+/**
+ * Separators between several credited artists in one artist string, as
+ * Last.fm ("A, B"), Apple ("A & B"), Apple's library ("A/B") and others write
+ * them. Splitting on these is only safe for comparison or when every part is
+ * confirmed separately: "Earth, Wind & Fire" is one artist.
+ */
+const ARTIST_SEPARATOR_RE = /\s*(?:,|;|\/|\s&\s|\s+(?:feat\.?|ft\.?|featuring|and)\s+)\s*/i;
+
+/** Split an artist string into the artists it credits, best first. */
+export function splitArtistCredit(name: string): string[] {
+  return name.split(ARTIST_SEPARATOR_RE).map((part) => part.trim()).filter(Boolean);
+}
+
+/**
+ * The normalised primary artist of a record: the first artist credited in its
+ * first artist string. "Чайковский, Rachmaninoff" and "Чайковский" share one,
+ * so the same listen reported with and without its featured artists matches.
+ */
+export function primaryArtistKey(record: PlayRecord): string {
+  const first = record.artists?.[0]?.artistName ?? '';
+  return normalizeString(splitArtistCredit(first)[0] ?? first);
+}
+
+/**
+ * Drop the " - Single" / " - EP" Apple appends to release titles. The same
+ * release otherwise shows up twice in album stats ("Щелкунчик" and "Щелкунчик -
+ * Single"), and MusicBrainz release titles never carry the suffix.
+ */
+export function stripReleaseSuffix(releaseName: string): string {
+  return releaseName.replace(/\s+[-–—]\s+(?:Single|EP)\s*$/i, '').trim() || releaseName;
+}
+
 /** The normalised track title of a record. */
 export function normalizedTrack(record: PlayRecord): string {
   return normalizeString(record.trackName);
@@ -112,4 +144,36 @@ export function epochMillis(record: PlayRecord): number {
 export function normalizeName(name: string): string {
   const s = typeof name !== 'string' ? '' : name;
   return s.normalize('NFKC');
+}
+
+/** Unicode scripts a title is checked against; extend as needed. */
+const SCRIPTS = [
+  'Latin', 'Cyrillic', 'Greek', 'Armenian', 'Georgian', 'Hebrew', 'Arabic', 'Devanagari', 'Thai',
+  'Hangul', 'Hiragana', 'Katakana', 'Han',
+] as const;
+const SCRIPT_PATTERNS = SCRIPTS.map((script) => [script, new RegExp(`\\p{Script=${script}}`, 'gu')] as const);
+
+/** The writing system most of a string's letters belong to, if one leads. */
+export function dominantScript(value: string): string | undefined {
+  const counts = SCRIPT_PATTERNS
+    .map(([script, pattern]) => [script, (value.match(pattern) ?? []).length] as const)
+    .filter(([, count]) => count > 0)
+    .sort((a, b) => b[1] - a[1]);
+  if (!counts.length || counts[1]?.[1] === counts[0]![1]) return undefined;
+  return counts[0]![0];
+}
+
+/**
+ * Split a featured-artist credit out of a title: "Лебединое озеро (feat. Rachmaninoff)"
+ * → { title: "Лебединое озеро", featured: "Rachmaninoff" }. Titles without one come back
+ * unchanged with no `featured`.
+ */
+export function splitFeaturedTitle(title: string): { title: string; featured?: string } {
+  const match = title.match(/^(.*?)\s*[([]\s*(?:feat\.?|ft\.?|featuring|при уч\.?)\s+([^)\]]+?)\s*[)\]](.*)$/i)
+    ?? title.match(/^(.*?)\s+(?:feat\.?|ft\.?|featuring)\s+(.+)$/i);
+  if (!match) return { title };
+  const rest = (match[3] ?? '').trim();
+  const cleaned = `${match[1]!.trim()}${rest ? ` ${rest}` : ''}`.trim();
+  const featured = match[2]!.trim();
+  return cleaned && featured ? { title: cleaned, featured } : { title };
 }

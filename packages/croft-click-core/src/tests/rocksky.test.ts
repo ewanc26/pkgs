@@ -173,8 +173,8 @@ describe('buildRockskyDedupPlan', () => {
       title: 'Song', artist: 'Artist', album: 'Album', duration: 215000,
       mbid: '0f8a2a4b-1c1d-4e5f-8a9b-0c1d2e3f4a5b', createdAt: '2024-01-01T10:00:05.000Z',
     }, 'b');
-    // The teal rules see two sourceless records and keep the first one.
-    assert.equal(buildDedupPlan([crossPost, enriched]).groups[0]!.keep.uri, crossPost.uri);
+    // The teal rules see two sourceless records and keep the one with more metadata.
+    assert.equal(buildDedupPlan([crossPost, enriched]).groups[0]!.keep.uri, enriched.uri);
 
     const plan = buildRockskyDedupPlan([crossPost, enriched]);
     assert.equal(plan.groups[0]!.keep.uri, enriched.uri);

@@ -7,7 +7,7 @@ import type { AppleMusicRecord, PlayRecord } from './types.js';
 import type { AppleCatalogHint } from './apple-catalog.js';
 import { registerAppleCatalogHint } from './apple-catalog.js';
 import { RECORD_TYPE } from './config.js';
-import { canonicalizeTimestamp, normalizeName } from './normalize.js';
+import { canonicalizeTimestamp, normalizeName, stripReleaseSuffix } from './normalize.js';
 
 export type { AppleMusicRecord };
 
@@ -202,6 +202,153 @@ export function parseAppleMusicCsvContent(records: AppleMusicRecord[]): AppleMus
 }
 
 /**
+ * Play Activity event types that are not playback segments. `PLAY_START` marks
+ * the moment playback began (no end, zero duration) and is always followed by
+ * a `PLAY_END` for the same segment; `LYRIC_DISPLAY` logs the lyrics view.
+ */
+const NON_PLAYBACK_EVENT_TYPES = new Set(['PLAY_START', 'LYRIC_DISPLAY']);
+
+/** Last.fm's scrobble rule: half the track or four minutes, whichever is less. */
+const SCROBBLE_MAX_THRESHOLD_MS = 240_000;
+/** Played-time threshold when the track length is unknown. */
+const SCROBBLE_UNKNOWN_LENGTH_THRESHOLD_MS = 30_000;
+/** A segment resuming the same track mid-way within this gap continues the listen. */
+export const APPLE_RESUME_GAP_MS = 60 * 60 * 1000;
+
+export interface ApplePlayCollapseOptions {
+  /** Drop listens below Last.fm's scrobble threshold (default true). */
+  scrobbleRule?: boolean;
+  /** Longest pause that still counts as the same listen (default 1 hour). */
+  resumeGapMs?: number;
+}
+
+export interface ApplePlayCollapseResult {
+  /** One row per listen, with segment play durations summed. */
+  records: AppleMusicRecord[];
+  /** `PLAY_START` / `LYRIC_DISPLAY` rows that were not playback segments. */
+  nonPlaybackEvents: number;
+  /** Segments folded into an earlier segment of the same listen. */
+  mergedSegments: number;
+  /** Listens dropped for being played too briefly to count as a scrobble. */
+  partialPlays: number;
+}
+
+function millis(value: string | undefined): number | undefined {
+  if (!value?.trim()) return undefined;
+  const n = Number(value);
+  return Number.isFinite(n) ? n : undefined;
+}
+
+/** Apple timestamps come as ISO 8601 or space-separated, with or without a zone. */
+function appleTimestamp(raw: string): string {
+  let value = raw;
+  if (!value.includes('T')) value = value.replace(' ', 'T');
+  if (!value.endsWith('Z') && !value.includes('+')) value += 'Z';
+  return value;
+}
+
+function appleEpoch(raw: string | undefined): number {
+  return raw ? Date.parse(appleTimestamp(raw)) : NaN;
+}
+
+/**
+ * Turn Play Activity's playback segments into one row per listen.
+ *
+ * Apple logs every pause, scrub and resume as its own row, plus separate
+ * play-start and lyrics events, so a single listen can span a dozen rows.
+ * Consecutive segments of the same track on the same device are merged when
+ * the later one resumes mid-track (start position > 0); a segment starting from
+ * 0 is a new listen. With `scrobbleRule` (the default) a listen counts only
+ * once it was played for half its length or four minutes, matching Last.fm.
+ * Rows without a play duration (older exports) are always kept.
+ */
+export function collapseAppleMusicPlays(
+  records: AppleMusicRecord[],
+  opts: ApplePlayCollapseOptions = {},
+): ApplePlayCollapseResult {
+  const scrobbleRule = opts.scrobbleRule ?? true;
+  const resumeGapMs = opts.resumeGapMs ?? APPLE_RESUME_GAP_MS;
+
+  let nonPlaybackEvents = 0;
+  const segments: Array<{ row: AppleMusicRecord; index: number; start: number; end: number }> = [];
+  for (const [index, row] of records.entries()) {
+    if (NON_PLAYBACK_EVENT_TYPES.has(row['Event Type']?.trim().toUpperCase() ?? '')) {
+      nonPlaybackEvents++;
+      continue;
+    }
+    const start = appleEpoch(row['Event Start Timestamp'] || row['Event End Timestamp']);
+    const end = appleEpoch(row['Event End Timestamp'] || row['Event Start Timestamp']);
+    segments.push({ row, index, start, end });
+  }
+  segments.sort((a, b) => (a.start - b.start) || (a.index - b.index));
+
+  type Listen = { rows: AppleMusicRecord[]; identity: string; end: number };
+  const listens: Listen[] = [];
+  const lastOnDevice = new Map<string, Listen>();
+  let mergedSegments = 0;
+
+  for (const { row, start, end } of segments) {
+    const device = row['Device Identifier']?.trim() ?? '';
+    const identity = `${titleKey(appleMusicTrackName(row) ?? '')}|${firstNonEmpty(row, ALBUM_COLUMNS) ?? ''}`;
+    const startPosition = millis(row['Start Position In Milliseconds']);
+    const previous = lastOnDevice.get(device);
+
+    if (
+      previous &&
+      previous.identity === identity &&
+      startPosition !== undefined &&
+      startPosition > 0 &&
+      start - previous.end <= resumeGapMs
+    ) {
+      previous.rows.push(row);
+      if (!(previous.end >= end)) previous.end = end;
+      mergedSegments++;
+      continue;
+    }
+
+    const listen: Listen = { rows: [row], identity, end };
+    listens.push(listen);
+    lastOnDevice.set(device, listen);
+  }
+
+  let partialPlays = 0;
+  const out: AppleMusicRecord[] = [];
+  for (const { rows } of listens) {
+    const first = rows[0]!;
+    const last = rows[rows.length - 1]!;
+    const durations = rows.map((r) => millis(r['Play Duration Milliseconds']));
+    const played = durations.every((d) => d !== undefined)
+      ? durations.reduce<number>((sum, d) => sum + d!, 0)
+      : undefined;
+
+    if (scrobbleRule && played !== undefined) {
+      const length = Math.max(0, ...rows.map((r) => millis(r['Media Duration In Milliseconds']) ?? 0));
+      const threshold = length > 0
+        ? Math.min(length / 2, SCROBBLE_MAX_THRESHOLD_MS)
+        : SCROBBLE_UNKNOWN_LENGTH_THRESHOLD_MS;
+      if (played < threshold) {
+        partialPlays++;
+        continue;
+      }
+    }
+
+    if (rows.length === 1) {
+      out.push(first);
+      continue;
+    }
+    out.push({
+      ...first,
+      'Event End Timestamp': last['Event End Timestamp'] || first['Event End Timestamp'],
+      'End Position In Milliseconds': last['End Position In Milliseconds'],
+      'End Reason Type': last['End Reason Type'],
+      ...(played !== undefined ? { 'Play Duration Milliseconds': String(played) } : {}),
+    });
+  }
+
+  return { records: out, nonPlaybackEvents, mergedSegments, partialPlays };
+}
+
+/**
  * Convert an Apple Music record to an ATProto play record.
  *
  * @param clientAgent  The `submissionClientAgent` string for this runtime.
@@ -221,11 +368,8 @@ export function convertAppleMusicToPlayRecord(
   // Canonicalise the timestamp exactly like every other source (Bug 1): normalise
   // Apple's space-separated forms to ISO 8601 and force UTC before collapsing to
   // a single byte-identical timestamp shape.
-  let rawTime = r['Event End Timestamp'] || r['Event Start Timestamp'] || '';
-  if (!rawTime) rawTime = new Date().toISOString();
-  if (!rawTime.includes('T')) rawTime = rawTime.replace(' ', 'T');
-  if (!rawTime.endsWith('Z') && !rawTime.includes('+')) rawTime += 'Z';
-  const playedTime = canonicalizeTimestamp(rawTime);
+  const rawTime = r['Event End Timestamp'] || r['Event Start Timestamp'] || new Date().toISOString();
+  const playedTime = canonicalizeTimestamp(appleTimestamp(rawTime));
 
   // `Media Duration In Milliseconds` is the true track length (not the portion
   // actually played), so it is a faithful source for the lexicon `duration`
@@ -245,7 +389,7 @@ export function convertAppleMusicToPlayRecord(
   };
 
   if (artists) record.artists = artists;
-  if (releaseName) record.releaseName = normalizeName(releaseName);
+  if (releaseName) record.releaseName = stripReleaseSuffix(normalizeName(releaseName));
 
   registerAppleCatalogHint(record, appleCatalogHintFromAppleMusicRecord(r));
   return record;

@@ -18,12 +18,14 @@ import {
   trackTimeKey,
   normalizeString,
   epochMillis,
+  primaryArtistKey,
 } from './normalize.js'
 import {
   toNorm,
   sourceOf,
   streamOf,
   betterRecord,
+  hasMbIds,
   CROSS_SOURCE_WINDOW_MS,
 } from './merge.js'
 
@@ -62,6 +64,24 @@ export interface DedupPlan {
 export interface DedupPlanOptions {
   /** Window in ms within which same artist+track is one listen (default 60_000). */
   windowMs?: number;
+  /**
+   * The value to compare a record by, when it differs from the stored one —
+   * e.g. with artist names canonicalised in memory, so "Tchaikovsky" and
+   * "Чайковский" group together. Which copy is kept is still decided on the
+   * stored values.
+   */
+  compareValue?: (record: ExistingRecord) => PlayRecord;
+  /**
+   * Group by the primary artist, so "A feat. B" and "A" for the same track
+   * within the window are one listen.
+   *
+   * TODO: probably the right default. It is opt-in only because this plan
+   * deletes records, and changing what counts as a duplicate shouldn't happen
+   * silently; the import's existing-record checks (filterNewRecords) already
+   * match this way, so grouping by the full credit is the odd one out. Make
+   * this the default and drop the option.
+   */
+  matchPrimaryArtist?: boolean;
 }
 
 /** The default sync/dedup tolerance for "same listen" — see Bug 2. */
@@ -143,7 +163,7 @@ export async function fetchExistingRecords(
 }
 
 /**
- * Index existing records by normalised artist|track and per-minute bucket so the
+ * Index existing records by normalised primary artist|track and per-minute bucket so the
  * sync filter can cheaply scan neighbouring minute buckets for the ±windowMs
  * match (Bug 2). Records without an artist still bucket under an empty artist
  * key so they can be matched by title + time alone.
@@ -153,7 +173,7 @@ function buildWindowIndex(
 ): Map<string, Map<number, ExistingRecord[]>> {
   const index = new Map<string, Map<number, ExistingRecord[]>>();
   for (const rec of existing.values()) {
-    const artist = normalizeString(rec.value.artists?.[0]?.artistName ?? '');
+    const artist = primaryArtistKey(rec.value);
     const track = normalizeString(rec.value.trackName);
     const bucket = Math.floor(epochMillis(rec.value) / 60_000);
     const nk = `${artist}|||${track}`;
@@ -174,14 +194,16 @@ function buildWindowIndex(
 
 /**
  * True when a record is the same listen as an existing one within the time
- * window — same normalised artist + track and timestamps within ±windowMs.
+ * window — same normalised primary artist + track and timestamps within
+ * ±windowMs. The primary artist ignores featured artists, so "A, B" and "A"
+ * reported for one listen by two scrobblers still match.
  */
 function matchesWithinWindow(
   record: PlayRecord,
   index: Map<string, Map<number, ExistingRecord[]>>,
   windowMs: number,
 ): boolean {
-  const artist = normalizeString(record.artists?.[0]?.artistName ?? '');
+  const artist = primaryArtistKey(record);
   const track = normalizeString(record.trackName);
   const nk = `${artist}|||${track}`;
   const minuteMap = index.get(nk);
@@ -239,7 +261,7 @@ export function filterNewRecords(
   const byTrack = new Map<string, ExistingRecord[]>();
   if (crossMs > 0) {
     for (const e of existing.values()) {
-      const k = `${normalizeString(e.value.artists?.[0]?.artistName ?? '')}|||${normalizeString(e.value.trackName)}`;
+      const k = `${primaryArtistKey(e.value)}|||${normalizeString(e.value.trackName)}`;
       const g = byTrack.get(k);
       if (g) g.push(e);
       else byTrack.set(k, [e]);
@@ -250,7 +272,7 @@ export function filterNewRecords(
     if (crossMs <= 0) return false;
     if (sourceOf(record) === 'unknown') return false;
     const src = streamOf(record);
-    const k = `${normalizeString(record.artists?.[0]?.artistName ?? '')}|||${normalizeString(record.trackName)}`;
+    const k = `${primaryArtistKey(record)}|||${normalizeString(record.trackName)}`;
     const ts = epochMillis(record);
     let best: ExistingRecord | undefined;
     let bestGap = Infinity;
@@ -358,11 +380,17 @@ export function buildDedupPlan(
   opts: DedupPlanOptions = {}
 ): DedupPlan {
   const windowMs = opts.windowMs ?? DEFAULT_DEDUP_WINDOW_MS;
+  const compared = opts.compareValue ?? ((rec: ExistingRecord) => rec.value);
 
-  // Group by normalised artist|track (case + punctuation + Unicode insensitive).
+  // Group by normalised artist|track (case + punctuation + Unicode
+  // insensitive); the full first credit unless matchPrimaryArtist is set.
+  const artistKey = opts.matchPrimaryArtist
+    ? primaryArtistKey
+    : (value: PlayRecord) => normalizeString(value.artists?.[0]?.artistName ?? '');
   const groups = new Map<string, ExistingRecord[]>();
   for (const rec of records) {
-    const key = `${normalizeString(rec.value.artists?.[0]?.artistName ?? '')}|||${normalizeString(rec.value.trackName)}`;
+    const value = compared(rec);
+    const key = `${artistKey(value)}|||${normalizeString(value.trackName)}`;
     const g = groups.get(key);
     if (g) g.push(rec);
     else groups.set(key, [rec]);
@@ -417,15 +445,41 @@ function pickBest(cluster: ExistingRecord[]): ExistingRecord {
     (best, cur) => {
       const a = toNorm(best.value, sourceOf(best.value));
       const b = toNorm(cur.value, sourceOf(cur.value));
-      return betterRecord(a, b) === a.original ? best : cur;
+      const resolved = (n: typeof a) => (n.source === 'lastfm' || n.source === 'listenbrainz') && hasMbIds(n);
+      // betterRecord only has a reason to prefer one copy when the copies come
+      // from different sources or only one is resolved against MusicBrainz.
+      if (a.source !== b.source || resolved(a) !== resolved(b)) {
+        return betterRecord(a, b) === a.original ? best : cur;
+      }
+      return compareSameSource(best.value, cur.value) >= 0 ? best : cur;
     },
     cluster[0],
   );
 }
 
+const METADATA_FIELDS = ['recordingMbId', 'releaseMbId', 'isrc', 'duration', 'releaseName'] as const;
+
+/**
+ * Between copies from the same source: the one with more metadata, then the
+ * fuller artist credit ("A, B" over "A", so a featured artist isn't lost),
+ * then the earlier one. Positive when `a` is better.
+ */
+function compareSameSource(a: PlayRecord, b: PlayRecord): number {
+  const fields = (r: PlayRecord) =>
+    METADATA_FIELDS.filter((field) => r[field] !== undefined && r[field] !== null && r[field] !== '').length +
+    (r.artists ?? []).filter((artist) => artist.artistMbId).length;
+  const credit = (r: PlayRecord) => r.artists ?? [];
+  const creditLength = (r: PlayRecord) => credit(r).reduce((sum, artist) => sum + (artist.artistName?.length ?? 0), 0);
+  return (fields(a) - fields(b)) ||
+    (credit(a).length - credit(b).length) ||
+    (creditLength(a) - creditLength(b));
+}
+
 function duplicateReason(cluster: ExistingRecord[], kept: ExistingRecord): string {
-  if (cluster.length === 2) return 'exact or near-duplicate (within 60s, same artist+track)';
-  return `${cluster.length - 1} near-duplicates (within 60s, same artist+track)`;
+  const spellings = [...new Set(cluster.map((r) => r.value.artists?.[0]?.artistName ?? ''))];
+  const spelled = spellings.length > 1 ? `; artist written as ${spellings.map((name) => `"${name}"`).join(' / ')}` : '';
+  if (cluster.length === 2) return `exact or near-duplicate (within 60s, same artist+track${spelled})`;
+  return `${cluster.length - 1} near-duplicates (within 60s, same artist+track${spelled})`;
 }
 
 /**
