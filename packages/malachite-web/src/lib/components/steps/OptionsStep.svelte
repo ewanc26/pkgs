@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { ArrowLeft, ArrowRight } from '@lucide/svelte';
+  import { ArrowRight } from '@lucide/svelte';
+  import { OutcomePicker, StepCard } from '@ewanc26/landing-ui';
   import type { ImportMode } from '#lib/types.js';
 
   let {
@@ -23,12 +24,17 @@
     onstartimport: () => void;
     onback: () => void;
   } = $props();
+
+  // Imports ask the same preview-or-publish question as every tool; the
+  // maintenance modes change existing records, so they keep a dry-run switch.
+  const imports = $derived(mode !== 'deduplicate' && mode !== 'polish');
 </script>
 
-<section class="card-section">
-  <button class="back-btn inline-flex items-center gap-1" onclick={onback}><ArrowLeft size={13} /> Back</button>
-  <p class="eyebrow">03 · Options</p>
-  <h2 class="section-title">{mode === 'deduplicate' ? 'Deduplication options' : mode === 'polish' ? 'Polish options' : 'Import options'}</h2>
+<StepCard
+  eyebrow="Options"
+  title={mode === 'deduplicate' ? 'Deduplication options' : mode === 'polish' ? 'Polish options' : 'Import options'}
+  {onback}
+>
 
   {#if mode === 'polish'}
     <div class="alert alert-info polish-note">
@@ -37,7 +43,18 @@
     </div>
   {/if}
 
+  {#if imports}
+    <div class="outcome">
+      <OutcomePicker
+        target="Teal"
+        file={false}
+        bind:value={() => (dryRun ? 'preview' : 'publish'), (v) => (dryRun = v === 'preview')}
+      />
+    </div>
+  {/if}
+
   <div class="options">
+    {#if !imports}
     <div class="option-row">
       <div class="option-info">
         <span class="option-name">Dry run</span>
@@ -54,6 +71,7 @@
         <span class="toggle-thumb"></span>
       </button>
     </div>
+    {/if}
 
     <div class="option-row">
       <div class="option-info">
@@ -160,7 +178,7 @@
     {/if}
   </div>
 
-  {#if dryRun}
+  {#if dryRun && !imports}
     <div class="alert alert-info">Dry run enabled — no records will be written to Teal.</div>
   {/if}
 
@@ -174,9 +192,11 @@
     {/if}
     <ArrowRight size={13} />
   </button>
-</section>
+</StepCard>
 
 <style>
+  .outcome { margin-bottom: 1.5rem; }
+
   .options {
     display: flex;
     flex-direction: column;

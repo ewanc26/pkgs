@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { ArrowLeft, ArrowRight, CheckCircle2, Music2, Disc3, Apple, Youtube, Waves } from '@lucide/svelte';
+  import { ArrowRight, Music2, Disc3, Apple, Youtube, Waves } from '@lucide/svelte';
+  import { FileDrop, StepCard } from '@ewanc26/landing-ui';
   import { LISTENBRAINZ_ACCEPT } from '#lib/core/listenbrainz.js';
   import { fetchLastFmAsFile, type LastFmFetchProgress } from '#lib/core/csv.js';
   import { saveLastFmApi, loadLastFmApi } from '#lib/core/web-cache.js';
@@ -18,6 +19,7 @@
    */
   const CSV_ACCEPT = '.csv,text/csv,text/comma-separated-values,text/plain,application/csv,application/vnd.ms-excel,application/octet-stream';
   const isCsvFile = (f: File) => f.name.toLowerCase().endsWith('.csv');
+  const isJsonFile = (f: File) => f.name.toLowerCase().endsWith('.json');
 
   let {
     lastfmFiles  = $bindable<File[]>([]),
@@ -38,12 +40,6 @@
     oncontinue: () => void;
     onback: () => void;
   } = $props();
-
-  let lfDragging = $state(false);
-  let spDragging = $state(false);
-  let amDragging = $state(false);
-  let ytDragging = $state(false);
-  let lbDragging = $state(false);
 
   // ─── Last.fm live fetch ────────────────────────────────────────────────────
   const savedLastFm = loadLastFmApi();
@@ -83,27 +79,6 @@
     lfAbort?.abort();
   }
 
-  function handleDrop(e: DragEvent, type: 'lf' | 'sp' | 'am' | 'yt' | 'lb') {
-    e.preventDefault();
-    const files = Array.from(e.dataTransfer?.files ?? []);
-    if (type === 'lf') {
-      lfDragging  = false;
-      lastfmFiles = files.filter(isCsvFile);
-    } else if (type === 'sp') {
-      spDragging   = false;
-      spotifyFiles = files.filter((f) => f.name.toLowerCase().endsWith('.json'));
-    } else if (type === 'am') {
-      amDragging  = false;
-      appleFiles  = files.filter(isCsvFile);
-    } else if (type === 'yt') {
-      ytDragging   = false;
-      youtubeFiles = files.filter((f) => f.name.toLowerCase().endsWith('.json'));
-    } else if (type === 'lb') {
-      lbDragging   = false;
-      listenbrainzFiles = files.filter(isListenBrainzFile);
-    }
-  }
-
   let canContinue = $derived(
     (!needs.lastfm || lastfmFiles.length > 0) &&
     (!needs.spotify || spotifyFiles.length > 0) &&
@@ -114,203 +89,55 @@
   );
 </script>
 
-<section class="card-section">
-  <button class="back-btn inline-flex items-center gap-1" onclick={onback}><ArrowLeft size={13} /> Back</button>
-  <p class="eyebrow">02 · Files</p>
-  <h2 class="section-title">
-    Upload your exports
-  </h2>
+<StepCard eyebrow="Files" title="Upload your exports" {onback}>
 
   <div class="drop-zones">
     {#if needs.lastfm}
-      <div
-        class="drop-zone"
-        class:dragging={lfDragging}
-        class:filled={lastfmFiles.length > 0}
-        role="button"
-        tabindex="0"
-        aria-label="Upload Last.fm CSV file"
-        ondragover={(e) => { e.preventDefault(); lfDragging = true; }}
-        ondragleave={() => (lfDragging = false)}
-        ondrop={(e) => handleDrop(e, 'lf')}
-        onclick={() => document.getElementById('lfInput')?.click()}
-        onkeydown={(e) => e.key === 'Enter' && document.getElementById('lfInput')?.click()}
-      >
-        <input
-          id="lfInput"
-          type="file"
-          accept={CSV_ACCEPT}
-          hidden
-          onchange={(e) => { lastfmFiles = Array.from((e.target as HTMLInputElement).files ?? []); }}
-        />
-        {#if lastfmFiles.length > 0}
-          <span class="drop-icon drop-done"><CheckCircle2 size={28} /></span>
-          <span class="drop-filename">{lastfmFiles[0].name}</span>
-          <span class="drop-meta">{(lastfmFiles[0].size / 1024).toFixed(0)} KB · CSV</span>
-        {:else}
-          <span class="drop-icon"><Music2 size={28} /></span>
-          <span class="drop-title">Last.fm CSV</span>
-          <span class="drop-hint">Drag & drop or click to select</span>
-        {/if}
-      </div>
+      <FileDrop bind:files={lastfmFiles} label="Last.fm CSV" icon={Music2} accept={CSV_ACCEPT} accepts={isCsvFile} />
     {/if}
-
     {#if needs.spotify}
-      <div
-        class="drop-zone"
-        class:dragging={spDragging}
-        class:filled={spotifyFiles.length > 0}
-        role="button"
-        tabindex="0"
-        aria-label="Upload Spotify JSON files"
-        ondragover={(e) => { e.preventDefault(); spDragging = true; }}
-        ondragleave={() => (spDragging = false)}
-        ondrop={(e) => handleDrop(e, 'sp')}
-        onclick={() => document.getElementById('spInput')?.click()}
-        onkeydown={(e) => e.key === 'Enter' && document.getElementById('spInput')?.click()}
-      >
-        <input
-          id="spInput"
-          type="file"
-          accept=".json"
-          multiple
-          hidden
-          onchange={(e) => { spotifyFiles = Array.from((e.target as HTMLInputElement).files ?? []); }}
-        />
-        {#if spotifyFiles.length > 0}
-          <span class="drop-icon drop-done"><CheckCircle2 size={28} /></span>
-          <span class="drop-filename">
-            {spotifyFiles.length === 1 ? spotifyFiles[0].name : `${spotifyFiles.length} files selected`}
-          </span>
-          <span class="drop-meta">
-            {spotifyFiles.length === 1
-              ? `${(spotifyFiles[0].size / 1024).toFixed(0)} KB · JSON`
-              : 'JSON · Streaming_History_Audio_*'}
-          </span>
-        {:else}
-          <span class="drop-icon"><Disc3 size={28} /></span>
-          <span class="drop-title">Spotify JSON</span>
-          <span class="drop-hint">Select one or more JSON files</span>
-        {/if}
-      </div>
+      <FileDrop
+        bind:files={spotifyFiles}
+        label="Spotify JSON"
+        hint="Select one or more JSON files"
+        icon={Disc3}
+        accept=".json"
+        multiple
+        accepts={isJsonFile}
+      />
     {/if}
-
     {#if needs.apple}
-      <div
-        class="drop-zone"
-        class:dragging={amDragging}
-        class:filled={appleFiles.length > 0}
-        role="button"
-        tabindex="0"
-        aria-label="Upload Apple Music CSV file"
-        ondragover={(e) => { e.preventDefault(); amDragging = true; }}
-        ondragleave={() => (amDragging = false)}
-        ondrop={(e) => handleDrop(e, 'am')}
-        onclick={() => document.getElementById('amInput')?.click()}
-        onkeydown={(e) => e.key === 'Enter' && document.getElementById('amInput')?.click()}
-      >
-        <input
-          id="amInput"
-          type="file"
-          accept={CSV_ACCEPT}
-          multiple
-          hidden
-          onchange={(e) => { appleFiles = Array.from((e.target as HTMLInputElement).files ?? []); }}
-        />
-        {#if appleFiles.length > 0}
-          <span class="drop-icon drop-done"><CheckCircle2 size={28} /></span>
-          <span class="drop-filename">
-            {appleFiles.length === 1 ? appleFiles[0].name : `${appleFiles.length} files selected`}
-          </span>
-          <span class="drop-meta">
-            {(appleFiles.reduce((n, f) => n + f.size, 0) / 1024).toFixed(0)} KB · CSV
-          </span>
-        {:else}
-          <span class="drop-icon"><Apple size={28} /></span>
-          <span class="drop-title">Apple Music CSV</span>
-          <span class="drop-hint">Play Activity, plus Daily Tracks for artist names</span>
-        {/if}
-      </div>
+      <FileDrop
+        bind:files={appleFiles}
+        label="Apple Music CSV"
+        hint="Play Activity, plus Daily Tracks for artist names"
+        icon={Apple}
+        accept={CSV_ACCEPT}
+        multiple
+        accepts={isCsvFile}
+      />
     {/if}
-
     {#if needs.youtube}
-      <div
-        class="drop-zone"
-        class:dragging={ytDragging}
-        class:filled={youtubeFiles.length > 0}
-        role="button"
-        tabindex="0"
-        aria-label="Upload YouTube Music JSON files"
-        ondragover={(e) => { e.preventDefault(); ytDragging = true; }}
-        ondragleave={() => (ytDragging = false)}
-        ondrop={(e) => handleDrop(e, 'yt')}
-        onclick={() => document.getElementById('ytInput')?.click()}
-        onkeydown={(e) => e.key === 'Enter' && document.getElementById('ytInput')?.click()}
-      >
-        <input
-          id="ytInput"
-          type="file"
-          accept=".json"
-          multiple
-          hidden
-          onchange={(e) => { youtubeFiles = Array.from((e.target as HTMLInputElement).files ?? []); }}
-        />
-        {#if youtubeFiles.length > 0}
-          <span class="drop-icon drop-done"><CheckCircle2 size={28} /></span>
-          <span class="drop-filename">
-            {youtubeFiles.length === 1 ? youtubeFiles[0].name : `${youtubeFiles.length} files selected`}
-          </span>
-          <span class="drop-meta">
-            {youtubeFiles.length === 1
-              ? `${(youtubeFiles[0].size / 1024).toFixed(0)} KB · JSON`
-              : 'JSON · Watch_History.json'}
-          </span>
-        {:else}
-          <span class="drop-icon"><Youtube size={28} /></span>
-          <span class="drop-title">YouTube Music JSON</span>
-          <span class="drop-hint">Select one or more JSON files</span>
-        {/if}
-      </div>
+      <FileDrop
+        bind:files={youtubeFiles}
+        label="YouTube Music JSON"
+        hint="Select one or more JSON files"
+        icon={Youtube}
+        accept=".json"
+        multiple
+        accepts={isJsonFile}
+      />
     {/if}
-
     {#if needs.listenbrainz}
-      <div
-        class="drop-zone"
-        class:dragging={lbDragging}
-        class:filled={listenbrainzFiles.length > 0}
-        role="button"
-        tabindex="0"
-        aria-label="Upload ListenBrainz export"
-        ondragover={(e) => { e.preventDefault(); lbDragging = true; }}
-        ondragleave={() => (lbDragging = false)}
-        ondrop={(e) => handleDrop(e, 'lb')}
-        onclick={() => document.getElementById('lbInput')?.click()}
-        onkeydown={(e) => e.key === 'Enter' && document.getElementById('lbInput')?.click()}
-      >
-        <input
-          id="lbInput"
-          type="file"
-          accept={LISTENBRAINZ_ACCEPT}
-          multiple
-          hidden
-          onchange={(e) => { listenbrainzFiles = Array.from((e.target as HTMLInputElement).files ?? []); }}
-        />
-        {#if listenbrainzFiles.length > 0}
-          <span class="drop-icon drop-done"><CheckCircle2 size={28} /></span>
-          <span class="drop-filename">
-            {listenbrainzFiles.length === 1
-              ? listenbrainzFiles[0].name
-              : `${listenbrainzFiles.length} files selected`}
-          </span>
-          <span class="drop-meta">
-            {(listenbrainzFiles.reduce((n, f) => n + f.size, 0) / 1024 / 1024).toFixed(1)} MB
-          </span>
-        {:else}
-          <span class="drop-icon"><Waves size={28} /></span>
-          <span class="drop-title">ListenBrainz export</span>
-          <span class="drop-hint">Drop the .zip, or select the .jsonl files</span>
-        {/if}
-      </div>
+      <FileDrop
+        bind:files={listenbrainzFiles}
+        label="ListenBrainz export"
+        hint="Drop the .zip, or select the .jsonl files"
+        icon={Waves}
+        accept={LISTENBRAINZ_ACCEPT}
+        multiple
+        accepts={isListenBrainzFile}
+      />
     {/if}
   </div>
 
@@ -445,71 +272,15 @@
   </div>
 
   <button class="btn-primary inline-flex items-center gap-1" onclick={oncontinue} disabled={!canContinue}>Continue <ArrowRight size={13} /></button>
-</section>
+</StepCard>
 
 <style>
   .drop-zones {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
     gap: 0.75rem;
-    margin-bottom: 1.25rem;
+    margin: 1rem 0 1.25rem;
   }
-
-  .drop-zone {
-    background: linear-gradient(180deg, var(--surface-2), var(--surface));
-    border: 1px dashed var(--border);
-    border-radius: 14px;
-    padding: 1.75rem 1.25rem 1.5rem;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 0.4rem;
-    cursor: pointer;
-    transition: border-color 0.2s, background 0.2s, transform 0.2s cubic-bezier(0.16, 1, 0.3, 1);
-    text-align: center;
-    user-select: none;
-  }
-
-  .drop-zone:hover,
-  .drop-zone.dragging {
-    border-color: color-mix(in srgb, var(--accent) 60%, transparent);
-    background: linear-gradient(180deg, var(--accent-glow), var(--surface));
-    transform: translateY(-2px);
-  }
-  .drop-zone.filled { border-style: solid; border-color: var(--accent); }
-
-  .drop-zone:focus-visible {
-    outline: 2px solid var(--accent);
-    outline-offset: 2px;
-  }
-
-  /* Accent-tinted icon tile, matching the mode picker. */
-  .drop-icon {
-    display: grid;
-    place-items: center;
-    width: 44px;
-    height: 44px;
-    margin-bottom: 0.3rem;
-    border-radius: 12px;
-    color: var(--muted);
-    background: var(--surface-2);
-    border: 1px solid var(--border);
-    transition: color 0.2s, background 0.2s, border-color 0.2s;
-  }
-  .drop-zone:hover .drop-icon,
-  .drop-zone.dragging .drop-icon {
-    color: var(--accent);
-    border-color: color-mix(in srgb, var(--accent) 35%, transparent);
-  }
-  .drop-icon.drop-done {
-    color: var(--accent);
-    background: color-mix(in srgb, var(--accent) 14%, var(--surface-2));
-    border-color: color-mix(in srgb, var(--accent) 35%, transparent);
-  }
-  .drop-title         { font-size: 0.95rem; font-weight: 600; letter-spacing: -0.01em; color: var(--text); }
-  .drop-filename      { font-size: 0.825rem; color: var(--accent); font-family: 'JetBrains Mono', monospace; word-break: break-all; }
-  .drop-meta          { font-size: 0.7rem; color: var(--muted); }
-  .drop-hint          { font-size: 0.75rem; color: var(--muted); }
 
   /* ─── Last.fm live fetch ────────────────────────────────────────────────── */
   .lastfm-fetch { margin: -0.5rem 0 1.25rem; }

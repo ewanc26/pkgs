@@ -6,7 +6,7 @@ const pkg = JSON.parse(readFileSync('./package.json', 'utf-8')) as { version: st
 export default defineConfig([
   // ── Library (index) ─────────────────────────────────────────────────────
   {
-    entry: { index: 'src/index.ts' },
+    entry: { index: 'src/index.ts', offerings: 'src/offerings.ts' },
     format: ['esm', 'cjs'],
     dts: true,
     clean: true,
