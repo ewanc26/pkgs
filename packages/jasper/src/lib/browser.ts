@@ -19,6 +19,11 @@ import type {
 } from "../core/types.js";
 import { browserLog as log } from "./browser-logger.js";
 import { fixFacebookEncoding } from "./encoding.js";
+import {
+  getPostCaption,
+  getPostTimestamp,
+  normalizeExportPosts,
+} from "./export-format.js";
 import { RateLimiter } from "@ewanc26/croft-click-core";
 import {
   publishPhoto,
@@ -212,7 +217,11 @@ function findStoriesJsonInZip(entries: FileEntry[]): FileEntry | null {
     const entry = entries.find(e => e.filename.endsWith(path));
     if (entry) return entry;
   }
-  return entries.find(e => e.filename.endsWith("stories_1.json")) || null;
+  return entries.find(
+    e =>
+      (e.filename.endsWith("/stories_1.json") || e.filename.endsWith("/stories.json")) &&
+      !e.filename.includes("past_instagram_insights"),
+  ) || null;
 }
 
 /**
@@ -253,7 +262,7 @@ function parsePostsJson(postsText: string, isStory = false): ParsedPost[] {
 
   let rawPosts: InstagramExportPost[];
   try {
-    rawPosts = JSON.parse(fixedText);
+    rawPosts = normalizeExportPosts(JSON.parse(fixedText));
   } catch (error) {
     throw new Error(`Failed to parse ${isStory ? "stories" : "posts"}_1.json: ${error}`);
   }
@@ -285,9 +294,8 @@ function parsePost(rawPost: InstagramExportPost, isStory = false): ParsedPost | 
     return null;
   }
 
-  // Use the first media item's timestamp as the post timestamp
-  const firstMedia = rawPost.media[0];
-  const timestamp = new Date(firstMedia.creation_timestamp * 1000);
+  // Use the post timestamp, falling back to the first media item's
+  const timestamp = new Date(getPostTimestamp(rawPost) * 1000);
 
   // Generate ID from timestamp
   const id = timestamp.toISOString();
@@ -308,7 +316,7 @@ function parsePost(rawPost: InstagramExportPost, isStory = false): ParsedPost | 
 
   return {
     id,
-    caption: rawPost.title || undefined,
+    caption: getPostCaption(rawPost),
     createdAt: timestamp,
     media,
     isStory,

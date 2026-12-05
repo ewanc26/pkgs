@@ -21,6 +21,11 @@ import { POSTS_JSON_PATHS, STORIES_JSON_PATHS } from "../core/config.js";
 import { log } from "../utils/logger.js";
 
 import { fixFacebookEncoding } from "./encoding.js";
+import {
+  getPostCaption,
+  getPostTimestamp,
+  normalizeExportPosts,
+} from "./export-format.js";
 export { fixFacebookEncoding };
 
 /**
@@ -77,10 +82,7 @@ function parsePost(
   isStory = false,
 ): ParsedPost {
   // Use post-level timestamp or first media's timestamp
-  const timestamp =
-    post.creation_timestamp ||
-    post.media[0]?.creation_timestamp ||
-    Date.now() / 1000;
+  const timestamp = getPostTimestamp(post);
   const createdAt = timestampToDate(timestamp);
 
   const media: ParsedMedia[] = [];
@@ -98,7 +100,7 @@ function parsePost(
 
   return {
     id: generateId(timestamp),
-    caption: post.title,
+    caption: getPostCaption(post),
     createdAt,
     media,
     isStory,
@@ -116,7 +118,7 @@ function parsePostsJson(
 ): ParsedPost[] {
   // Fix encoding
   const fixed = fixFacebookEncoding(jsonString);
-  let data: InstagramExportPost | InstagramExportPost[];
+  let data: unknown;
 
   try {
     data = JSON.parse(fixed);
@@ -125,8 +127,8 @@ function parsePostsJson(
     return [];
   }
 
-  // Sometimes the JSON isn't an array when there's only one post
-  const posts = Array.isArray(data) ? data : [data];
+  // Handles arrays, single posts and wrapped lists ({"ig_stories": [...]})
+  const posts: InstagramExportPost[] = normalizeExportPosts(data);
 
   return posts.map((post) => parsePost(post, basePath, isZip, isStory));
 }
@@ -157,8 +159,13 @@ function findStoriesJsonInZip(entries: ZipEntry[]): FileEntry | undefined {
       return entry as FileEntry;
     }
   }
-  // Fallback: any entry ending with stories_1.json
-  return entries.find((e) => e.filename.endsWith("stories_1.json")) as FileEntry | undefined;
+  // Fallback: any entry ending with stories_1.json or stories.json
+  return entries.find(
+    (e) =>
+      !e.directory &&
+      (e.filename.endsWith("/stories_1.json") || e.filename.endsWith("/stories.json")) &&
+      !e.filename.includes("past_instagram_insights"),
+  ) as FileEntry | undefined;
 }
 
 /**
