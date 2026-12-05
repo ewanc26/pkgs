@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { ArrowLeft, LogIn, LogOut, RefreshCw, Download } from '@lucide/svelte';
-	import { SupportSection } from '@ewanc26/landing-ui';
+	import { CliNote, FileDrop, RunSummary, SupportSection } from '@ewanc26/landing-ui';
 	import type { Agent } from '@atproto/api';
 	import { initOAuth, signInWithOAuth } from '#lib/core/oauth.js';
 
@@ -82,13 +82,13 @@
 	let showNotice = $state(false);
 	let noticeText = $state('');
 	let noticeType = $state<'success' | 'error'>('success');
-	let fileInput: HTMLInputElement | null = null;
+	let files = $state<File[]>([]);
 	let siteUrl = $state('');
 	let includePrivate = $state(false);
 
 	const handleConvert = async (e: Event) => {
 		e.preventDefault();
-		if (!fileInput?.files?.length) {
+		if (!files.length) {
 			showNotice = true;
 			noticeText = 'Please select a Tumblr export ZIP file';
 			noticeType = 'error';
@@ -112,7 +112,7 @@
 		result = null;
 
 		const formData = new FormData();
-		formData.append('input', fileInput.files[0]);
+		formData.append('input', files[0]!);
 		formData.append('site', siteUrl.trim());
 		formData.append('include-private', String(includePrivate));
 
@@ -217,10 +217,11 @@
 		<p class="subtitle">Upload your Tumblr export ZIP and convert it into Standard.site documents.</p>
 	</header>
 
-	<div class="alert alert-info" role="note" style="margin-bottom: 1rem;">
-		<strong>Converting a large Tumblr export?</strong> For high-volume conversions, we recommend
-		the CLI — it's built to handle the throughput. This web interface is best for smaller exports.
-	</div>
+	<CliNote
+		tool="rock-tumbl"
+		command="npx @ewanc26/rock-tumbl"
+		reason="For large exports, or to publish straight to Standard.site, use the command-line version."
+	/>
 
 	{#if !authLoading && !agent}
 		<div class="alert alert-info auth-hint">
@@ -253,10 +254,12 @@
 		</p>
 
 		<div class="form">
-			<div class="field">
-				<label class="field-label" for="tumblr-input">Tumblr export ZIP</label>
-				<input type="file" id="tumblr-input" accept=".zip,.zipx" bind:this={fileInput} required />
-			</div>
+			<FileDrop
+				bind:files
+				label="Tumblr export ZIP"
+				accept=".zip,.zipx"
+				accepts={(file) => /\.zipx?$/i.test(file.name)}
+			/>
 
 			<div class="field">
 				<label class="field-label" for="site-url">Standard.site publication URL or AT URI</label>
@@ -291,6 +294,7 @@
 				onclick={() => {
 					result = null;
 					errorMsg = '';
+					files = [];
 				}}
 			>
 				Clear
@@ -303,26 +307,23 @@
 		<p>
 			The web converter downloads your documents as JSON. Publishing them to your PDS —
 			including creating the publication record and uploading media — is currently done
-			with the <code>rock-tumbl</code> command-line tool:
+			with the <code>rock-tumbl</code> command-line tool. It signs you in through your browser:
 		</p>
 		<p>
-			<code
-				>rock-tumbl --input tumblr-export.zip --site https://myblog.example --publish --handle
-				you.example --password xxxx-xxxx-xxxx-xxxx</code
-			>
+			<code>rock-tumbl -i tumblr-export.zip -s https://myblog.example --publish --handle you.example</code>
 		</p>
 	</details>
 
 	{#if result}
-		<div class="card-section results-card">
-			<h2 class="section-title">Results</h2>
-			<p class="section-sub">
-				<strong>{result.documents?.length ?? 0}</strong> document(s) converted{#if result.skipped},
-					{result.skipped} skipped{/if}{#if result.errors?.length}, {result.errors.length} with
-					errors{/if}{#if result.warnings?.length}, {result.warnings.length} with warnings{/if}.
-			</p>
-			<button class="btn-secondary" onclick={downloadResult}>
-				<span class="inline-flex items-center gap-1"><Download size={14} /> Download Documents as JSON</span>
+		<RunSummary
+			tone={result.errors?.length ? 'warn' : 'success'}
+			title={`${result.documents?.length ?? 0} document(s) converted`}
+		>
+			{#if result.skipped}{result.skipped} skipped. {/if}{#if result.errors?.length}{result.errors.length} with errors. {/if}{#if result.warnings?.length}{result.warnings.length} with warnings.{/if}
+		</RunSummary>
+		<div class="result-actions">
+			<button class="btn-primary inline-flex items-center gap-1" onclick={downloadResult}>
+				<Download size={14} /> Download documents as JSON
 			</button>
 		</div>
 	{/if}
@@ -434,8 +435,8 @@
 	.status-alert {
 		margin-bottom: 1rem;
 	}
-	.results-card {
-		margin-bottom: 1.5rem;
+	.result-actions {
+		margin-top: 1rem;
 	}
 	.auth-hint a {
 		color: var(--accent);
@@ -520,30 +521,6 @@
 	}
 
 	/* Dropzone-style file input with an accent-tinted picker tile. */
-	.field input[type='file'] {
-		padding: 1rem;
-		border: 1px dashed color-mix(in srgb, var(--accent) 45%, var(--border));
-		border-radius: 14px;
-		background: linear-gradient(180deg, var(--accent-glow), transparent), var(--surface-2);
-		color: var(--muted);
-		font-size: 0.875rem;
-		cursor: pointer;
-		transition: border-color 0.15s;
-	}
-	.field input[type='file']:hover {
-		border-color: var(--accent);
-	}
-	.field input[type='file']::file-selector-button {
-		margin-right: 0.75rem;
-		padding: 0.45rem 0.8rem;
-		background: var(--accent-glow);
-		color: var(--accent);
-		border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent);
-		border-radius: 8px;
-		font-family: 'JetBrains Mono', monospace;
-		font-size: 0.75rem;
-		cursor: pointer;
-	}
 
 	.toggle-row {
 		padding: 0.6rem 0.75rem;
