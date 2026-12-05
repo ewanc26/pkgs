@@ -39,6 +39,29 @@ describe('ProactiveRatePacer repository write windows', () => {
     });
   });
 
+  it('adds the daily write budget for two-point UPDATEs too', () => {
+    const window = getEffectiveRepoWriteWindow(5_000, 3_600, 4_500, 2);
+
+    assert.deepStrictEqual(window, {
+      limit: 35_000,
+      windowSeconds: 86_400,
+      remaining: 35_000,
+      inferred: true,
+    });
+  });
+
+  it('paces UPDATEs to about 14,000 a day in small, short-paused batches', () => {
+    const pacer = new ProactiveRatePacer();
+
+    const batchSize = pacer.calculateOptimalBatchSize(5_000, 3_600, 5_000, 200, 2);
+    const pacing = pacer.calculateDelay(batchSize, 5_000, 3_600, 5_000, 2);
+    const perDay = (batchSize / (pacing.delayMs / 1000)) * 86_400;
+
+    assert.strictEqual(batchSize, 7);
+    assert(pacing.delayMs < 300_000, 'below the 5 minute pause cap');
+    assert(perDay > 13_000 && perDay < 15_000, `~14,000/day, got ${perDay}`);
+  });
+
   it('does not treat a request-counted bucket as a three-point CREATE bucket', () => {
     const window = getEffectiveRepoWriteWindow(5_000, 3_600, 4_500, 1);
 

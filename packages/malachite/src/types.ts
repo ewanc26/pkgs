@@ -66,7 +66,7 @@ export interface CommandLineArgs {
   'unresolved-apple'?: UnresolvedAppleAction;
   /** JSON file of hand-written artists for unattributed Apple Music plays. */
   'apple-artist-overrides'?: string;
-  /** JSON file of artist spellings to keep, pin to an MBID or rename (--canonical-artists). */
+  /** JSON file of artist spellings to keep, pin to an MBID or rename (tidy, --canonical-artists). */
   'artist-overrides'?: string;
   /** Rewrite artist names to their MusicBrainz names before comparing and publishing. */
   'canonical-artists'?: boolean;
@@ -108,6 +108,10 @@ export interface CommandLineArgs {
   'match-primary-artist'?: boolean;
   /** Apple catalogue storefronts to search with --enrich, comma-separated (e.g. "ru,am"). */
   'apple-storefront'?: string;
+  /** Tidy: which fixes to plan, comma-separated (artists, albums, mbids). */
+  'tidy-fields'?: string;
+  /** Tidy: also update records whose only change is an artist MBID. */
+  'tidy-artist-mbids'?: boolean;
   /** Tracks per batched MusicBrainz recording search (default 5). */
   'musicbrainz-batch-size'?: number;
   'recording-lookup'?: string;

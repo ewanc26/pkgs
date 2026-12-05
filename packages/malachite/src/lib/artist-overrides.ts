@@ -1,7 +1,7 @@
 /**
  * Hand-made answers for artist spellings MusicBrainz gets wrong
  * (`--artist-overrides <file.json>`), used wherever artist names are
- * rewritten: `--canonical-artists` in imports and deduplicate.
+ * rewritten: tidy, and `--canonical-artists` in imports and deduplicate.
  *
  * The file is a JSON object from spelling to what to do with it:
  *
