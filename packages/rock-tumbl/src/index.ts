@@ -69,6 +69,7 @@ export {
 export {
   documentRecordKey,
   StandardSitePublisher,
+  type AtprotoSession,
   type PublishResult,
   type PublisherConfig,
   type PublishProgress,

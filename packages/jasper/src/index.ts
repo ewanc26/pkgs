@@ -150,9 +150,11 @@ async function runInteractive(): Promise<void> {
         log.info("No stored sessions");
         return;
       }
-      const did = await prompt("DID to sign out (or press Enter for first): ");
-      const success = await logout(did || undefined);
-      log.info(success ? "Signed out" : "Session not found");
+      const target = sessions.length === 1
+        ? undefined
+        : (await prompt("Handle or DID to sign out: ")).trim() || undefined;
+      const success = await logout(target);
+      log.info(success ? "Signed out" : "No saved sign-in found");
       break;
     }
     case 4:
@@ -175,7 +177,6 @@ async function runImport(options: {
   alt?: string;
   target: Target;
   handle?: string;
-  password?: string;
   dailyLimit?: number;
   resume?: boolean;
 }): Promise<void> {
@@ -338,7 +339,7 @@ async function runImport(options: {
 
   // Authenticate
   log.progress("Authenticating...");
-  let agent = await authenticate(options.handle, options.password);
+  let agent = await authenticate(options.handle);
 
   if (!agent.did) {
     log.error("Authentication failed");
@@ -817,17 +818,23 @@ export async function main(): Promise<void> {
   const logger = new Logger(getLogLevelFromArgs(args));
   setGlobalLogger(logger);
 
+  if (args.password !== undefined) {
+    log.error("App passwords are no longer supported.");
+    log.info("Sign in through your browser once with `jasper --oauth-login --handle <handle>`; later runs reuse that sign-in.");
+    return exit(1);
+  }
+
   // Handle OAuth login
   if (args.oauthLogin) {
-    await loginWithOAuth();
+    await loginWithOAuth(args.handle);
     return;
   }
 
-  // Handle logout
+  // Handle logout (`--logout` alone parses as `true`)
   if (args.logout !== undefined) {
-    const did = args.logout as string | undefined;
-    const success = await logout(did);
-    log.info(success ? "Logged out" : "Session not found");
+    const target = typeof args.logout === "string" && args.logout ? args.logout : args.handle;
+    const success = await logout(target);
+    log.info(success ? "Signed out" : "No saved sign-in found");
     return;
   }
 
@@ -837,7 +844,7 @@ export async function main(): Promise<void> {
     if (sessions.length === 0) {
       log.info("No stored sessions");
     } else {
-      log.info("Stored OAuth sessions:");
+      log.info("Signed-in accounts:");
       for (const { did, handle } of sessions) {
         log.raw(`  ${handle || did}`);
       }
@@ -894,7 +901,6 @@ export async function main(): Promise<void> {
         resume: true,
         dailyLimit: args.dailyLimit,
         handle: args.handle,
-        password: args.password,
         target: args.target || "grain",
       });
       return;
@@ -943,7 +949,6 @@ export async function main(): Promise<void> {
       resume: true,
       dailyLimit: args.dailyLimit,
       handle: args.handle,
-      password: args.password,
       target: args.target || "grain",
     });
     return;
@@ -961,7 +966,6 @@ export async function main(): Promise<void> {
     await runImport({
       ...options,
       handle: args.handle,
-      password: args.password,
       dailyLimit: args.dailyLimit,
       resume: args.resume,
       target: options.target || "grain",

@@ -1,83 +1,99 @@
 /**
- * CLI authentication wrapper.
- * Adds terminal prompts and credential persistence on top of the core login.
+ * CLI sign-in: browser-based ATProto OAuth (loopback client), with sessions
+ * kept at ~/.ewanc26/malachite/oauth.json and refreshed automatically.
  */
 
+import path from 'node:path';
 import type { Client } from '@atproto/lex';
-import { login as coreLogin, resolveIdentity } from '@ewanc26/croft-click-core';
+import { resolveIdentity } from '@ewanc26/croft-click-core';
+import { createCliOAuth, SessionExpiredError, type StoredAccount } from '@ewanc26/croft-click-core/oauth-node';
 import { prompt, isNonInteractive } from '../utils/input.js';
 import * as ui from '../utils/ui.js';
-import { saveCredentials } from '../utils/credentials.js';
+import { log } from '../utils/logger.js';
+import { getMalachiteStateDir } from '../utils/platform.js';
 
 export { resolveIdentity };
 
-/**
- * CLI-aware login: prompts for missing credentials, surfaces progress via
- * spinners, and automatically persists credentials on success.
- */
-export async function login(
-  identifier: string | undefined,
-  password: string | undefined,
-  resolverOrPds?: string
-): Promise<Client> {
-  ui.header('ATProto Login');
+// The port and scope are part of the OAuth client id; changing either signs
+// every existing session out.
+export const OAUTH_SCOPE =
+  'atproto repo:fm.teal.feed.play repo:fm.teal.alpha.feed.play repo:click.croft.toolkit.use repo:app.rocksky.scrobble';
 
-  if ((!identifier || !password) && isNonInteractive()) {
-    throw new Error(
-      'Authentication requires credentials in non-interactive mode. Pass -h/--handle and -p/--password explicitly, or run --oauth-login.'
-    );
-  }
+export const oauth = createCliOAuth({
+  clientName: 'Malachite CLI',
+  clientUri: 'https://malachite.croft.click',
+  scope: OAUTH_SCOPE,
+  port: 8765,
+  storePath: () => path.join(getMalachiteStateDir(), 'oauth.json'),
+});
 
-  if (!identifier) {
-    identifier = await prompt('Handle, DID (did:plc or did:web): ');
+/** Sign in through the browser and store the session. */
+export async function loginWithOAuth(handle?: string): Promise<Client> {
+  ui.header('ATProto Sign-in');
+
+  if (!handle) {
+    if (isNonInteractive()) {
+      throw new Error('Signing in needs a handle in non-interactive mode. Pass -h/--handle with --oauth-login.');
+    }
+    handle = await prompt('Handle or DID: ');
   } else {
-    ui.keyValue('Handle or DID', identifier);
+    ui.keyValue('Handle or DID', handle);
   }
-
-  if (!password) {
-    password = await prompt('App password: ', true);
-  } else {
-    ui.keyValue('App password', '[hidden]');
-  }
-
+  if (!handle) throw new Error('A handle or DID is required.');
   console.log('');
 
-  // If resolverOrPds looks like a direct PDS URL (not Slingshot), use it as-is.
-  const isSlingshot = !resolverOrPds || resolverOrPds.includes('slingshot');
-  const pdsOverride = resolverOrPds && !isSlingshot ? resolverOrPds : undefined;
-
+  ui.startSpinner('Opening your browser to sign in…');
   try {
-    ui.startSpinner(pdsOverride ? `Using provided PDS: ${pdsOverride}` : 'Resolving identity…');
-
-    const client = await coreLogin(identifier!, password!, pdsOverride);
-
-    ui.succeedSpinner('Logged in successfully!');
-    ui.keyValue('DID', client.assertDid);
-    ui.keyValue('Handle', (client as any).session?.handle || 'unknown');
-
-    try {
-      saveCredentials(identifier!, password!);
-      ui.info('Credentials saved securely');
-    } catch {
-      ui.warning('Failed to save credentials — you may need to re-enter them next time');
-    }
-
+    const session = await oauth.login(handle, {
+      onAuthUrl: (url) => {
+        ui.stopSpinner();
+        ui.info(`If your browser doesn't open, visit:\n  ${url}`);
+        ui.startSpinner('Waiting for you to approve the sign-in in your browser…');
+      },
+    });
+    ui.succeedSpinner(`Signed in as ${session.handle ?? session.did}`);
+    ui.info(`Session saved to ${oauth.storePath}; it refreshes automatically.`);
     console.log('');
-    return client;
+    return session.client;
   } catch (error) {
-    const err = error as Error;
-    ui.failSpinner('Login failed');
-
-    if (err.message.includes('Failed to resolve identity')) {
-      throw new Error('Handle not found. Please check your AT Protocol handle.');
-    } else if (err.message.includes('AuthFactorTokenRequired')) {
-      throw new Error('Two-factor authentication required. Please use your app password.');
-    } else if (err.message.includes('AccountTakedown') || err.message.includes('AccountSuspended')) {
-      throw new Error('Account is suspended or has been taken down.');
-    } else if (err.message.includes('InvalidCredentials')) {
-      throw new Error('Invalid credentials. Please check your handle and app password.');
-    } else {
-      throw new Error(`Login failed: ${err.message || 'Unknown error'}`);
-    }
+    ui.failSpinner('Sign-in failed');
+    throw error;
   }
+}
+
+/**
+ * Get a signed-in client: the stored session for `handle` (or the only stored
+ * one), otherwise a browser sign-in when running interactively.
+ */
+export async function authenticate(handle?: string): Promise<Client> {
+  let session;
+  try {
+    session = await oauth.restore(handle);
+  } catch (error) {
+    // A revoked or expired sign-in: sign in again when someone is here to.
+    if (!(error instanceof SessionExpiredError) || isNonInteractive()) throw error;
+    log.warn(error.message);
+    return loginWithOAuth(error.handle ?? error.did);
+  }
+  if (session) {
+    log.info(`Signed in as ${session.handle ?? session.did}`);
+    return session.client;
+  }
+  if (isNonInteractive()) {
+    throw new Error(
+      handle
+        ? `No saved sign-in for ${handle}. Run malachite --oauth-login -h ${handle} first.`
+        : 'Not signed in. Run malachite --oauth-login first.',
+    );
+  }
+  return loginWithOAuth(handle);
+}
+
+export function listAccounts(): Promise<StoredAccount[]> {
+  return oauth.listAccounts();
+}
+
+/** Forget a stored session. Returns the DID removed, or null if none matched. */
+export function logout(handle?: string): Promise<string | null> {
+  return oauth.logout(handle);
 }

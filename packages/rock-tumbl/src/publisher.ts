@@ -10,7 +10,8 @@
  * `com.atproto.sync.getBlob`.
  */
 
-import { Client } from '@atproto/lex'
+import { Client, type Agent } from '@atproto/lex'
+import { resolveIdentity } from '@ewanc26/croft-click-core'
 import { com } from '@bsky/sdk/lexicons'
 import { createHash } from 'node:crypto'
 import { generateNextTID } from '@ewanc26/tid'
@@ -25,10 +26,17 @@ const DOCUMENT_COLLECTION = 'site.standard.document'
 const S32 = '234567abcdefghijklmnopqrstuvwxyz'
 const RECORD_KEY_LENGTH = 13
 
+/**
+ * A signed-in AT Protocol session: an `OAuthSession` from
+ * `@atproto/oauth-client-node` (what the CLI uses), or any other session that
+ * knows its DID and authenticates requests to its PDS.
+ */
+export interface AtprotoSession extends Agent {
+  readonly did: `did:${string}:${string}`
+}
+
 export interface PublisherConfig extends WaitHooks {
-  handle: string
-  password: string
-  service?: string
+  session: AtprotoSession
   onLog?: (level: 'info' | 'warn' | 'error', msg: string) => void
 }
 
@@ -39,12 +47,6 @@ export interface PublishResult {
 
 export interface PublishProgress {
   onLog?: (level: 'info' | 'warn' | 'error', msg: string) => void
-}
-
-interface AccessSession {
-  session: { accessJwt: string }
-  /** Runs an authenticated request against the session's PDS, refreshing if needed. */
-  fetchHandler(path: string, init: RequestInit): Promise<Response>
 }
 
 /**
@@ -76,7 +78,7 @@ export function documentRecordKey(doc: StandardDocumentValue): string {
 
 export class StandardSitePublisher {
   private client: Client | null = null
-  private session: AccessSession | null = null
+  private session: AtprotoSession | null = null
   private did: string | null = null
   private pdsUrl: string | null = null
 
@@ -87,47 +89,15 @@ export class StandardSitePublisher {
     this.send = rateLimitRetry(config)
   }
 
-  async login(): Promise<void> {
-    const { PasswordSession: PS } = await import('@atproto/lex-password-session')
-    const session = await PS.login({
-      service: this.config.service ?? 'https://bsky.social',
-      identifier: this.config.handle,
-      password: this.config.password,
-    })
-
-    const client = new Client(session, {
-      service: (this.config.service ?? 'https://bsky.social') as any,
-    })
-
-    this.client = client
+  /** Use the configured session, and find the PDS it publishes to. Call once before publishing. */
+  async connect(): Promise<void> {
+    const { session } = this.config
+    const { pds } = await resolveIdentity(session.did)
+    this.client = new Client(session)
     this.session = session
     this.did = session.did
-
-    // Resolve the PDS from the DID document
-    const did = this.did!
-    let pdsUrl: string | undefined
-    if (did.startsWith('did:plc:')) {
-      const res = await fetch(`https://plc.directory/${did}`)
-      if (!res.ok) throw new Error(`Failed to resolve DID: ${did}`)
-      const didDoc = await res.json()
-      pdsUrl = didDoc.service?.find(
-        (s: any) => s.type === 'AtprotoPersonalDataServer' || s.id === '#atproto_pds',
-      )?.serviceEndpoint
-    } else if (did.startsWith('did:web:')) {
-      const domain = did.slice('did:web:'.length)
-      const res = await fetch(`https://${domain}/.well-known/did.json`)
-      if (!res.ok) throw new Error(`Failed to resolve DID: ${did}`)
-      const didDoc = await res.json()
-      pdsUrl = didDoc.service?.find(
-        (s: any) => s.type === 'AtprotoPersonalDataServer' || s.id === '#atproto_pds',
-      )?.serviceEndpoint
-    } else {
-      throw new Error(`Unsupported DID method: ${did}`)
-    }
-    if (!pdsUrl) throw new Error(`No PDS found for ${did}`)
-
-    this.pdsUrl = pdsUrl.replace(/\/+$/, '')
-    this.config.onLog?.('info', `Logged in as ${this.did} (${this.pdsUrl})`)
+    this.pdsUrl = pds.replace(/\/+$/, '')
+    this.config.onLog?.('info', `Publishing as ${this.did} (${this.pdsUrl})`)
   }
 
   /**
@@ -135,7 +105,7 @@ export class StandardSitePublisher {
    * Returns the new record's AT URI and CID.
    */
   async createPublication(input: PublicationInput, dryRun = false): Promise<PublishResult> {
-    if (!this.client || !this.did) throw new Error('Not logged in — call login() first')
+    if (!this.client || !this.did) throw new Error('Not connected — call connect() first')
 
     const value = buildPublicationValue(input)
     const rkey = generateNextTID()
@@ -174,7 +144,7 @@ export class StandardSitePublisher {
    * URI and CID.
    */
   async publishDocument(doc: StandardDocumentValue, dryRun = false): Promise<PublishResult> {
-    if (!this.client || !this.did) throw new Error('Not logged in — call login() first')
+    if (!this.client || !this.did) throw new Error('Not connected — call connect() first')
 
     const rkey = documentRecordKey(doc)
 
@@ -228,7 +198,7 @@ export class StandardSitePublisher {
     if (dryRun) {
       return { $type: 'blob', ref: { $link: 'dry-run' }, mimeType, size: data.byteLength }
     }
-    if (!this.session || !this.pdsUrl) throw new Error('Not logged in — call login() first')
+    if (!this.session || !this.pdsUrl) throw new Error('Not connected — call connect() first')
 
     const session = this.session
     const response = await this.send(async () => {
@@ -260,7 +230,7 @@ export class StandardSitePublisher {
 
   /** Public URL for an uploaded blob. */
   getBlobUrl(cid: string): string {
-    if (!this.did || !this.pdsUrl) throw new Error('Not logged in — call login() first')
+    if (!this.did || !this.pdsUrl) throw new Error('Not connected — call connect() first')
     return (
       `${this.pdsUrl}/xrpc/com.atproto.sync.getBlob` +
       `?did=${encodeURIComponent(this.did)}&cid=${encodeURIComponent(cid)}`

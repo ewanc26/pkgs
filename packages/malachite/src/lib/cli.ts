@@ -3,15 +3,7 @@ import { parseArgs } from 'node:util';
 import { Client } from '@atproto/lex'
 import { com } from '@bsky/sdk/lexicons'
 import type { PlayRecord, Config, CommandLineArgs, PublishResult } from '../types.js';
-import { login } from './auth.js';
-import {
-  loginWithOAuth,
-  restoreOAuthSession,
-  listOAuthSessions,
-  listOAuthSessionsWithHandles,
-  deleteOAuthSession,
-  getOAuthHandle,
-} from './oauth-login.js';
+import { authenticate, loginWithOAuth, listAccounts, logout, resolveIdentity } from './auth.js';
 import { parseLastFmCsv, convertToPlayRecord, fetchLastFmToTempFile } from '../lib/csv.js';
 import * as fs from 'fs';
 import { parseSpotifyJson, convertSpotifyToPlayRecord } from '../lib/spotify.js';
@@ -38,13 +30,7 @@ import { ensureRockskyAccess, crossPostToRocksky, analyzeRockskyDuplicates } fro
 import { Logger, LogLevel, setGlobalLogger, log } from '../utils/logger.js';
 import { registerKillswitch, killswitchSignal, isImportCancelled } from '../utils/killswitch.js';
 import { clearCache, clearAllCaches } from '../utils/teal-cache.js';
-import { 
-  loadCredentials, 
-  hasStoredCredentials, 
-  clearCredentials,
-  getStoredHandle,
-  getCredentialsInfo 
-} from '../utils/credentials.js';
+import { hasStoredCredentials, clearCredentials, getCredentialsInfo } from '../utils/credentials.js';
 import {
   loadImportState,
   createImportState,
@@ -67,12 +53,11 @@ ${'\x1b[1m'}USAGE:${'\x1b[0m'}
   malachite [options]            Same as above when installed globally
 
 ${'\x1b[1m'}AUTHENTICATION:${'\x1b[0m'}
-  --oauth-login                  Sign in via OAuth (opens browser) — recommended
-  --logout                       Remove a stored OAuth session (use --handle <did> to target one)
-  --list-sessions                List stored OAuth sessions
-  -h, --handle <handle>          ATProto handle or DID for app-password auth
-  -p, --password <password>      ATProto app password
-  --pds <url>                    PDS base URL to bypass identity resolution (optional)
+  --oauth-login                  Sign in through your browser (OAuth)
+  --logout                       Sign out (use --handle to choose an account)
+  --list-sessions                List signed-in accounts
+  -h, --handle <handle>          Handle or DID of the account to use or sign in as.
+                                 Only needed when several accounts are signed in
 
 ${'\x1b[1m'}INPUT:${'\x1b[0m'}
   -i, --input <path>             Path to Last.fm CSV export
@@ -135,7 +120,7 @@ ${'\x1b[1m'}IMPORT OPTIONS:${'\x1b[0m'}
                                  with -m deduplicate, also removes duplicate Rocksky scrobbles
   --clear-cache                  Clear cached records for current user
   --clear-all-caches             Clear all cached records
-  --clear-credentials            Clear saved app-password credentials
+  --clear-credentials            Delete an app password saved by an older version
 
 ${'\x1b[1m'}OUTPUT:${'\x1b[0m'}
   -v, --verbose                  Enable verbose logging (debug level)
@@ -146,14 +131,11 @@ ${'\x1b[1m'}OUTPUT:${'\x1b[0m'}
   --help                         Show this help message
 
 ${'\x1b[1m'}EXAMPLES:${'\x1b[0m'}
-  ${'\x1b[2m'}# Sign in with OAuth (recommended)${'\x1b[0m'}
-  malachite --oauth-login
+  ${'\x1b[2m'}# Sign in (opens your browser)${'\x1b[0m'}
+  malachite --oauth-login -h user.bsky.social
 
-  ${'\x1b[2m'}# Import Last.fm export (uses stored OAuth session automatically)${'\x1b[0m'}
+  ${'\x1b[2m'}# Import Last.fm export (uses the saved sign-in)${'\x1b[0m'}
   pnpm start -i lastfm-export.csv
-
-  ${'\x1b[2m'}# Import with app-password${'\x1b[0m'}
-  pnpm start -i lastfm-export.csv -h user.bsky.social -p app-password
 
   ${'\x1b[2m'}# Fetch scrobbles directly from Last.fm — no CSV export needed${'\x1b[0m'}
   pnpm start --lastfm-user alice --lastfm-api-key xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
@@ -176,7 +158,7 @@ ${'\x1b[1m'}EXAMPLES:${'\x1b[0m'}
    pnpm start -m deduplicate --dedup-window 30
 
 
-  ${'\x1b[2m'}# List stored OAuth sessions${'\x1b[0m'}
+  ${'\x1b[2m'}# List signed-in accounts${'\x1b[0m'}
   malachite --list-sessions
 
   ${'\x1b[2m'}# Sign out${'\x1b[0m'}
@@ -186,7 +168,8 @@ ${'\x1b[1m'}EXAMPLES:${'\x1b[0m'}
   pnpm start --clear-all-caches
 
 ${'\x1b[1m'}NOTES:${'\x1b[0m'}
-  • OAuth sessions are stored at ~/.ewanc26/malachite/oauth.json and refresh automatically
+  • Sign-ins are stored at ~/.ewanc26/malachite/oauth.json and refresh automatically.
+    Signing in needs a browser once; later runs, including non-interactive ones, reuse it
   • Batch size and pacing adapt automatically to the PDS's live rate limits
   • Press Ctrl+C during import to stop gracefully after current batch
 
@@ -209,9 +192,10 @@ export function parseCommandLineArgs(): CommandLineArgs {
     help: { type: 'boolean', default: false },
     'no-tui': { type: 'boolean' },
     handle: { type: 'string', short: 'h' },
+    // No longer supported; parsed only to explain that.
     password: { type: 'string', short: 'p' },
-    input: { type: 'string', short: 'i' },
     pds: { type: 'string' },
+    input: { type: 'string', short: 'i' },
     'spotify-input': { type: 'string' },
     'apple-input': { type: 'string' },
     'apple-daily-tracks': { type: 'string' },
@@ -255,11 +239,15 @@ export function parseCommandLineArgs(): CommandLineArgs {
 
   try {
     const { values } = parseArgs({ options, allowPositionals: false });
+    if (values.password !== undefined || values.pds !== undefined) {
+      throw new Error(
+        'App passwords are no longer supported. Sign in through your browser once with ' +
+          '`malachite --oauth-login -h <handle>`; later runs reuse that sign-in.',
+      );
+    }
     const normalizedArgs: CommandLineArgs = {
       help: values.help,
       handle: values.handle || values.identifier,
-      password: values.password,
-      pds: values.pds,
       input: values.input || values.file,
       'spotify-input': values['spotify-input'] || values['spotify-file'],
       'apple-input': values['apple-input'],
@@ -380,9 +368,9 @@ const MENU: Array<{ value: string; label: string; group: string; hint?: string; 
   { value: '7', group: 'Import', label: 'Sync new records only', hint: 'Skip records already in Teal' },
   { value: '8', group: 'Maintenance', label: 'Remove duplicate records', hint: 'Shows the plan before deleting' },
   { value: '9', group: 'Maintenance', label: 'Clear cache' },
-  { value: '10', group: 'Maintenance', label: 'Clear saved credentials' },
-  { value: '11', group: 'Maintenance', label: 'Sign in with OAuth', hint: 'Browser-based login, recommended' },
-  { value: '12', group: 'Maintenance', label: 'Sign out (OAuth)' },
+  { value: '10', group: 'Maintenance', label: 'Delete old saved app password', hint: 'Saved by versions before browser sign-in' },
+  { value: '11', group: 'Maintenance', label: 'Sign in', hint: 'Opens your browser' },
+  { value: '12', group: 'Maintenance', label: 'Sign out' },
   { value: '13', group: 'Maintenance', label: 'Polish legacy scrobbles', hint: 'Migrate fm.teal.alpha (not the language)' },
   { value: '0', number: 0, group: 'Maintenance', label: 'Exit' },
 ];
@@ -431,14 +419,14 @@ async function chooseModeFromMenu(): Promise<string> {
   console.log('\x1b[33m│\x1b[0m  \x1b[1m9\x1b[0m │ Clear cache                                \x1b[33m│\x1b[0m');
   console.log('\x1b[33m│\x1b[0m    │ \x1b[2mRemove cached Teal records\x1b[0m                \x1b[33m│\x1b[0m');
   console.log('\x1b[33m│\x1b[0m                                                 \x1b[33m│\x1b[0m');
-  console.log('\x1b[33m│\x1b[0m \x1b[1m10\x1b[0m │ Clear saved credentials                    \x1b[33m│\x1b[0m');
-  console.log('\x1b[33m│\x1b[0m    │ \x1b[2mRemove stored app-password login info\x1b[0m     \x1b[33m│\x1b[0m');
+  console.log('\x1b[33m│\x1b[0m \x1b[1m10\x1b[0m │ Delete old saved app password              \x1b[33m│\x1b[0m');
+  console.log('\x1b[33m│\x1b[0m    │ \x1b[2mSaved by versions before browser sign-in\x1b[0m  \x1b[33m│\x1b[0m');
   console.log('\x1b[33m│\x1b[0m                                                 \x1b[33m│\x1b[0m');
-  console.log('\x1b[33m│\x1b[0m \x1b[1m11\x1b[0m │ Sign in with OAuth                         \x1b[33m│\x1b[0m');
-  console.log('\x1b[33m│\x1b[0m    │ \x1b[2mBrowser-based login — recommended\x1b[0m         \x1b[33m│\x1b[0m');
+  console.log('\x1b[33m│\x1b[0m \x1b[1m11\x1b[0m │ Sign in                                    \x1b[33m│\x1b[0m');
+  console.log('\x1b[33m│\x1b[0m    │ \x1b[2mOpens your browser\x1b[0m                        \x1b[33m│\x1b[0m');
   console.log('\x1b[33m│\x1b[0m                                                 \x1b[33m│\x1b[0m');
-  console.log('\x1b[33m│\x1b[0m \x1b[1m12\x1b[0m │ Sign out (OAuth)                           \x1b[33m│\x1b[0m');
-  console.log('\x1b[33m│\x1b[0m    │ \x1b[2mRemove a stored OAuth session\x1b[0m             \x1b[33m│\x1b[0m');
+  console.log('\x1b[33m│\x1b[0m \x1b[1m12\x1b[0m │ Sign out                                   \x1b[33m│\x1b[0m');
+  console.log('\x1b[33m│\x1b[0m    │ \x1b[2mForget a saved sign-in\x1b[0m                    \x1b[33m│\x1b[0m');
   console.log('\x1b[33m│\x1b[0m                                                 \x1b[33m│\x1b[0m');
   console.log('\x1b[33m│\x1b[0m  \x1b[1m13\x1b[0m │ Polish legacy scrobbles                   \x1b[33m│\x1b[0m');
   console.log('\x1b[33m│\x1b[0m    │ \x1b[2mMigrate fm.teal.alpha scrobbles\x1b[0m           \x1b[33m│\x1b[0m');
@@ -501,65 +489,30 @@ async function runInteractiveMode(): Promise<CommandLineArgs> {
 
   // Get authentication (not needed for clear cache)
   if (args.mode === 'deduplicate' || args.mode === 'polish' || args.mode === 'sync' || args.mode === 'combined' || args.mode === 'lastfm' || args.mode === 'spotify' || args.mode === 'apple' || args.mode === 'youtube' || args.mode === 'listenbrainz') {
-    // Prefer stored OAuth sessions
-    const oauthDids = await listOAuthSessions();
-    if (oauthDids.length > 0) {
-      console.log('\n🔑 Stored OAuth session(s) found:');
-      for (const did of oauthDids) {
-        const handle = await getOAuthHandle(did);
-        console.log(`   ${handle ?? did}`);
-      }
-      const useOAuth = await confirm('Use stored OAuth session?', true);
-      if (useOAuth) {
-        args.handle = oauthDids[0];
-        console.log('✓ Will use stored OAuth session');
-        console.log('');
-        return args;
-      }
+    // Choose the account: a saved sign-in, or a handle to sign in as when
+    // the import starts.
+    const accounts = await listAccounts();
+    const only = accounts.length === 1 ? accounts[0]! : null;
+    if (accounts.length > 1) {
+      console.log('\n🔑 Signed in as:');
+      for (const account of accounts) console.log(`   ${account.handle ?? account.did}`);
     }
-
-    // Fall back to app-password credentials
-    const savedCreds = hasStoredCredentials();
-    let useSavedCreds = false;
-    
-    if (savedCreds) {
-      const storedHandle = getStoredHandle();
-      console.log(`\n🔑 Found saved credentials for: ${storedHandle}`);
-      useSavedCreds = await confirm('Use saved credentials?', true);
-    }
-    
-    if (useSavedCreds) {
-      const creds = loadCredentials();
-      if (creds) {
-        args.handle = creds.handle;
-        args.password = creds.password;
-        console.log('✓ Loaded saved credentials');
-      } else {
-        console.log('⚠️  Failed to load saved credentials. Please enter manually:');
-        useSavedCreds = false;
-      }
-    }
-    
-    if (!useSavedCreds) {
+    if (only && (await confirm(`Continue as ${only.handle ?? only.did}?`, true))) {
+      args.handle = only.did;
+    } else {
       let handle = '';
       while (!handle) {
-        handle = await prompt('ATProto handle (e.g., alice.bsky.social): ');
+        handle = (await prompt(
+          accounts.length > 1
+            ? 'Handle of the account to use (a new one signs in through your browser): '
+            : 'ATProto handle to sign in as (e.g., alice.bsky.social): ',
+        )).trim();
         if (!handle) {
           console.log('⚠️  Handle is required. Please try again.');
         }
       }
       args.handle = handle;
-      
-      let password = '';
-      while (!password) {
-        password = await prompt('App password: ', true);
-        if (!password) {
-          console.log('⚠️  Password is required. Please try again.');
-        }
-      }
-      args.password = password;
     }
-    
     console.log('');
   }
   
@@ -717,7 +670,7 @@ export async function runCLI(): Promise<void> {
     if (!hasSubstantiveArgs) {
       if (isNonInteractive()) {
         console.error('malachite: no arguments provided and running non-interactively (CI, no TTY, or --non-interactive).');
-        console.error('Provide -m/--mode and -i/--input (or --spotify-input etc.), or --oauth-login / --list-sessions.');
+        console.error('Provide -m/--mode and -i/--input (or --spotify-input etc.), or --oauth-login -h <handle> / --list-sessions.');
         console.error('Run malachite --help for full usage.');
         await exit(1);
       }
@@ -763,7 +716,7 @@ export async function runCLI(): Promise<void> {
     }
 
     if (args['clear-credentials']) {
-      log.section('Clear Saved Credentials');
+      log.section('Delete Old Saved App Password');
       if (hasStoredCredentials()) {
         const info = getCredentialsInfo();
         if (info) {
@@ -772,20 +725,20 @@ export async function runCLI(): Promise<void> {
           log.info(`Last used: ${new Date(info.lastUsedAt).toLocaleString()}`);
         }
         clearCredentials();
-        log.success('Saved credentials cleared successfully');
+        log.success('Deleted the saved app password. You can also revoke it in your account settings.');
       } else {
-        log.info('No saved credentials found');
+        log.info('No saved app password found');
       }
       return;
     }
 
     if (args['list-sessions']) {
-      log.section('OAuth Sessions');
-      const sessions = await listOAuthSessionsWithHandles();
-      if (sessions.length === 0) {
-        log.info('No stored OAuth sessions');
+      log.section('Signed-in Accounts');
+      const accounts = await listAccounts();
+      if (accounts.length === 0) {
+        log.info('Not signed in. Run malachite --oauth-login -h <handle>.');
       } else {
-        for (const { did, handle } of sessions) {
+        for (const { did, handle } of accounts) {
           log.info(`  ${handle ?? did}${handle ? ` (${did})` : ''}`);
         }
       }
@@ -793,18 +746,22 @@ export async function runCLI(): Promise<void> {
     }
 
     if (args['logout'] !== undefined) {
-      log.section('OAuth Logout');
-      const sessions = await listOAuthSessions();
-      if (sessions.length === 0) {
-        log.info('No stored OAuth sessions');
+      log.section('Sign Out');
+      const accounts = await listAccounts();
+      if (accounts.length === 0) {
+        log.info('Not signed in.');
         return;
       }
-      const target = args['logout'] || sessions[0]!;
-      const deleted = await deleteOAuthSession(target);
-      if (deleted) {
-        log.success(`Removed OAuth session for ${target}`);
+      let target = args['logout'] || undefined;
+      if (!target && accounts.length > 1 && !isNonInteractive()) {
+        for (const { did, handle } of accounts) log.info(`  ${handle ?? did}`);
+        target = (await prompt('Handle or DID to sign out: ')).trim() || undefined;
+      }
+      const removed = await logout(target);
+      if (removed) {
+        log.success(`Signed out ${target ?? removed}`);
       } else {
-        log.info(`No session found for ${target}`);
+        log.info(`No saved sign-in for ${target}`);
       }
       return;
     }
@@ -815,18 +772,20 @@ export async function runCLI(): Promise<void> {
     }
 
     if (args['clear-cache']) {
-      if (!args.handle || !args.password) {
-        throw new Error('--clear-cache requires --handle and --password to identify the cache');
-      }
       log.section('Clear Cache');
-      log.info('Authenticating to identify cache...');
-      client = await login(args.handle, args.password, args.pds ?? cfg.SLINGSHOT_RESOLVER);
-      const did = client.assertDid;
-      if (!did) {
-        throw new Error('Failed to get DID from session');
+      // The cache is keyed by DID; no sign-in is needed to find it.
+      let did: string | undefined;
+      if (args.handle) {
+        did = (await resolveIdentity(args.handle)).did;
+      } else {
+        const accounts = await listAccounts();
+        if (accounts.length !== 1) {
+          throw new Error('--clear-cache needs -h/--handle to choose whose cache to clear');
+        }
+        did = accounts[0]!.did;
       }
       clearCache(did);
-      log.success(`Cache cleared for ${args.handle} (${did})`);
+      log.success(`Cache cleared for ${args.handle ?? did} (${did})`);
       return;
     }
 
@@ -860,30 +819,7 @@ export async function runCLI(): Promise<void> {
     }
 
     if (mode === 'deduplicate') {
-      // OAuth first, then app-password credentials
-      const oauthDids = await listOAuthSessions();
-      if (oauthDids.length >= 1 && !args.password) {
-        const did = args.handle && args.handle.startsWith('did:') ? args.handle : oauthDids[0]!;
-        const handle = await getOAuthHandle(did);
-        log.info(`Using OAuth session for ${handle ?? did}`);
-        const oauthAgent = await restoreOAuthSession(did);
-        if (oauthAgent) {
-          client = oauthAgent as Client;
-        }
-      }
-      if (!client) {
-        if (!args.handle || !args.password) {
-          const creds = loadCredentials();
-          if (creds) {
-            args.handle = creds.handle;
-            args.password = creds.password;
-            log.info(`Using saved credentials for: ${creds.handle}`);
-          } else {
-            throw new Error('Deduplicate mode requires authentication. Run --oauth-login or pass --handle and --password.');
-          }
-        }
-        client = await login(args.handle, args.password, args.pds ?? cfg.SLINGSHOT_RESOLVER);
-      }
+      client = await authenticate(args.handle);
       if (args.rocksky) await ensureRockskyAccess(client, dryRun);
       log.section('Remove Duplicate Records');
       const windowLabel = args['dedup-window']
@@ -949,30 +885,7 @@ export async function runCLI(): Promise<void> {
     }
 
     if (mode === 'polish') {
-      // Authenticate — OAuth sessions take priority over app-password credentials.
-      const oauthDids = await listOAuthSessions();
-      if (oauthDids.length >= 1 && !args.password) {
-        const did = args.handle && args.handle.startsWith('did:') ? args.handle : oauthDids[0]!;
-        const handle = await getOAuthHandle(did);
-        log.info(`Using OAuth session for ${handle ?? did}`);
-        const oauthAgent = await restoreOAuthSession(did);
-        if (oauthAgent) {
-          client = oauthAgent as Client;
-        }
-      }
-      if (!client) {
-        if (!args.handle || !args.password) {
-          const creds = loadCredentials();
-          if (creds) {
-            args.handle = creds.handle;
-            args.password = creds.password;
-            log.info(`Using saved credentials for: ${creds.handle}`);
-          } else {
-            throw new Error('Polish mode requires authentication. Run --oauth-login or pass --handle and --password.');
-          }
-        }
-        client = await login(args.handle, args.password, args.pds ?? cfg.SLINGSHOT_RESOLVER);
-      }
+      client = await authenticate(args.handle);
       if (args.rocksky) await ensureRockskyAccess(client, dryRun);
 
       // With --rocksky, polish also cross-posts teal plays rocksky is missing.
@@ -1046,33 +959,7 @@ export async function runCLI(): Promise<void> {
       return;
     }
 
-    // Authenticate — OAuth sessions take priority over app-password credentials.
-    const oauthDids = await listOAuthSessions();
-    if (oauthDids.length >= 1 && !args.password) {
-      const did = args.handle && args.handle.startsWith('did:') ? args.handle : oauthDids[0]!;
-      const handle = await getOAuthHandle(did);
-      log.info(`Using OAuth session for ${handle ?? did}`);
-      const oauthAgent = await restoreOAuthSession(did);
-      if (oauthAgent) {
-          client = oauthAgent as Client;
-      } else {
-        log.warn('OAuth session could not be restored — falling back to app-password credentials.');
-      }
-    }
-    if (!client) {
-      if (!args.handle || !args.password) {
-        const creds = loadCredentials();
-        if (creds) {
-          args.handle = creds.handle;
-          args.password = creds.password;
-          log.info(`Using saved credentials for: ${creds.handle}`);
-        } else {
-          throw new Error('No stored OAuth session and no app-password credentials found. Run --oauth-login to authenticate.');
-        }
-      }
-      log.debug('Authenticating...');
-      client = await login(args.handle, args.password, args.pds ?? cfg.SLINGSHOT_RESOLVER);
-    }
+    client = await authenticate(args.handle);
     log.debug('Authentication successful');
     if (args.rocksky) await ensureRockskyAccess(client, dryRun);
 

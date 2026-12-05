@@ -250,9 +250,15 @@ importers:
         specifier: ^13.3.1
         version: 13.4.2
     devDependencies:
+      '@atproto/oauth-client-node':
+        specifier: ^0.3.16
+        version: 0.3.17
       '@types/node':
         specifier: ^25.5.0
         version: 25.6.0
+      open:
+        specifier: ^11.0.0
+        version: 11.0.0
       typescript:
         specifier: ^5.9.3
         version: 5.9.3
@@ -262,9 +268,6 @@ importers:
       '@atproto/lex':
         specifier: ^0.3.0
         version: 0.3.6
-      '@atproto/lex-password-session':
-        specifier: ^0.2.0
-        version: 0.2.0
       '@atproto/oauth-client-node':
         specifier: ^0.3.16
         version: 0.3.17
@@ -437,9 +440,6 @@ importers:
       '@atproto/lex':
         specifier: ^0.3.0
         version: 0.3.6
-      '@atproto/lex-password-session':
-        specifier: ^0.2.0
-        version: 0.2.0
       '@atproto/oauth-client-node':
         specifier: ^0.3.16
         version: 0.3.17
@@ -612,9 +612,6 @@ importers:
       '@atproto/lex':
         specifier: ^0.3.0
         version: 0.3.6
-      '@atproto/lex-password-session':
-        specifier: ^0.2.0
-        version: 0.2.0
       '@atproto/oauth-client-node':
         specifier: ^0.3.16
         version: 0.3.17
@@ -639,6 +636,9 @@ importers:
       cli-progress:
         specifier: ^3.12.0
         version: 3.12.0
+      open:
+        specifier: ^11.0.0
+        version: 11.0.0
       ora:
         specifier: ^9.0.0
         version: 9.3.0
@@ -771,9 +771,9 @@ importers:
       '@atproto/lex':
         specifier: ^0.3.0
         version: 0.3.6
-      '@atproto/lex-password-session':
-        specifier: ^0.2.0
-        version: 0.2.0
+      '@atproto/oauth-client-node':
+        specifier: ^0.3.16
+        version: 0.3.17
       '@bsky/sdk':
         specifier: 1.0.0
         version: 1.0.0(@atproto/lex@0.3.6)
@@ -792,6 +792,9 @@ importers:
       linkedom:
         specifier: ^0.18.14
         version: 0.18.15
+      open:
+        specifier: ^11.0.0
+        version: 11.0.0
     devDependencies:
       '@types/node':
         specifier: ^25.5.0
@@ -7252,7 +7255,7 @@ snapshots:
       '@atproto/jwk': 0.6.0
       '@atproto/jwk-jose': 0.1.11
       '@atproto/jwk-webcrypto': 0.2.0
-      '@atproto/oauth-client': 0.6.0
+      '@atproto/oauth-client': 0.6.1
       '@atproto/oauth-types': 0.6.3
 
   '@atproto/oauth-client@0.6.0':

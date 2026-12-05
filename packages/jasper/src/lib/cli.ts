@@ -37,11 +37,11 @@ ${chalk.bold("DAILY LIMIT OPTIONS")}
   --clear-imports         Clear all saved import state
 
 ${chalk.bold("AUTH OPTIONS")}
-  --oauth-login           Sign in via OAuth (opens browser)
-  --logout [DID]          Sign out (removes stored session)
-  --list-sessions         List stored OAuth sessions
-  --handle <handle>       AT Protocol handle for app password login
-  --password <password>   App password for login
+  --oauth-login           Sign in through your browser (OAuth)
+  --logout [handle|DID]   Sign out (forgets the saved sign-in)
+  --list-sessions         List signed-in accounts
+  --handle <handle>       Account to use or sign in as. Only needed when
+                          several accounts are signed in
 
 ${chalk.bold("EXAMPLES")}
   ${chalk.gray("# Interactive mode")}
@@ -65,14 +65,12 @@ ${chalk.bold("EXAMPLES")}
   ${chalk.gray("# Resume previous import")}
   jasper --resume
 
-  ${chalk.gray("# Sign in with OAuth")}
-  jasper --oauth-login
-
-  ${chalk.gray("# Sign in with app password (non-interactive)")}
-  jasper -i export.zip --handle your.handle --password app-password
+  ${chalk.gray("# Sign in (opens your browser; later runs reuse it)")}
+  jasper --oauth-login --handle your.handle
 
   ${chalk.gray("# CI / LLM-safe: never prompts, fails fast on missing input")}
-  jasper -i export.zip --handle h --password p -y --non-interactive
+  ${chalk.gray("# (sign in once beforehand with --oauth-login)")}
+  jasper -i export.zip --handle your.handle -y --non-interactive
 
 ${chalk.bold("MORE INFO")}
   ${chalk.gray("Privacy:")} https://github.com/ewanc26/pkgs/tree/main/packages/jasper/PRIVACY.md
@@ -130,6 +128,7 @@ export function parseCliArgs(argv: string[]): CommandLineArgs {
     logout: values.logout as string | undefined,
     listSessions: values["list-sessions"] as boolean | undefined,
     handle: values.handle as string | undefined,
+    // App passwords are no longer supported; kept so the CLI can say so.
     password: values.password as string | undefined,
     dailyLimit: values["daily-limit"]
       ? parseInt(values["daily-limit"] as string, 10)

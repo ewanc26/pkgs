@@ -42,7 +42,6 @@ export interface CommandLineArgs {
   
   // Authentication
   handle?: string;
-  password?: string;
   
   // Input
   input?: string;
@@ -99,8 +98,6 @@ export interface CommandLineArgs {
   verbose?: boolean;
   quiet?: boolean;
   dev?: boolean;
-  // Optional PDS override URL to skip identity resolution
-  pds?: string;
   
   // Legacy flags (for backwards compatibility)
   file?: string;
