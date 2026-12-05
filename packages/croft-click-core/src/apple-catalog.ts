@@ -9,6 +9,7 @@
  */
 
 import type { PlayRecord } from './types.js';
+import { dominantScript, stripReleaseSuffix } from './normalize.js';
 
 const SEARCH_ENDPOINT = 'https://itunes.apple.com/search';
 const DEFAULT_REQUEST_INTERVAL_MS = 3_100;
@@ -40,9 +41,27 @@ export interface AppleCatalogOptions {
   onProgress?: (progress: AppleCatalogProgress) => void;
   /** Override only for deterministic tests. */
   requestIntervalMs?: number;
+  /**
+   * Persistent cache of raw search answers (title + storefront → results),
+   * shared across runs. Only answers Apple actually gave are stored; failed
+   * requests are asked again next time. Candidates are scored locally on
+   * every run, so cached answers stay useful if the scoring changes.
+   */
+  searchCache?: AppleCatalogSearchCache;
+  /**
+   * Storefronts (ISO 3166-1 alpha-2) to search, in order. A play's own
+   * storefront from the export is always tried first; these follow, and are
+   * all there is when the export doesn't name one. Default: US.
+   */
+  storefronts?: string[];
 }
 
-interface ITunesSearchResult {
+export interface AppleCatalogSearchCache {
+  get(key: string): ITunesSearchResult[] | undefined;
+  set(key: string, results: ITunesSearchResult[]): void;
+}
+
+export interface ITunesSearchResult {
   kind?: string;
   artistName?: string;
   trackName?: string;
@@ -93,7 +112,9 @@ function titleCompatibility(source: string, candidate: string): 'exact' | 'suffi
   const b = normalize(candidate);
   if (!a || !b) return null;
   if (a === b) return 'exact';
-  if (b.startsWith(`${a} (`) || a.startsWith(`${b} (`)) return 'suffix';
+  // A trailing descriptor in either bracket style: "(Sleep)", "[Extended Version]".
+  const extends_ = (long: string, short: string) => long.startsWith(`${short} (`) || long.startsWith(`${short} [`);
+  if (extends_(b, a) || extends_(a, b)) return 'suffix';
   return null;
 }
 
@@ -106,10 +127,29 @@ function lookupKey(record: PlayRecord, hint: AppleCatalogHint | undefined): stri
   ]);
 }
 
-function searchKey(record: PlayRecord, hint: AppleCatalogHint | undefined): string {
-  return JSON.stringify([
-    normalize(record.trackName),
-    (hint?.country ?? 'US').toUpperCase(),
+/** One iTunes search: free text across fields, or the song title only. */
+interface CatalogQuery {
+  term: string;
+  titleOnly: boolean;
+  country: string;
+}
+
+function searchKey(query: CatalogQuery): string {
+  return JSON.stringify([query.titleOnly ? 'title' : 'text', normalize(query.term), query.country]);
+}
+
+/**
+ * The searches to try for a play, most specific first: in each storefront,
+ * title + album (when the export names an album), then the title alone.
+ * Title-only results for a common title are dominated by popular songs, so
+ * the album is what finds a small artist's track; the title-only search
+ * still catches albums the catalogue names differently.
+ */
+function catalogQueries(record: PlayRecord, storefronts: string[]): CatalogQuery[] {
+  const album = stripReleaseSuffix(record.releaseName ?? '').trim();
+  return storefronts.flatMap((country) => [
+    ...(album ? [{ term: `${record.trackName} ${album}`, titleOnly: false, country }] : []),
+    { term: record.trackName, titleOnly: true, country },
   ]);
 }
 
@@ -158,17 +198,81 @@ function scoreCandidate(
   return score;
 }
 
+/**
+ * The best-scoring candidate, or null when none fits or the best score is
+ * shared by different artists: that is genuinely ambiguous, so it is not
+ * guessed; the next search, then MusicBrainz, get a chance, and the importer
+ * ultimately refuses to publish an unresolved artist.
+ */
+function pickCandidate(
+  record: PlayRecord,
+  hint: AppleCatalogHint | undefined,
+  candidates: ITunesSearchResult[],
+): AppleCatalogMatch | null {
+  const scored = candidates
+    .map((candidate) => ({ candidate, score: scoreCandidate(record, hint, candidate) }))
+    .filter((entry): entry is { candidate: ITunesSearchResult; score: number } => entry.score !== null)
+    .sort((a, b) => b.score - a.score);
+  const top = scored[0];
+  if (!top) return null;
+  const tied = scored.filter((entry) => entry.score === top.score);
+  const tiedArtists = new Set(tied.map((entry) => normalize(entry.candidate.artistName)));
+  const chosen = tiedArtists.size === 1 ? top : sameRecordingTwice(record, tied.map((entry) => entry));
+  if (!chosen) return null;
+  return {
+    artistName: chosen.candidate.artistName!,
+    trackName: chosen.candidate.trackName!,
+    albumName: chosen.candidate.collectionName,
+    trackId: chosen.candidate.trackId,
+  };
+}
+
+/**
+ * Tied candidates that are one recording listed under two spellings of the
+ * artist ("Чайковский" / "Tchaikovsky"): same title, same album,
+ * lengths within a second. Then the spelling written in the same script as
+ * the title is taken; anything else stays ambiguous.
+ */
+function sameRecordingTwice<T extends { candidate: ITunesSearchResult }>(record: PlayRecord, tied: T[]): T | null {
+  const first = tied[0]!.candidate;
+  const same = tied.every(({ candidate }) =>
+    normalize(candidate.trackName) === normalize(first.trackName) &&
+    releaseKey(candidate.collectionName) === releaseKey(first.collectionName) &&
+    Math.abs((candidate.trackTimeMillis ?? 0) - (first.trackTimeMillis ?? 0)) <= 1_000);
+  if (!same) return null;
+  const script = dominantScript(record.trackName);
+  if (!script) return null;
+  const inScript = tied.filter(({ candidate }) => dominantScript(candidate.artistName ?? '') === script);
+  const spellings = new Set(inScript.map(({ candidate }) => normalize(candidate.artistName)));
+  return spellings.size === 1 ? inScript[0]! : null;
+}
+
 export class AppleCatalogClient {
   private readonly fetchImpl: typeof fetch;
   private readonly requestIntervalMs: number;
   private readonly cache = new Map<string, AppleCatalogMatch | null>();
-  /** Search responses are cached by title + storefront, then rescored locally. */
+  /** Search responses, by query + storefront; candidates are rescored locally. */
   private readonly searchCache = new Map<string, ITunesSearchResult[]>();
+  private readonly diskCache?: AppleCatalogSearchCache;
+  private readonly storefronts: string[];
   private nextSlot = Promise.resolve();
+  /** Search requests actually sent (cache hits excluded). */
+  requestCount = 0;
 
   constructor(opts: AppleCatalogOptions = {}) {
     this.fetchImpl = opts.fetchImpl ?? globalThis.fetch.bind(globalThis);
     this.requestIntervalMs = opts.requestIntervalMs ?? DEFAULT_REQUEST_INTERVAL_MS;
+    this.diskCache = opts.searchCache;
+    const storefronts = (opts.storefronts ?? [])
+      .map((code) => code.trim().toUpperCase())
+      .filter((code) => /^[A-Z]{2}$/.test(code));
+    this.storefronts = storefronts.length ? [...new Set(storefronts)] : ['US'];
+  }
+
+  /** The storefronts to search for a play, its own first. */
+  storefrontsFor(hint: AppleCatalogHint | undefined): string[] {
+    const own = hint?.country?.toUpperCase();
+    return own ? [own, ...this.storefronts.filter((code) => code !== own)] : this.storefronts;
   }
 
   private async waitForSlot(): Promise<void> {
@@ -180,28 +284,29 @@ export class AppleCatalogClient {
     await mine;
   }
 
-  private async search(
-    record: PlayRecord,
-    hint: AppleCatalogHint | undefined,
-    signal?: AbortSignal,
-  ): Promise<ITunesSearchResult[]> {
-    const key = searchKey(record, hint);
+  private async search(query: CatalogQuery, signal?: AbortSignal): Promise<ITunesSearchResult[]> {
+    const key = searchKey(query);
     const cached = this.searchCache.get(key);
     if (cached !== undefined) return cached;
+    const stored = this.diskCache?.get(key);
+    if (stored !== undefined) {
+      this.searchCache.set(key, stored);
+      return stored;
+    }
 
-    const country = (hint?.country ?? 'US').toLowerCase();
     const params = new URLSearchParams({
-      term: record.trackName,
-      country,
+      term: query.term,
+      country: query.country.toLowerCase(),
       media: 'music',
       entity: 'song',
-      attribute: 'songTerm',
+      ...(query.titleOnly ? { attribute: 'songTerm' } : {}),
       limit: '25',
     });
 
     await this.waitForSlot();
     signal?.throwIfAborted();
 
+    this.requestCount++;
     const response = await this.fetchImpl(`${SEARCH_ENDPOINT}?${params.toString()}`, {
       headers: { Accept: 'application/json' },
       signal,
@@ -214,6 +319,7 @@ export class AppleCatalogClient {
     const body = (await response.json()) as ITunesSearchResponse;
     const results = body.results ?? [];
     this.searchCache.set(key, results);
+    this.diskCache?.set(key, results);
     return results;
   }
 
@@ -226,34 +332,16 @@ export class AppleCatalogClient {
     if (this.cache.has(key)) return this.cache.get(key)!;
 
     let match: AppleCatalogMatch | null = null;
-    try {
-      const candidates = await this.search(record, hint, signal);
-      const scored = candidates
-        .map((candidate) => ({ candidate, score: scoreCandidate(record, hint, candidate) }))
-        .filter((entry): entry is { candidate: ITunesSearchResult; score: number } => entry.score !== null)
-        .sort((a, b) => b.score - a.score);
-
-      const top = scored[0];
-      if (top) {
-        // A tied best score with different artists is genuinely ambiguous. Do
-        // not guess; MusicBrainz gets a chance next and the importer ultimately
-        // refuses to publish an unresolved artist.
-        const tiedArtists = new Set(
-          scored
-            .filter((entry) => entry.score === top.score)
-            .map((entry) => normalize(entry.candidate.artistName)),
-        );
-        if (tiedArtists.size === 1) {
-          match = {
-            artistName: top.candidate.artistName!,
-            trackName: top.candidate.trackName!,
-            albumName: top.candidate.collectionName,
-            trackId: top.candidate.trackId,
-          };
-        }
+    for (const query of catalogQueries(record, this.storefrontsFor(hint))) {
+      let candidates: ITunesSearchResult[];
+      try {
+        candidates = await this.search(query, signal);
+      } catch (err) {
+        if (signal?.aborted) throw err;
+        continue;
       }
-    } catch {
-      match = null;
+      match = pickCandidate(record, hint, candidates);
+      if (match) break;
     }
 
     this.cache.set(key, match);
@@ -306,7 +394,7 @@ export async function enrichWithAppleCatalog(
           ...record,
           artists: [{ artistName: match.artistName }],
         };
-        if (!next.releaseName && match.albumName) next.releaseName = match.albumName;
+        if (!next.releaseName && match.albumName) next.releaseName = stripReleaseSuffix(match.albumName);
         out[index] = next;
         enriched += 1;
       }

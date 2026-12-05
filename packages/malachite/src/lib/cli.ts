@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import { Client } from '@atproto/lex'
 import { com } from '@bsky/sdk/lexicons'
-import type { PlayRecord, Config, CommandLineArgs, PublishResult } from '../types.js';
+import type { PlayRecord, Config, CommandLineArgs, PublishResult, UnresolvedAppleAction } from '../types.js';
 import { MALACHITE_MODES, malachiteModeNeeds, type ImportMode } from '@ewanc26/croft-click-core';
 import { runAccountCommand } from '@ewanc26/tui/accounts';
 import { CliUsageError, runCli, standardOptions, type CliSpec, type CliValues, type OptionSpec } from '@ewanc26/tui/cli';
@@ -9,17 +9,24 @@ import { chooseOutcome, input, select } from '@ewanc26/tui/prompt';
 import { authenticate, listAccounts, oauth, resolveIdentity } from './auth.js';
 import { parseLastFmCsv, convertToPlayRecord, fetchLastFmToTempFile } from '../lib/csv.js';
 import * as fs from 'fs';
+import * as path from 'path';
 import { parseSpotifyJson, convertSpotifyToPlayRecord } from '../lib/spotify.js';
 import {
   parseAppleMusicCsv,
   parseAppleMusicDailyTracksCsv,
+  detectAppleStorefronts,
   convertAppleMusicRecords,
   applyAppleLibrary,
 } from '../lib/apple-music.js';
 import { parseYouTubeMusicJson, convertYouTubeMusicToPlayRecord } from '../lib/youtube-music.js';
 import { parseListenBrainzJson, convertListenBrainzToPlayRecord } from '../lib/listenbrainz.js';
 import { parseCombinedExports } from '../lib/merge.js';
-import { enrichWithMusicBrainz } from '@ewanc26/croft-click-core';
+import { applyAppleArtistOverrides, readAppleArtistOverrides } from './apple-overrides.js';
+import {
+  enrichWithMusicBrainz,
+  UnresolvedAppleArtistsError,
+  filterNewRecords as filterNewRecordsCore,
+} from '@ewanc26/croft-click-core';
 import { publishRecordsWithApplyWrites } from './publisher.js';
 import { prompt, confirm, promptPath, isNonInteractive } from '../utils/input.js';
 import { sortRecords } from '../utils/helpers.js';
@@ -85,9 +92,13 @@ export const spec: CliSpec = {
     { name: 'lastfm-api-key', type: 'string', value: 'key', group: IMPORT, description: 'Your free Last.fm API key (or LASTFM_API_KEY); https://www.last.fm/api/account/create' },
     { name: 'apple-input', type: 'string', value: 'path', group: APPLE, description: '"Apple Music Play Activity.csv"' },
     { name: 'apple-daily-tracks', type: 'string', value: 'path', group: APPLE, description: '"Apple Music - Play History Daily Tracks.csv", which fills in artists the play activity leaves out' },
-    { name: 'apple-library', type: 'string', value: 'path', group: APPLE, description: 'Your Music "Library.xml", which fills in lengths, albums and artists' },
+    { name: 'apple-library', type: 'string', value: 'path', group: APPLE, description: 'Your Music "Library.xml", or "Apple Music Library Tracks.json" (.json or .json.zip) from the Apple data export, which fills in lengths, albums and artists' },
+    { name: 'apple-raw-plays', type: 'boolean', group: APPLE, description: 'Import every playback segment as its own play (default: merge pause/resume segments and drop listens shorter than half the track or 4 minutes, like Last.fm)' },
     { name: 'enrich', type: 'boolean', group: APPLE, description: 'Look missing artists up on MusicBrainz (one a second, so slow for big imports)' },
-    { name: 'allow-unresolved-apple', type: 'boolean', group: APPLE, description: 'Import Apple plays still missing an artist (otherwise nothing is imported)' },
+    { name: 'apple-storefront', type: 'string', value: 'codes', group: APPLE, description: 'Apple storefronts to search with --enrich, e.g. "ru,am" (default: the countries in --apple-daily-tracks, most-played first, else US)' },
+    { name: 'apple-artist-overrides', type: 'string', value: 'file', group: APPLE, description: 'JSON list of artists for Apple plays nothing else attributes: [{"title", "album"?, "artist"}]' },
+    { name: 'unresolved-apple', type: 'string', value: 'action', group: APPLE, description: 'Apple plays still missing an artist: stop (default: import nothing), skip (leave them out, saved to a file in the logs directory) or allow (publish them without an artist)' },
+    { name: 'allow-unresolved-apple', type: 'boolean', group: APPLE, description: 'Same as --unresolved-apple allow' },
     { name: 'clear-cache', type: 'boolean', group: DELETE, description: 'Forget the cached records for an account (choose with --handle)' },
     { name: 'clear-all-caches', type: 'boolean', group: DELETE, description: 'Forget every cached record' },
     { name: 'clear-credentials', type: 'boolean', group: DELETE, description: 'Delete an app password saved by an older version' },
@@ -122,6 +133,23 @@ export const spec: CliSpec = {
   ],
 };
 
+const UNRESOLVED_APPLE_ACTIONS = ['stop', 'skip', 'allow'] as const;
+
+/** `--unresolved-apple`, with `--allow-unresolved-apple` as an alias for `allow`. */
+export function unresolvedAppleAction(
+  value: string | undefined,
+  allowAlias: boolean | undefined
+): UnresolvedAppleAction {
+  const action = value?.trim().toLowerCase();
+  if (action && !(UNRESOLVED_APPLE_ACTIONS as readonly string[]).includes(action)) {
+    throw new CliUsageError(`Invalid --unresolved-apple "${value}". Use one of: ${UNRESOLVED_APPLE_ACTIONS.join(', ')}`);
+  }
+  if (allowAlias && action && action !== 'allow') {
+    throw new CliUsageError(`--allow-unresolved-apple conflicts with --unresolved-apple ${action}; pass only one.`);
+  }
+  return (action as UnresolvedAppleAction | undefined) ?? (allowAlias ? 'allow' : 'stop');
+}
+
 /** The parsed flags in the shape the rest of Malachite reads. */
 export function toArgs(values: CliValues): CommandLineArgs {
   const str = (name: string) => (typeof values[name] === 'string' ? (values[name] as string) : undefined);
@@ -137,6 +165,7 @@ export function toArgs(values: CliValues): CommandLineArgs {
   if (mode && !MALACHITE_MODES.some((m) => m.value === mode.toLowerCase())) {
     throw new CliUsageError(`Unknown mode "${mode}". Choose one of: ${MALACHITE_MODES.map((m) => m.value).join(', ')}.`);
   }
+  const unresolvedApple = unresolvedAppleAction(str('unresolved-apple'), bool('allow-unresolved-apple'));
   return {
     handle: str('handle'),
     input: str('input'),
@@ -144,8 +173,12 @@ export function toArgs(values: CliValues): CommandLineArgs {
     'apple-input': str('apple-input'),
     'apple-daily-tracks': str('apple-daily-tracks'),
     'apple-library': str('apple-library'),
+    'apple-raw-plays': bool('apple-raw-plays'),
     enrich: bool('enrich'),
-    'allow-unresolved-apple': bool('allow-unresolved-apple'),
+    'apple-storefront': str('apple-storefront'),
+    'apple-artist-overrides': str('apple-artist-overrides'),
+    'unresolved-apple': unresolvedApple,
+    'allow-unresolved-apple': unresolvedApple === 'allow',
     'youtube-input': str('youtube-input'),
     'listenbrainz-input': str('listenbrainz-input'),
     'lastfm-user': str('lastfm-user'),
@@ -240,7 +273,7 @@ async function runInteractiveMode(): Promise<CommandLineArgs | null> {
     args['apple-daily-tracks'] =
       (await promptPath('"Play History Daily Tracks" CSV, which fills in missing artists (Enter to skip):', 'csv', { optional: true })) || undefined;
     args['apple-library'] =
-      (await promptPath('"Library.xml", which fills in lengths and albums (Enter to skip):', 'xml', { optional: true })) || undefined;
+      (await promptPath('"Library.xml" or "Apple Music Library Tracks.json(.zip)", which fills in artists, lengths and albums (Enter to skip):', 'apple-library', { optional: true })) || undefined;
   }
   if (mode === 'combined') {
     args['youtube-input'] = (await promptPath('YouTube Music export (Enter to skip):', 'json', { optional: true })) || undefined;
@@ -259,6 +292,55 @@ async function runInteractiveMode(): Promise<CommandLineArgs | null> {
   // records still ask once the plan has been shown.
   if (needs.files) args.yes = true;
   return args;
+}
+
+/** An Apple Music play that would be published without an artist. */
+function isUnattributedApplePlay(record: PlayRecord): boolean {
+  return !record.artists?.length && record.musicServiceUri.toLowerCase().includes('music.apple.com');
+}
+
+/** Save skipped Apple plays as JSON Lines in the logs directory; returns the path. */
+function writeUnresolvedApplePlays(records: PlayRecord[]): string {
+  const dir = getMalachiteLogsDir();
+  fs.mkdirSync(dir, { recursive: true });
+  const file = path.join(dir, `unresolved-apple-${new Date().toISOString().replace(/[:.]/g, '-')}.jsonl`);
+  const lines = records.map(record => JSON.stringify({
+    playedTime: record.playedTime,
+    trackName: record.trackName,
+    releaseName: record.releaseName,
+    duration: record.duration,
+    isrc: record.isrc,
+    originUri: record.originUri,
+  }));
+  fs.writeFileSync(file, lines.join('\n') + '\n');
+  return file;
+}
+
+/**
+ * Storefronts for Apple catalogue lookups: --apple-storefront, else the
+ * countries in --apple-daily-tracks (most-played first), else the core's US.
+ */
+function appleStorefronts(args: CommandLineArgs): string[] | undefined {
+  const flag = args['apple-storefront'];
+  let storefronts: string[] | undefined;
+  let source = '';
+  if (flag) {
+    storefronts = flag.split(',').map(code => code.trim().toUpperCase()).filter(Boolean);
+    source = '--apple-storefront';
+  } else if (args['apple-daily-tracks']) {
+    try {
+      storefronts = detectAppleStorefronts(args['apple-daily-tracks']);
+      source = 'Apple Music - Play History Daily Tracks';
+    } catch (err) {
+      log.warn(`Could not read storefronts from ${args['apple-daily-tracks']}: ${(err as Error).message}`);
+    }
+  }
+  if (storefronts?.length) {
+    log.info(`Apple catalogue storefronts: ${storefronts.join(', ')} (from ${source}); a play's own storefront is tried first`);
+    return storefronts;
+  }
+  log.info('Apple catalogue storefront: US (pass --apple-storefront to choose)');
+  return undefined;
 }
 
 async function main({ values }: { values: CliValues }): Promise<void> {
@@ -518,8 +600,9 @@ async function main({ values }: { values: CliValues }): Promise<void> {
         apple: args['apple-input'],
         appleDailyTracks: args['apple-daily-tracks'],
         appleLibrary: args['apple-library'],
+        appleRawPlays: args['apple-raw-plays'],
         youtube: args['youtube-input'],
-        listenbrainz: args['listenbrainz-input']
+        listenbrainz: args['listenbrainz-input'],
       }, cfg, isDebug);
       rawRecordCount = records.length;
     } else if (mode === 'spotify') {
@@ -529,14 +612,14 @@ async function main({ values }: { values: CliValues }): Promise<void> {
       records = spotifyRecords.map(record => convertSpotifyToPlayRecord(record, cfg, isDebug)).filter((r): r is PlayRecord => r !== null);
     } else if (mode === 'apple') {
       log.info('Importing from Apple Music export...');
-      const parsedAppleRecords = parseAppleMusicCsv(args.input!);
+      const parsedAppleRecords = parseAppleMusicCsv(args.input!, { rawPlays: args['apple-raw-plays'] });
       rawRecordCount = parsedAppleRecords.length;
-      const appleRecords = args['apple-library']
-        ? applyAppleLibrary(parsedAppleRecords, args['apple-library'])
-        : parsedAppleRecords;
       const appleArtists = args['apple-daily-tracks']
         ? parseAppleMusicDailyTracksCsv(args['apple-daily-tracks'])
         : undefined;
+      const appleRecords = args['apple-library']
+        ? applyAppleLibrary(parsedAppleRecords, args['apple-library'], appleArtists)
+        : parsedAppleRecords;
       records = convertAppleMusicRecords(appleRecords, appleArtists);
     } else if (mode === 'youtube') {
       log.info('Importing from YouTube Music export...');
@@ -557,6 +640,19 @@ async function main({ values }: { values: CliValues }): Promise<void> {
 
     log.success(`Loaded ${formatLocaleNumber(rawRecordCount)} records`);
 
+    if (args['apple-artist-overrides']) {
+      const overrides = readAppleArtistOverrides(args['apple-artist-overrides']);
+      const applied = applyAppleArtistOverrides(records, overrides);
+      records = applied.records;
+      log.info(
+        `Artists from ${args['apple-artist-overrides']}: ${formatLocaleNumber(applied.filled)} play(s) filled ` +
+        `by ${formatLocaleNumber(overrides.length - applied.unused.length)} of ${formatLocaleNumber(overrides.length)} entr(ies)`
+      );
+      for (const unused of applied.unused) {
+        log.warn(`  no unattributed play matched: "${unused.title}"${unused.album ? ` (${unused.album})` : ''}`);
+      }
+    }
+
     // Remove exact duplicates from the input before any network enrichment.
     const dedupResult = deduplicateInputRecords(records);
     records = dedupResult.unique;
@@ -572,6 +668,10 @@ async function main({ values }: { values: CliValues }): Promise<void> {
     // --rocksky they may still be missing from rocksky.
     let alreadyInTeal: PlayRecord[] = [];
     const crossPostOptions = { dryRun, yes: args.yes ?? false, dangerZone: args['danger-zone'] ?? false };
+
+    // Kept for a second pass after --enrich: records with no artist can't match
+    // an existing copy (every dedup tier keys on the artist) until it is filled.
+    let existingForRecheck: Awaited<ReturnType<typeof fetchExistingRecords>> | undefined;
 
     if (client) {
       const originalRecords = [...records];
@@ -592,6 +692,7 @@ async function main({ values }: { values: CliValues }): Promise<void> {
       records = filterNewRecords(records, existingMap);
       const newToTeal = new Set(records);
       alreadyInTeal = originalRecords.filter((record) => !newToTeal.has(record));
+      if (carSyncOk) existingForRecheck = existingMap;
 
       if (records.length === 0 && carSyncOk) {
         log.success('All records already exist in Teal. Nothing to import!');
@@ -630,24 +731,58 @@ async function main({ values }: { values: CliValues }): Promise<void> {
           `Looking up ${formatLocaleNumber(gaps)} new record(s) with no artist. ` +
           `MusicBrainz allows one request per second, so this will take a while.`
         );
+        const beforeEnrich = records;
         let lastLogged = 0;
         const result = await enrichWithMusicBrainz(records, {
           userAgent: `malachite/v${VERSION} ( https://github.com/ewanc26/pkgs )`,
-          allowUnresolvedApple: args['allow-unresolved-apple'] ?? false,
+          // skip also needs the core to return, rather than throw on, the
+          // plays it couldn't attribute; they are taken out just below.
+          allowUnresolvedApple: (args['unresolved-apple'] ?? 'stop') !== 'stop',
           onProgress: ({ processed, total }) => {
             if (processed - lastLogged >= 50 || processed === total) {
               lastLogged = processed;
               log.info(`  ${formatLocaleNumber(processed)}/${formatLocaleNumber(total)} looked up...`);
             }
           },
+          appleCatalogStorefronts: appleStorefronts(args),
+        }).catch((err: unknown) => {
+          if (err instanceof UnresolvedAppleArtistsError) {
+            err.message +=
+              ' Pass --unresolved-apple skip to leave those plays out (they are saved to a file for review), ' +
+              'or --unresolved-apple allow to publish them without an artist.';
+          }
+          throw err;
         });
         records = result.records;
         log.success(`Filled in ${formatLocaleNumber(result.enriched)} artist name(s)`);
 
+        const filledAt = records.flatMap((record, i) =>
+          record.artists?.length && !beforeEnrich[i]?.artists?.length ? [i] : []);
+
+        // Only records that just gained an artist are re-checked: the rest were
+        // already compared, and re-running them would reset the one-to-one
+        // cross-source claims made in the first pass.
+        if (existingForRecheck) {
+          const filled = filledAt.map(i => records[i]!);
+          const stillNew = new Set(filterNewRecordsCore(filled, existingForRecheck, {
+            windowMs: DEFAULT_DEDUP_WINDOW_MS,
+          }));
+          const alreadyInTeal = filled.length - stillNew.size;
+          if (alreadyInTeal > 0) {
+            const filledSet = new Set(filled);
+            records = records.filter(record => !filledSet.has(record) || stillNew.has(record));
+            log.info(
+              `Skipped ${formatLocaleNumber(alreadyInTeal)} record(s) already in Teal ` +
+              `once their artist was known`
+            );
+          }
+        }
+
         // Malachite's default is to abort rather than publish unattributed plays.
-        // With --allow-unresolved-apple the core stops throwing, so report exactly
+        // With --unresolved-apple allow the core stops throwing, so report exactly
         // what is about to go out so it is visible in the transcript afterwards.
-        if (result.unresolvedApple > 0) {
+        // (skip removes them below, before anything is published.)
+        if (result.unresolvedApple > 0 && args['unresolved-apple'] === 'allow') {
           const unresolvedTitles = [
             ...new Set(records.filter(r => !r.artists?.length).map(r => r.trackName)),
           ];
@@ -671,6 +806,25 @@ async function main({ values }: { values: CliValues }): Promise<void> {
         if (enrichedDedup.duplicates > 0) {
           log.warn(`Removed ${formatLocaleNumber(enrichedDedup.duplicates)} duplicate(s) after MusicBrainz enrichment`);
         }
+      }
+    }
+
+    // --unresolved-apple skip: leave out Apple plays that still have no artist
+    // (with or without --enrich), and keep them in a file for a manual look.
+    if (args['unresolved-apple'] === 'skip') {
+      const unresolved = records.filter(isUnattributedApplePlay);
+      if (unresolved.length > 0) {
+        records = records.filter(record => !isUnattributedApplePlay(record));
+        const file = writeUnresolvedApplePlays(unresolved);
+        const titles = [...new Set(unresolved.map(record => record.trackName))];
+        log.warn(
+          `Skipping ${formatLocaleNumber(unresolved.length)} Apple Music play(s) with no artist ` +
+          `across ${formatLocaleNumber(titles.length)} title(s) (--unresolved-apple skip); they are not published.`
+        );
+        for (const title of titles.slice(0, 5)) log.warn(`  • ${title}`);
+        if (titles.length > 5) log.warn(`  …and ${formatLocaleNumber(titles.length - 5)} more`);
+        log.info(`Saved for review: ${file}`);
+        log.blank();
       }
     }
 
@@ -774,7 +928,7 @@ async function main({ values }: { values: CliValues }): Promise<void> {
       mode === 'sync' || mode === 'combined',
       importState,
       args['danger-zone'] ?? false,
-      args['allow-unresolved-apple'] ?? false,
+      args['unresolved-apple'] === 'allow',
       // Offer an exit when the estimate says the import will span days (#94).
       // Interactive runs already confirmed publishing, but this confirmation
       // carries new information: the duration estimate. Non-interactive runs

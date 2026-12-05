@@ -1,11 +1,17 @@
 /**
- * Apple Music / iTunes `Library.xml` (an XML property list). Optional companion
- * to the Play Activity CSV: many rows lack a track length, and some lost their
- * album or artist. The library knows each track's Total Time, Album and Artist.
+ * Apple Music library, as an optional companion to the Play Activity CSV: many
+ * rows lack a track length, and current exports have no artist at all. The
+ * library knows each track's length, album and artist.
+ *
+ * Two formats are accepted:
+ * - `Library.xml` (an XML property list) exported from Music/iTunes;
+ * - `Apple Music Library Tracks.json` from the Apple data-privacy export,
+ *   either unpacked or still inside its `.json.zip`.
  */
 
 import * as fs from "fs";
 import type { AppleMusicRecord } from "@ewanc26/croft-click-core";
+import { extractTextEntries, isZipArchive } from "@ewanc26/croft-click-core";
 
 export interface AppleLibraryTrack {
   name: string;
@@ -134,8 +140,63 @@ export function parseAppleLibraryContent(xml: string): AppleLibraryTrack[] {
   return out;
 }
 
+/**
+ * Parse `Apple Music Library Tracks.json` from the data-privacy export: an
+ * array of tracks with `Title`, `Artist`, `Album` and `Track Duration` (ms).
+ */
+export function parseAppleLibraryJsonContent(json: string): AppleLibraryTrack[] {
+  const root: unknown = JSON.parse(json);
+  if (!Array.isArray(root)) return [];
+
+  const out: AppleLibraryTrack[] = [];
+  for (const entry of root) {
+    if (typeof entry !== "object" || entry === null) continue;
+    const track = entry as Record<string, unknown>;
+    const contentType = track["Content Type"];
+    if (typeof contentType === "string" && contentType !== "Song") continue;
+    const name = typeof track.Title === "string" ? track.Title.trim() : "";
+    if (!name) continue;
+    const duration = track["Track Duration"];
+    out.push({
+      name,
+      artist: typeof track.Artist === "string" && track.Artist.trim() ? track.Artist.trim() : undefined,
+      album: typeof track.Album === "string" && track.Album.trim() ? track.Album.trim() : undefined,
+      durationMs: typeof duration === "number" && duration > 0 ? duration : undefined,
+    });
+  }
+  return out;
+}
+
+/** Parse either library format, telling them apart by content. */
+export function parseAppleLibraryText(text: string): AppleLibraryTrack[] {
+  const content = text.charCodeAt(0) === 0xfeff ? text.slice(1) : text;
+  const first = content.trimStart()[0];
+  return first === "[" || first === "{"
+    ? parseAppleLibraryJsonContent(content)
+    : parseAppleLibraryContent(content);
+}
+
+/**
+ * Read a library file: `Library.xml`, `Apple Music Library Tracks.json`, or the
+ * `.json.zip` Apple ships it in.
+ */
+export function parseAppleLibraryFile(filePath: string): AppleLibraryTrack[] {
+  const bytes = fs.readFileSync(filePath);
+  if (!isZipArchive(bytes)) return parseAppleLibraryText(bytes.toString("utf-8"));
+
+  const [entry] = extractTextEntries(
+    bytes,
+    (name) => !name.startsWith("__MACOSX/") && /\.(json|xml)$/i.test(name),
+  );
+  if (!entry) {
+    throw new Error(`No .json or .xml library file found inside ${filePath}`);
+  }
+  return parseAppleLibraryText(entry.text);
+}
+
+/** @deprecated Use {@link parseAppleLibraryFile}, which also reads the JSON export. */
 export function parseAppleLibraryXml(filePath: string): AppleLibraryTrack[] {
-  return parseAppleLibraryContent(fs.readFileSync(filePath, "utf-8"));
+  return parseAppleLibraryFile(filePath);
 }
 
 /** Mirrors croft-click-core's title normalisation so Play Activity titles line up. */
@@ -148,6 +209,9 @@ function titleKey(title: string): string {
     .replace(/\s+/g, " ")
     .trim();
 }
+
+/** Library and Play Activity lengths of the same recording differ by a few ms. */
+const DURATION_TOLERANCE_MS = 2_000;
 
 const artistKey = (artist: string) =>
   artist.normalize("NFKC").toLowerCase().trim();
@@ -166,11 +230,20 @@ const firstFilled = (
 /**
  * Fill missing duration, album and artist on Play Activity rows from the
  * library. A row is only matched when exactly one library track fits, so a
- * title shared by several tracks never gets another track's length.
+ * title shared by several tracks never gets another track's length. The
+ * row's own length picks between same-titled tracks, and when the artist is
+ * being inferred from the title alone, a track of a different length is
+ * treated as another recording and left alone.
+ *
+ * `artistLookup` (the Daily Tracks title → artist map) outranks the library's
+ * artist: the privacy-export library often spells artists in Latin script
+ * ("Rachmaninoff" for "Рахманинов"), which would no longer match the same
+ * listen already imported from Last.fm.
  */
 export function backfillAppleRecords(
   records: AppleMusicRecord[],
   tracks: AppleLibraryTrack[],
+  artistLookup?: Map<string, string>,
 ): { records: AppleMusicRecord[]; filled: number } {
   const byTitle = new Map<string, AppleLibraryTrack[]>();
   for (const track of tracks) {
@@ -184,16 +257,29 @@ export function backfillAppleRecords(
   const out = records.map((row) => {
     const title = firstFilled(row, ["Content Name", "Song Name"]);
     if (!title) return row;
-    const artist = firstFilled(row, ["Artist Name", "Container Artist Name"]);
+    const artist =
+      firstFilled(row, ["Artist Name", "Container Artist Name"]) ??
+      artistLookup?.get(titleKey(title));
 
     const candidates = byTitle.get(titleKey(title)) ?? [];
-    const pool = artist
+    let pool = artist
       ? candidates.filter(
           (c) => !c.artist || artistKey(c.artist) === artistKey(artist),
         )
       : candidates;
+    const rowDuration = Number(row["Media Duration In Milliseconds"]);
+    const sameLength = (c: AppleLibraryTrack) =>
+      c.durationMs !== undefined &&
+      Math.abs(c.durationMs - rowDuration) <= DURATION_TOLERANCE_MS;
+    if (pool.length > 1 && rowDuration > 0) {
+      const timed = pool.filter(sameLength);
+      if (timed.length === 1) pool = timed;
+    }
     if (pool.length !== 1) return row;
     const match = pool[0];
+    if (!artist && rowDuration > 0 && match.durationMs !== undefined && !sameLength(match)) {
+      return row;
+    }
 
     const patch: Partial<AppleMusicRecord> = {};
     if (

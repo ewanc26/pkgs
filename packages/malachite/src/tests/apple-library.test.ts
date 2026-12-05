@@ -1,7 +1,13 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { strToU8, zipSync } from "fflate";
 import {
   parseAppleLibraryContent,
+  parseAppleLibraryJsonContent,
+  parseAppleLibraryFile,
   backfillAppleRecords,
 } from "../lib/apple-library.js";
 import { convertAppleMusicRecords } from "../lib/apple-music.js";
@@ -134,5 +140,87 @@ describe("backfillAppleRecords", () => {
     const [play] = convertAppleMusicRecords(records);
     assert.equal(play.duration, 202);
     assert.equal(play.releaseName, "Blue");
+  });
+});
+
+const LIBRARY_JSON = JSON.stringify([
+  {
+    "Content Type": "Song",
+    Title: "Shared Title",
+    Artist: "Band A",
+    Album: "First",
+    "Track Duration": 180000,
+  },
+  {
+    "Content Type": "Song",
+    Title: "Shared Title",
+    Artist: "Band B",
+    Album: "Second",
+    "Track Duration": 240000,
+  },
+  { "Content Type": "Song", Title: "Solo", Artist: "Singer", "Track Duration": 200000 },
+  { "Content Type": "Music Video", Title: "Clip", Artist: "Singer" },
+  { "Content Type": "Song", Title: "" },
+]);
+
+describe("Apple Music Library Tracks.json", () => {
+  it("reads songs with title, artist, album and length, skipping videos", () => {
+    assert.deepEqual(parseAppleLibraryJsonContent(LIBRARY_JSON), [
+      { name: "Shared Title", artist: "Band A", album: "First", durationMs: 180000 },
+      { name: "Shared Title", artist: "Band B", album: "Second", durationMs: 240000 },
+      { name: "Solo", artist: "Singer", album: undefined, durationMs: 200000 },
+    ]);
+  });
+
+  it("reads the plain .json, the .json.zip and Library.xml from disk", (t) => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "apple-library-"));
+    t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+    const json = path.join(dir, "Apple Music Library Tracks.json");
+    const zip = path.join(dir, "Apple Music Library Tracks.json.zip");
+    const xml = path.join(dir, "Library.xml");
+    fs.writeFileSync(json, LIBRARY_JSON);
+    fs.writeFileSync(zip, zipSync({
+      "__MACOSX/._Apple Music Library Tracks.json": strToU8("junk"),
+      "Apple Music Library Tracks.json": strToU8(LIBRARY_JSON),
+    }));
+    fs.writeFileSync(xml, LIBRARY);
+
+    assert.equal(parseAppleLibraryFile(json).length, 3);
+    assert.deepEqual(parseAppleLibraryFile(zip), parseAppleLibraryFile(json));
+    assert.equal(parseAppleLibraryFile(xml).length, 4);
+  });
+
+  it("uses the row's length to pick the artist between same-titled tracks", () => {
+    const tracks = parseAppleLibraryJsonContent(LIBRARY_JSON);
+    const rows = [
+      row({ "Song Name": "Shared Title", "Content Name": undefined, "Media Duration In Milliseconds": "240499" }),
+    ];
+    const { records, filled } = backfillAppleRecords(rows, tracks);
+    assert.equal(filled, 1);
+    assert.equal(records[0]["Artist Name"], "Band B");
+    assert.equal(records[0]["Album Name"], "Second");
+  });
+
+  it("does not infer an artist from a same-titled track of another length", () => {
+    const tracks = parseAppleLibraryJsonContent(LIBRARY_JSON);
+    const rows = [
+      row({ "Song Name": "Solo", "Content Name": undefined, "Media Duration In Milliseconds": "320000" }),
+    ];
+    const { records, filled } = backfillAppleRecords(rows, tracks);
+    assert.equal(filled, 0);
+    assert.equal(records[0]["Artist Name"], undefined);
+  });
+
+  it("lets the Daily Tracks artist outrank the library's spelling", () => {
+    const tracks = parseAppleLibraryJsonContent(JSON.stringify([
+      { Title: "Вальс", Artist: "Rachmaninoff", Album: "Album", "Track Duration": 220000 },
+    ]));
+    const rows = [
+      row({ "Song Name": "Вальс", "Content Name": undefined, "Media Duration In Milliseconds": "220000" }),
+    ];
+    const { records } = backfillAppleRecords(rows, tracks, new Map([["вальс", "Рахманинов"]]));
+    assert.equal(records[0]["Artist Name"], undefined);
+    const [play] = convertAppleMusicRecords(records, new Map([["вальс", "Рахманинов"]]));
+    assert.equal(play.artists?.[0]?.artistName, "Рахманинов");
   });
 });
