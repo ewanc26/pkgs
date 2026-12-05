@@ -5,7 +5,7 @@
 import type { Client } from '@atproto/lex';
 import { RateLimiter } from "@ewanc26/croft-click-core";
 import { withRateLimitRetry } from "./pds.js";
-import { getTui, waitCallbacks } from "../utils/tui.js";
+import { getTui, waitCallbacks } from "@ewanc26/tui/session";
 import {
   publishPhoto,
   createGallery,
@@ -50,14 +50,18 @@ export class RateLimitedPublisher {
   private retryNow: () => boolean;
   private onWait: ReturnType<typeof waitCallbacks>["onWait"];
 
-  constructor(client: Client, dryRun = false, headroom = 0.15) {
+  private stopWhen: () => boolean;
+
+  /** `isCancelled` stops the publisher too, e.g. Ctrl+C from trackCancellation(). */
+  constructor(client: Client, dryRun = false, headroom = 0.15, isCancelled: () => boolean = () => false) {
     this.dryRun = dryRun;
+    this.stopWhen = isCancelled;
     this.rateLimiter = new RateLimiter({ headroom });
     // 429s are waited out and resent inside the client: the publish helpers
     // report failures as results, so a retry around them would never fire.
-    const countdown = waitCallbacks(() => this.cancelled);
+    const countdown = waitCallbacks(() => this.isCancelled());
     this.client = withRateLimitRetry(client, this.rateLimiter, {
-      isCancelled: () => this.cancelled,
+      isCancelled: () => this.isCancelled(),
       retryNow: countdown.retryNow,
       onWait: (info) => {
         if (info.remainingSeconds === info.totalWaitSeconds) {
@@ -106,7 +110,7 @@ export class RateLimitedPublisher {
    * Check if cancelled
    */
   isCancelled(): boolean {
-    return this.cancelled;
+    return this.cancelled || this.stopWhen();
   }
 
   /**
@@ -115,7 +119,7 @@ export class RateLimitedPublisher {
   private async waitForQuota(points: number): Promise<void> {
     await this.rateLimiter.waitForPermit(
       points,
-      () => this.cancelled,
+      () => this.isCancelled(),
       this.onWait,
       this.retryNow,
     );

@@ -167,3 +167,11 @@ describe('prompts', () => {
     assert.equal(await input('Name?'), 'typed');
   });
 });
+
+describe('packageVersion', () => {
+  it('reads the nearest package.json', async () => {
+    const { packageVersion } = await import('../cli.js');
+    const own = JSON.parse(fs.readFileSync(new URL('../../package.json', import.meta.url), 'utf-8')).version;
+    assert.equal(packageVersion(import.meta.url), own);
+  });
+});

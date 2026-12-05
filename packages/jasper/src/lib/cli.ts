@@ -1,192 +1,62 @@
 /**
- * CLI argument parsing and command routing
+ * Jasper's command line: flags, help and checks, the same as every croft.click
+ * CLI (`@ewanc26/tui/cli`); only the options differ.
  */
-import { parseArgs } from "node:util";
-import chalk from "chalk";
-import { VERSION } from "../core/version.js";
-import type { CommandLineArgs, ImportOptions } from "../core/types.js";
-import { LogLevel } from "../utils/logger.js";
+import { CliUsageError, standardOptions, type CliSpec, type CliValues } from "@ewanc26/tui/cli";
+import { TARGETS } from "../core/offerings.js";
+import type { Target } from "../core/types.js";
 
-export const HELP_TEXT = `
-${chalk.bold("Jasper")} — Instagram → AT Protocol Importer
-${chalk.gray("Convert your Instagram photos to posts on Grain or Spark")}
+const DAILY = "Daily limit";
 
-${chalk.bold("USAGE")}
-  jasper [OPTIONS]
-
-${chalk.bold("OPTIONS")}
-  -i, --input <path>      Path to Instagram export ZIP or directory
-  --target <platform>     Target platform: grain or spark (default: grain)
-  --dry-run               Preview posts without importing
-  --limit <N>             Import at most N posts
-  --reverse               Process newest posts first (default: oldest first)
-  --alt <text>            Override alt text for all photos (default: use captions)
-  -v, --verbose           Enable debug logging
-  -q, --quiet             Suppress non-essential output
-  -y, --yes               Skip confirmation prompts
-  --non-interactive       Fail fast instead of prompting (auto-detected in
-                          CI, or when stdin isn't a TTY)
-  --no-tui                Plain text output instead of the terminal interface
-
-${chalk.bold("DAILY LIMIT OPTIONS")}
-  --daily-limit <N>       Maximum posts to import per day (default: 100)
-  --resume                Resume previous import session
-  --session <n>           Which pending session to resume, when --resume
-                          matches multiple (see --list-imports)
-  --list-imports          List pending import sessions
-  --clear-imports         Clear all saved import state
-
-${chalk.bold("AUTH OPTIONS")}
-  --oauth-login           Sign in through your browser (OAuth)
-  --logout [handle|DID]   Sign out (forgets the saved sign-in)
-  --list-sessions         List signed-in accounts
-  --handle <handle>       Account to use or sign in as. Only needed when
-                          several accounts are signed in
-
-${chalk.bold("EXAMPLES")}
-  ${chalk.gray("# Interactive mode")}
-  jasper
-
-  ${chalk.gray("# Import from ZIP to Grain (default)")}
-  jasper -i instagram-export.zip
-
-  ${chalk.gray("# Import from ZIP to Spark")}
-  jasper -i instagram-export.zip --target spark
-
-  ${chalk.gray("# Preview without importing")}
-  jasper -i instagram-export.zip --dry-run
-
-  ${chalk.gray("# Import first 50 posts, skip confirmation")}
-  jasper -i instagram-export.zip --limit 50 -y
-
-  ${chalk.gray("# Import with daily limit for large exports")}
-  jasper -i large-export.zip --daily-limit 50
-
-  ${chalk.gray("# Resume previous import")}
-  jasper --resume
-
-  ${chalk.gray("# Sign in (opens your browser; later runs reuse it)")}
-  jasper --oauth-login --handle your.handle
-
-  ${chalk.gray("# CI / LLM-safe: never prompts, fails fast on missing input")}
-  ${chalk.gray("# (sign in once beforehand with --oauth-login)")}
-  jasper -i export.zip --handle your.handle -y --non-interactive
-
-${chalk.bold("MORE INFO")}
-  ${chalk.gray("Privacy:")} https://github.com/ewanc26/pkgs/tree/main/packages/jasper/PRIVACY.md
-  ${chalk.gray("Issues:")} https://github.com/ewanc26/pkgs/issues
-`;
-
-/**
- * Parse CLI arguments
- */
-export function parseCliArgs(argv: string[]): CommandLineArgs {
-  const { values } = parseArgs({
-    args: argv,
-    options: {
-      help: { type: "boolean", short: "h" },
-      input: { type: "string", short: "i" },
-      target: { type: "string" },
-      "dry-run": { type: "boolean" },
-      limit: { type: "string" },
-      reverse: { type: "boolean" },
-      yes: { type: "boolean", short: "y" },
-      verbose: { type: "boolean", short: "v" },
-      quiet: { type: "boolean", short: "q" },
-      alt: { type: "string" },
-      "oauth-login": { type: "boolean" },
-      logout: { type: "string" },
-      "list-sessions": { type: "boolean" },
-      handle: { type: "string" },
-      password: { type: "string" },
-      "daily-limit": { type: "string" },
-      resume: { type: "boolean" },
-      "list-imports": { type: "boolean" },
-      "clear-imports": { type: "boolean" },
-      session: { type: "string" },
-      "non-interactive": { type: "boolean" },
-      "no-tui": { type: "boolean" },
+export const spec: CliSpec = {
+  name: "jasper",
+  summary: `Import Instagram photos to ${TARGETS.map((t) => t.label).join(" or ")}`,
+  usage: ["-i <export.zip|dir> [--target <platform>] [options]", "--resume [--session <n>]"],
+  options: [
+    standardOptions.input("Instagram export, a ZIP or extracted folder"),
+    {
+      name: "target", short: "t", type: "string", value: "platform",
+      description: `Where to import to: ${TARGETS.map((t) => t.value).join(" or ")} (default grain)`,
     },
-    strict: false,
-  }) as { values: Record<string, string | boolean | undefined> };
+    standardOptions.dryRun("Show what would be imported without posting"),
+    standardOptions.yes("Import without asking first"),
+    { name: "limit", type: "string", value: "n", description: "Import at most n posts" },
+    { name: "reverse", type: "boolean", description: "Newest posts first (default oldest first)" },
+    { name: "alt", type: "string", value: "text", description: "Alt text for every photo (default: the caption)" },
+    { name: "daily-limit", type: "string", value: "n", group: DAILY, description: "Most posts to import a day (default 100)" },
+    { name: "resume", type: "boolean", group: DAILY, description: "Carry on an import that stopped" },
+    { name: "session", type: "string", value: "n", group: DAILY, description: "Which import to resume when several are pending (see --list-imports)" },
+    { name: "list-imports", type: "boolean", group: DAILY, description: "List imports that are still pending" },
+    { name: "clear-imports", type: "boolean", group: DAILY, description: "Forget every pending import" },
+  ],
+  signIn: true,
+  examples: [
+    { note: "Import a ZIP to Grain", command: "jasper -i instagram-export.zip" },
+    { note: "Import to Spark", command: "jasper -i instagram-export.zip --target spark" },
+    { note: "Preview the first 50 posts", command: "jasper -i instagram-export.zip --limit 50 --dry-run" },
+    { note: "Sign in once (opens your browser)", command: "jasper --login --handle you.bsky.social" },
+    { note: "Carry on tomorrow", command: "jasper --resume" },
+  ],
+  notes: [
+    `Platforms: ${TARGETS.map((t) => `${t.value} (${t.hint})`).join("; ")}.`,
+    "Privacy: https://github.com/ewanc26/pkgs/tree/main/packages/jasper/PRIVACY.md",
+    "Run jasper with no arguments in a terminal to be asked for everything.",
+  ],
+};
 
-  return {
-    help: values.help as boolean | undefined,
-    input: values.input as string | undefined,
-    target: values.target as string | undefined as
-      | "grain"
-      | "spark"
-      | undefined,
-    dryRun: values["dry-run"] as boolean | undefined,
-    limit: values.limit ? parseInt(values.limit as string, 10) : undefined,
-    reverse: values.reverse as boolean | undefined,
-    yes: values.yes as boolean | undefined,
-    verbose: values.verbose as boolean | undefined,
-    quiet: values.quiet as boolean | undefined,
-    alt: values.alt as string | undefined,
-    oauthLogin: values["oauth-login"] as boolean | undefined,
-    logout: values.logout as string | undefined,
-    listSessions: values["list-sessions"] as boolean | undefined,
-    handle: values.handle as string | undefined,
-    // App passwords are no longer supported; kept so the CLI can say so.
-    password: values.password as string | undefined,
-    dailyLimit: values["daily-limit"]
-      ? parseInt(values["daily-limit"] as string, 10)
-      : undefined,
-    resume: values.resume as boolean | undefined,
-    listImports: values["list-imports"] as boolean | undefined,
-    clearImports: values["clear-imports"] as boolean | undefined,
-    session: values.session ? parseInt(values.session as string, 10) : undefined,
-    nonInteractive: values["non-interactive"] as boolean | undefined,
-  };
+/** A whole positive number from a flag, or undefined when it wasn't given. */
+export function countFlag(values: CliValues, name: string): number | undefined {
+  const given = values[name];
+  if (typeof given !== "string") return undefined;
+  const n = Number(given);
+  if (!Number.isInteger(n) || n <= 0) throw new CliUsageError(`--${name} must be a positive whole number.`);
+  return n;
 }
 
-/**
- * Convert CLI args to ImportOptions
- */
-export function argsToImportOptions(args: CommandLineArgs): ImportOptions {
-  return {
-    input: args.input || "",
-    dryRun: args.dryRun || false,
-    limit: args.limit,
-    reverse: args.reverse || false,
-    yes: args.yes || false,
-    verbose: args.verbose || false,
-    quiet: args.quiet || false,
-    alt: args.alt,
-    target: args.target || "grain",
-  };
-}
-
-/**
- * Get log level from CLI args
- */
-export function getLogLevelFromArgs(args: CommandLineArgs): LogLevel {
-  if (args.quiet) return LogLevel.WARN;
-  if (args.verbose) return LogLevel.DEBUG;
-  return LogLevel.INFO;
-}
-
-/**
- * Print help text
- */
-export function printHelp(): void {
-  console.log(HELP_TEXT);
-}
-
-/**
- * Print version
- */
-export function printVersion(): void {
-  console.log(`Jasper v${VERSION}`);
-}
-
-/**
- * Validate import options
- */
-export function validateImportOptions(options: ImportOptions): string | null {
-  if (!options.input) {
-    return "Input path required. Use -i <path> or --input <path>";
+export function targetFlag(values: CliValues): Target {
+  const given = typeof values.target === "string" ? values.target : "grain";
+  if (!TARGETS.some((t) => t.value === given)) {
+    throw new CliUsageError(`Unknown target "${given}". Choose ${TARGETS.map((t) => t.value).join(" or ")}.`);
   }
-  return null;
+  return given as Target;
 }

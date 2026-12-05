@@ -1,6 +1,7 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import type { Tui } from '@ewanc26/tui'
+import { setTui } from '@ewanc26/tui/session'
 import { rateLimitRetry } from '../rate-limit.js'
 import { runWizard } from '../wizard.js'
 
@@ -31,20 +32,27 @@ describe('rate-limited publishing', () => {
 describe('rock-tumbl wizard', () => {
   const answering = (answers: unknown[]) => {
     const next = async () => answers.shift()
-    return { input: next, select: next, confirm: next } as unknown as Tui
+    setTui({ input: next, select: next, confirm: next } as unknown as Tui)
   }
 
   it('builds a conversion command', async () => {
-    const argv = await runWizard(answering(['.', 'convert', 'https://b.example', false, 'out.json']))
+    answering(['.', 'file', 'https://b.example', false, 'out.json'])
+    const argv = await runWizard()
     assert.deepEqual(argv, ['--input', '.', '--site', 'https://b.example', '--output', 'out.json'])
   })
 
   it('builds a publish command with a new publication', async () => {
-    const argv = await runWizard(
-      answering(['.', 'publish', 'https://b.example', false, true, 'My blog', true]),
-    )
+    answering(['.', 'publish', 'https://b.example', false, true, 'My blog', true])
+    const argv = await runWizard()
     assert.deepEqual(argv.slice(4), [
       '--publish', '--create-publication', '--publication-name', 'My blog', '--upload-media',
     ])
+  })
+
+  it('previews as a dry run', async () => {
+    answering(['.', 'preview', 'at://did:plc:x/site.standard.publication/1', false, false])
+    const argv = await runWizard()
+    assert.deepEqual(argv.slice(4), ['--publish', '--dry-run'])
+    setTui(null)
   })
 })

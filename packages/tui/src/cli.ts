@@ -4,6 +4,9 @@
  * usage errors, `--version`, log levels and failures. A tool declares only
  * what it offers.
  */
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import chalk from 'chalk';
 import { levelFromFlags, log, Logger, setGlobalLogger } from './log.js';
@@ -103,6 +106,23 @@ export function allOptions(spec: CliSpec): OptionSpec[] {
     shorts.add(option.short);
   }
   return all;
+}
+
+/**
+ * The version in the nearest package.json above a module, for `--version`.
+ * Pass `import.meta.url` from the CLI's entry point.
+ */
+export function packageVersion(moduleUrl: string): string | undefined {
+  let dir = path.dirname(fileURLToPath(moduleUrl));
+  for (;;) {
+    try {
+      return (JSON.parse(fs.readFileSync(path.join(dir, 'package.json'), 'utf-8')) as { version?: string }).version;
+    } catch {
+      const parent = path.dirname(dir);
+      if (parent === dir) return undefined;
+      dir = parent;
+    }
+  }
 }
 
 /** A command line that can't be used, e.g. an unknown flag. */
@@ -214,6 +234,12 @@ export function renderHelp(spec: CliSpec, columns = 80): string {
   return out.join('\n');
 }
 
+function reportUsageError(name: string, error: CliUsageError): void {
+  console.error(chalk.red(`${name}: ${error.message}`));
+  console.error(`Run ${name} --help to see the options.`);
+  process.exitCode = 2;
+}
+
 /**
  * Run a CLI: parse against its spec, answer --help and --version, set the log
  * level, run `main`, and report any failure the same way for every tool.
@@ -230,10 +256,7 @@ export async function runCli(
     cli = parseCli(spec, argv);
   } catch (error) {
     if (!(error instanceof CliUsageError)) throw error;
-    console.error(chalk.red(`${spec.name}: ${error.message}`));
-    console.error(`Run ${spec.name} --help to see the options.`);
-    process.exitCode = 2;
-    return;
+    return reportUsageError(spec.name, error);
   }
   if (cli.values.help) return void console.log(renderHelp(spec));
   if (cli.values.version) return void console.log(spec.version ?? 'unknown');
@@ -245,9 +268,7 @@ export async function runCli(
     await main(cli);
   } catch (error) {
     if (error instanceof CliUsageError) {
-      log.error(error.message);
-      console.error(`Run ${spec.name} --help to see the options.`);
-      process.exitCode = 2;
+      reportUsageError(spec.name, error);
     } else {
       log.fatal(error instanceof NonInteractiveError ? error.message : (error as Error)?.message ?? String(error));
       if (cli.values.verbose && error instanceof Error && error.stack) log.debug(error.stack);
