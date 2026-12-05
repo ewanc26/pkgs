@@ -3,6 +3,7 @@ import { existsSync, statSync } from 'node:fs';
 import type { Tui } from '@ewanc26/tui';
 import { cleanPathInput } from '@ewanc26/tui/path';
 import type { Platform } from './types.js';
+import { PLATFORMS } from './offerings.js';
 
 export interface WizardAnswers {
   source: Platform;
@@ -13,13 +14,6 @@ export interface WizardAnswers {
   preview: boolean;
 }
 
-const SOURCES: { value: Platform; label: string; hint: string }[] = [
-  { value: 'twitter', label: 'Twitter / X', hint: 'tweets.js from your archive' },
-  { value: 'mastodon', label: 'Mastodon', hint: 'outbox.json' },
-  { value: 'threads', label: 'Threads', hint: 'JSON export' },
-  { value: 'nostr', label: 'Nostr', hint: 'JSON array of events' },
-];
-
 /** Whether a typed or dragged-in answer names a readable file. */
 export function checkInputFile(answer: string): string | null {
   const path = cleanPathInput(answer);
@@ -29,7 +23,7 @@ export function checkInputFile(answer: string): string | null {
 }
 
 export async function runWizard(tui: Tui): Promise<WizardAnswers> {
-  const source = await tui.select('Opal: which export are you converting?', SOURCES);
+  const source = await tui.select('Opal: which export are you converting?', [...PLATFORMS]);
   const input = cleanPathInput(
     await tui.input('Path to the export file (you can drag it in):', { validate: checkInputFile }),
   );
