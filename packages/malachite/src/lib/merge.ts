@@ -49,7 +49,7 @@ function displayMergeStats(stats: MergeStats, merged: PlayRecord[]): void {
  * Parse and merge exports from any combination of supported sources.
  */
 export function parseCombinedExports(
-  paths: { lastfm?: string, spotify?: string, apple?: string, appleDailyTracks?: string, appleLibrary?: string, youtube?: string, listenbrainz?: string },
+  paths: { lastfm?: string, spotify?: string, apple?: string, appleDailyTracks?: string, appleLibrary?: string, appleRawPlays?: boolean, youtube?: string, listenbrainz?: string },
   config: Config,
   debug = false
 ): PlayRecord[] {
@@ -76,12 +76,13 @@ export function parseCombinedExports(
 
   if (paths.apple) {
     log.info('Parsing Apple Music export...');
-    const appleCsvRecords = paths.appleLibrary
-      ? applyAppleLibrary(parseAppleMusicCsv(paths.apple), paths.appleLibrary)
-      : parseAppleMusicCsv(paths.apple);
     const appleArtists = paths.appleDailyTracks
       ? parseAppleMusicDailyTracksCsv(paths.appleDailyTracks)
       : undefined;
+    const parsedApple = parseAppleMusicCsv(paths.apple, { rawPlays: paths.appleRawPlays });
+    const appleCsvRecords = paths.appleLibrary
+      ? applyAppleLibrary(parsedApple, paths.appleLibrary, appleArtists)
+      : parsedApple;
     appleRecords = convertAppleMusicRecords(appleCsvRecords, appleArtists);
   }
 

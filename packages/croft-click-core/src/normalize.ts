@@ -68,6 +68,15 @@ export function normalizedFirstArtist(record: PlayRecord): string {
   return normalizeString(record.artists?.[0]?.artistName ?? '');
 }
 
+/**
+ * Drop the " - Single" / " - EP" Apple appends to release titles. The same
+ * release otherwise shows up twice in album stats ("Щелкунчик" and "Щелкунчик -
+ * Single"), and MusicBrainz release titles never carry the suffix.
+ */
+export function stripReleaseSuffix(releaseName: string): string {
+  return releaseName.replace(/\s+[-–—]\s+(?:Single|EP)\s*$/i, '').trim() || releaseName;
+}
+
 /** The normalised track title of a record. */
 export function normalizedTrack(record: PlayRecord): string {
   return normalizeString(record.trackName);
@@ -113,3 +122,21 @@ export function normalizeName(name: string): string {
   const s = typeof name !== 'string' ? '' : name;
   return s.normalize('NFKC');
 }
+
+/** Unicode scripts a title is checked against; extend as needed. */
+const SCRIPTS = [
+  'Latin', 'Cyrillic', 'Greek', 'Armenian', 'Georgian', 'Hebrew', 'Arabic', 'Devanagari', 'Thai',
+  'Hangul', 'Hiragana', 'Katakana', 'Han',
+] as const;
+const SCRIPT_PATTERNS = SCRIPTS.map((script) => [script, new RegExp(`\\p{Script=${script}}`, 'gu')] as const);
+
+/** The writing system most of a string's letters belong to, if one leads. */
+export function dominantScript(value: string): string | undefined {
+  const counts = SCRIPT_PATTERNS
+    .map(([script, pattern]) => [script, (value.match(pattern) ?? []).length] as const)
+    .filter(([, count]) => count > 0)
+    .sort((a, b) => b[1] - a[1]);
+  if (!counts.length || counts[1]?.[1] === counts[0]![1]) return undefined;
+  return counts[0]![0];
+}
+

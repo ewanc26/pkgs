@@ -50,6 +50,8 @@ export interface CommandLineArgs {
   'apple-input'?: string;
   'apple-daily-tracks'?: string;
   'apple-library'?: string;
+  /** Keep every Apple Music playback segment instead of one play per listen. */
+  'apple-raw-plays'?: boolean;
   enrich?: boolean;
   /**
    * Publish Apple Music plays that still have no artist after enrichment.
@@ -57,6 +59,13 @@ export interface CommandLineArgs {
    * than filling your scrobbles with unattributed plays.
    */
   'allow-unresolved-apple'?: boolean;
+  /**
+   * Apple Music plays still without an artist: stop the import (default),
+   * skip them (saved to the logs directory), or allow them unattributed.
+   */
+  'unresolved-apple'?: UnresolvedAppleAction;
+  /** JSON file of hand-written artists for unattributed Apple Music plays. */
+  'apple-artist-overrides'?: string;
   'youtube-input'?: string;
   'listenbrainz-input'?: string;
 
@@ -86,6 +95,8 @@ export interface CommandLineArgs {
   'dedup-window'?: number;
   /** Also write plays as rocksky scrobbles (import, polish), or dedupe them (deduplicate). */
   rocksky?: boolean;
+  /** Apple catalogue storefronts to search with --enrich, comma-separated (e.g. "ru,am"). */
+  'apple-storefront'?: string;
   'clear-cache'?: boolean;
   'clear-all-caches'?: boolean;
   'clear-credentials'?: boolean;
@@ -136,3 +147,5 @@ export interface Config {
 
   RECORD_TYPE: string;
 }
+
+export type UnresolvedAppleAction = 'stop' | 'skip' | 'allow';

@@ -15,6 +15,32 @@ countdown during rate-limit waits. Ctrl+C stops after the current batch; press i
 again to force quit. Pipes, CI and `--non-interactive` get plain text output, as
 does `--no-tui`. The interface needs Node 22 or later.
 
+## Enrichment and Apple Music
+
+Apple Music's Play Activity export logs every pause, scrub and resume as a
+separate row. Malachite merges the segments of one listen, ignores play-start
+and lyrics events, and drops listens played for less than half the track (or
+four minutes), as Last.fm does. Pass `--apple-raw-plays` to import every
+segment as its own play.
+
+With `--enrich`, plays that still have no artist are looked up in Apple's
+catalogue: title + album first, then the title alone, in the play's own
+storefront and then in the account's other storefronts. Those come from the
+countries in `--apple-daily-tracks` (most-played first), or from
+`--apple-storefront ru,am`; Play Activity often leaves the storefront empty,
+and releases sold in one country are missing from another's.
+
+For plays no lookup can attribute (tracks gone from the catalogue, titles too
+generic to search for), `--apple-artist-overrides overrides.json` takes a JSON
+list such as `[{"title": "…", "album": "…", "artist": "…"}]` (`album` is
+optional); only plays without an artist are filled.
+
+Apple Music plays that still have no artist stop the import by default, so
+nothing is published unattributed. `--unresolved-apple skip` leaves them out
+and saves them to `unresolved-apple-*.jsonl` in the logs directory for review;
+`--unresolved-apple allow` (or `--allow-unresolved-apple`) publishes them
+without an artist.
+
 ## Publication rate limiting
 
 Malachite automatically learns the PDS write quota from response headers and
