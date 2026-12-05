@@ -18,8 +18,9 @@
 		LogIn,
 		LogOut,
 	} from "@lucide/svelte";
-	import { SupportSection } from "@ewanc26/landing-ui";
+	import { CliNote, OfferingPicker, RunSummary, SupportSection } from "@ewanc26/landing-ui";
 	import type { StandardDocument } from "@ewanc26/bismuth";
+	import { TASKS } from "@ewanc26/bismuth/offerings";
 	import { onMount } from "svelte";
 	import { initOAuth, signInWithOAuth } from "#lib/core/oauth.js";
 	import type { Agent } from "@atproto/api";
@@ -398,34 +399,15 @@
 		</div>
 	{/if}
 
-	<div class="mode-tabs">
-		<button
-			type="button"
-			class="mode-tab"
-			class:active={mode === "convert"}
-			onclick={() => (mode = "convert")}
-		>
-			convert
-		</button>
+	<CliNote
+		tool="Bismuth"
+		command="npx @ewanc26/bismuth"
+		reason="For whole publications or many documents, the command-line version is faster."
+	/>
 
-		<button
-			type="button"
-			class="mode-tab"
-			class:active={mode === "fetch"}
-			onclick={() => (mode = "fetch")}
-		>
-			<Globe size={13} />
-			fetch
-		</button>
+	<div class="task-picker">
+		<OfferingPicker offerings={TASKS} selected={mode} onselect={(task) => (mode = task)} />
 	</div>
-
-	{#if mode === "convert"}
-		<div class="alert alert-info" role="note" style="margin-bottom: 1rem;">
-			<strong>Converting a large batch or a whole publication?</strong> For high-volume work, we
-			recommend the CLI — it's built to handle the throughput. This web interface is best for
-			individual documents and smaller jobs.
-		</div>
-	{/if}
 
 	{#if mode === "convert"}
 		<div class="card-section">
@@ -685,10 +667,12 @@
 
 			{#if fetchResults.length > 0}
 				<div class="output-section">
-					<div class="output-header">
-						<span>Fetched {fetchResults.length} documents</span>
-						<button class="btn-primary" onclick={downloadAll}>Download all</button>
-					</div>
+					<RunSummary tone="success" title={`Fetched ${fetchResults.length} document${fetchResults.length === 1 ? "" : "s"}`}>
+						Each one is converted to Markdown.
+						{#snippet actions()}
+							<button class="btn-primary" onclick={downloadAll}>Download all</button>
+						{/snippet}
+					</RunSummary>
 
 					<div class="results-list" style="margin-top: 1rem;">
 						{#each fetchResults as result}
@@ -724,7 +708,6 @@
 	.back-btn:focus-visible,
 	.btn-ghost-icon:focus-visible,
 	.btn-auth:focus-visible,
-	.mode-tab:focus-visible,
 	.btn-icon:focus-visible,
 	.btn-primary:focus-visible,
 	.ghost-hint:focus-visible,
@@ -862,42 +845,8 @@
 		margin-bottom: 1rem;
 	}
 
-	/* ── mode tabs (segmented control) ─────────────────────────────────────── */
-	.mode-tabs {
-		display: inline-flex;
-		gap: 0.25rem;
-		padding: 0.25rem;
-		border: 1px solid var(--border);
-		border-radius: 999px;
-		background: var(--surface);
+	.task-picker {
 		margin-bottom: 1.5rem;
-	}
-	.mode-tab {
-		display: inline-flex;
-		align-items: center;
-		gap: 0.4rem;
-		background: none;
-		border: 1px solid transparent;
-		border-radius: 999px;
-		color: var(--muted);
-		font-size: 0.75rem;
-		font-family: 'JetBrains Mono', monospace;
-		letter-spacing: 0.06em;
-		text-transform: uppercase;
-		padding: 0.4rem 0.9rem;
-		cursor: pointer;
-		transition:
-			color 0.15s,
-			background 0.15s,
-			border-color 0.15s;
-	}
-	.mode-tab:hover {
-		color: var(--text);
-	}
-	.mode-tab.active {
-		color: var(--accent);
-		background: var(--accent-glow);
-		border-color: color-mix(in srgb, var(--accent) 30%, transparent);
 	}
 
 	/* ── panels ─────────────────────────────────────────────────────────────── */
@@ -1101,11 +1050,6 @@
 	.output-header > span {
 		white-space: nowrap;
 	}
-	.output-header > .btn-primary {
-		width: auto;
-		flex-shrink: 0;
-		white-space: nowrap;
-	}
 
 	.type-badge {
 		font-family: 'JetBrains Mono', monospace;
@@ -1242,10 +1186,6 @@
 		.output-header {
 			flex-wrap: wrap;
 			gap: 0.5rem;
-		}
-
-		.output-header > .btn-primary {
-			width: 100%;
 		}
 	}
 </style>
