@@ -80,6 +80,7 @@ export {
 };
 
 export type { Target } from "../core/types.js";
+export { TARGETS, type TargetOffering } from "../core/offerings.js";
 
 /**
  * Gallery info for selection UI
