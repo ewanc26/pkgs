@@ -15,7 +15,7 @@ countdown during rate-limit waits. Ctrl+C stops after the current batch; press i
 again to force quit. Pipes, CI and `--non-interactive` get plain text output, as
 does `--no-tui`. The interface needs Node 22 or later.
 
-## Enrichment and Apple Music
+## Enrichment, Apple Music and artist names
 
 The CLI caches `--enrich` lookups in the Malachite cache directory: MusicBrainz
 matches and Apple catalogue (iTunes Search) answers for 30 days, and confirmed
@@ -48,11 +48,21 @@ and saves them to `unresolved-apple-*.jsonl` in the logs directory for review;
 `--unresolved-apple allow` (or `--allow-unresolved-apple`) publishes them
 without an artist.
 
+`--canonical-artists` rewrites artist names to their MusicBrainz names (the
+artist's own spelling, such as "Чайковский" for "Tchaikovsky") and adds artist
+MBIDs, both in the import and, in memory only, in the existing records it is
+compared against. A spelling is only rewritten when it exactly matches one
+artist's name or alias. Results are cached for 30 days (misses for 7), and
+lookups that fail because MusicBrainz is unreachable are retried on the next
+run rather than cached.
+
 MusicBrainz lookups run in batches, and each step logs what it is doing, how
 many requests it needs, and an estimate of the time left. A batch that gets no
 answer is retried as a batch in up to two more rounds instead of being split
-into one request per track. Lookups still unanswered after that are skipped
-for the run and asked again on the next one.
+into one request per name. Names still unanswered after that are skipped for
+the run; a real import with `--canonical-artists` then stops before publishing
+(pass `--allow-musicbrainz-gaps` to publish those names as they are), while a
+dry run only reports them.
 
 ## Publication rate limiting
 
@@ -98,6 +108,16 @@ share artist + track within a **±60 second** window — the conservative
 "cross-source overlap / double-fire" tolerance (a deliberate replay of a short
 track after the window is preserved as a real listen). This window is
 configurable via the `windowMs`/`--dedup-window` option.
+
+With `--canonical-artists`, the `deduplicate` mode also compares artist names
+by their MusicBrainz names (in memory only), catching copies such as
+"Tchaikovsky" / "Чайковский" that two services spelled differently; the `combined`
+import applies the same names to every source before merging them.
+
+The check against existing records matches by the primary artist, so "A feat.
+B" and "A" for the same track at the same time are one listen. `deduplicate`
+and the `combined` merge compare the full first credit unless you pass
+`--match-primary-artist`.
 
 The historical `deduplicate` mode (`--mode deduplicate`) is **dry-run first**:
 it fetches your repo via CAR, builds a reviewable plan that keeps the richest

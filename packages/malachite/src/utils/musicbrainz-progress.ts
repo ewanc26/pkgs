@@ -10,6 +10,7 @@
 
 import type {
   AppleCatalogProgress,
+  ArtistLookupEvent,
   MusicBrainzAttemptFailure,
   RecordingLookupEvent,
 } from '@ewanc26/croft-click-core';
@@ -17,7 +18,7 @@ import { formatDuration } from './helpers.js';
 import { log } from './logger.js';
 import { formatLocaleNumber as n } from './platform.js';
 
-type Event = RecordingLookupEvent;
+type Event = ArtistLookupEvent | RecordingLookupEvent;
 
 /** Log a progress line at least this often, even when few items moved. */
 const PROGRESS_INTERVAL_MS = 60_000;
@@ -26,6 +27,26 @@ const PROGRESS_EVERY_ITEMS = 200;
 const FAILURE_INTERVAL_MS = 30_000;
 
 const STEPS: Record<Event['stage'], { title: string; unit: string; progress: string }> = {
+  ids: {
+    title: 'Artist IDs (step 1/4)',
+    unit: 'artist ID(s) already attached to records',
+    progress: 'artist ID(s) looked up in batches',
+  },
+  names: {
+    title: 'Artist names (step 2/4)',
+    unit: 'artist name(s) not settled by their ID, searched by name and alias',
+    progress: 'artist name(s) looked up in batches',
+  },
+  parts: {
+    title: 'Collaboration credits (step 3/4)',
+    unit: 'name(s) split from credits like "A & B" that did not match as a whole',
+    progress: 'artist credit part(s) looked up in batches',
+  },
+  resolve: {
+    title: 'Artist spellings (step 4/4)',
+    unit: 'artist spelling(s)',
+    progress: 'artist spelling(s) checked',
+  },
   recordings: {
     title: 'Recordings, batched',
     unit: 'title + artist pair(s)',
@@ -65,7 +86,7 @@ export function createMusicBrainzReporter(): MusicBrainzReporter {
   const eta = (event: Extract<Event, { kind: 'progress' }>): string => {
     const elapsed = Date.now() - started;
     let left: number | undefined;
-    if ((event.stage === 'recording-pass') && planned < event.total / 2) {
+    if ((event.stage === 'resolve' || event.stage === 'recording-pass') && planned < event.total / 2) {
       // Mostly cached: those answers are instant, so the time left follows
       // the requests. (Retries inflate the count, so this is only a guide.)
       if (event.requests > 0 && planned > event.requests) {
@@ -90,7 +111,7 @@ export function createMusicBrainzReporter(): MusicBrainzReporter {
         quiet = event.items === 0 && event.cached === 0;
         if (quiet) return;
         log.info(`${service} · ${step.title}`);
-        const oneByOne = event.stage === 'recording-pass';
+        const oneByOne = event.stage === 'resolve' || event.stage === 'recording-pass';
         if (oneByOne) {
           log.info(
             event.batches === 0
@@ -114,7 +135,7 @@ export function createMusicBrainzReporter(): MusicBrainzReporter {
         const now = Date.now();
         const done = event.processed === event.total;
         // A one-by-one pass with nothing to ask runs in a blink: only its end matters.
-        if (!done && planned === 0 && (event.stage === 'recording-pass')) return;
+        if (!done && planned === 0 && (event.stage === 'resolve' || event.stage === 'recording-pass')) return;
         if (!done && event.processed - lastLoggedItems < PROGRESS_EVERY_ITEMS && now - lastLoggedAt < PROGRESS_INTERVAL_MS) return;
         if (done && event.processed === lastLoggedItems) return;
         lastLoggedAt = now;

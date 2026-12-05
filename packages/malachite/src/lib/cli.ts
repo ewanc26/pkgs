@@ -27,10 +27,13 @@ import { parseYouTubeMusicJson, convertYouTubeMusicToPlayRecord } from '../lib/y
 import { parseListenBrainzJson, convertListenBrainzToPlayRecord } from '../lib/listenbrainz.js';
 import { parseCombinedExports } from '../lib/merge.js';
 import { applyAppleArtistOverrides, readAppleArtistOverrides } from './apple-overrides.js';
+import { readArtistOverrides } from './artist-overrides.js';
 import {
   enrichWithMusicBrainz,
   UnresolvedAppleArtistsError,
   filterNewRecords as filterNewRecordsCore,
+  canonicalizeArtists,
+  MusicBrainzArtistResolver,
   MusicBrainzClient,
   ListenBrainzRecordingClient,
   type RecordingLookupClient,
@@ -42,13 +45,13 @@ import config, { VERSION, RECORD_TYPE, LEGACY_RECORD_TYPE } from '../config.js';
 import { DEFAULT_DEDUP_WINDOW_MS } from '@ewanc26/croft-click-core';
 import { terminalWaitCallbacks } from '../utils/wait-display.js';
 import { getTui, startTui, stopTui, exit } from '../utils/tui.js';
-import { fetchExistingRecords, fetchAllRecords, filterNewRecords, displaySyncStats, deduplicateInputRecords, analyzeDuplicates, displayDedupPlan, removeDuplicateRecords } from './sync.js';
+import { fetchExistingRecords, fetchAllRecords, filterNewRecords, displaySyncStats, deduplicateInputRecords, analyzeDuplicates, displayDedupPlan, removeDuplicateRecords, createRecordKey } from './sync.js';
 import { analyzeLegacyRecords, displayPolishPlan, migrateLegacyRecords } from './polish.js';
 import { ensureRockskyAccess, crossPostToRocksky, analyzeRockskyDuplicates } from './rocksky.js';
 import { Logger, LogLevel, setGlobalLogger, log } from '../utils/logger.js';
 import { registerKillswitch, killswitchSignal, isImportCancelled } from '../utils/killswitch.js';
 import { clearCache, clearAllCaches } from '../utils/teal-cache.js';
-import { createAppleCatalogCache, createListenBrainzLookupCache, createMusicBrainzCache } from '../utils/musicbrainz-cache.js';
+import { createAppleCatalogCache, createListenBrainzLookupCache, createMusicBrainzCache, createMusicBrainzArtistCache } from '../utils/musicbrainz-cache.js';
 import { createMusicBrainzReporter } from '../utils/musicbrainz-progress.js';
 import { 
   loadCredentials, 
@@ -125,10 +128,35 @@ ${'\x1b[1m'}INPUT:${'\x1b[0m'}
                                           the logs directory, publish the rest
                                    allow  publish them without an artist
   --allow-unresolved-apple       Same as --unresolved-apple allow.
+  --canonical-artists            Rewrite artist names to their MusicBrainz names
+                                 (the artist's own spelling, e.g. "Чайковский" for
+                                 "Tchaikovsky") and add artist MBIDs, for both the
+                                 import and the comparison with existing records.
+                                 In combined mode, sources are matched by these
+                                 names before merging. With -m deduplicate,
+                                 copies that differ only in how the artist is
+                                 written count as duplicates (records are not
+                                 renamed).
+                                 Only exact name/alias matches with a single
+                                 artist are used. One lookup per distinct name;
+                                 the first run is slow, results are cached.
+                                 If MusicBrainz can't answer for some names, a
+                                 real import stops before publishing (a dry run
+                                 just reports it); run again later.
+  --allow-musicbrainz-gaps       Publish anyway, keeping those names as they are.
+  --artist-overrides <file>      JSON object of artist spellings MusicBrainz
+                                 gets wrong, for --canonical-artists:
+                                 {"оркестр": "keep", "Some Artist": {"mbid": "…"},
+                                  "Kenshi Yonezu": {"name": "…", "mbid": "…"}}
+                                 "keep" leaves the spelling as is; "mbid" pins
+                                 the artist; "name" replaces the spelling.
   --apple-storefront <codes>     Apple storefronts to search with --enrich, e.g.
                                  "ru,am" (comma-separated, in order). A play's own
                                  storefront is tried first. Default: the countries
                                  in --apple-daily-tracks, most-played first, else US.
+  --match-primary-artist         With -m deduplicate and combined imports, treat
+                                 "A feat. B" and "A" as the same artist, as the
+                                 check against existing records already does.
   --youtube-input <path>         Path to YouTube Music JSON export
   --listenbrainz-input <path>    Path to ListenBrainz export (.zip, export
                                  directory, or .json/.jsonl file)
@@ -222,6 +250,10 @@ ${'\x1b[1m'}EXAMPLES:${'\x1b[0m'}
    pnpm start -m deduplicate
    ${'\x1b[2m'}# Remove duplicates, treating plays within 30s as one listen${'\x1b[0m'}
    pnpm start -m deduplicate --dedup-window 30
+   ${'\x1b[2m'}# Also catch duplicates whose artist is spelled differently${'\x1b[0m'}
+   pnpm start -m deduplicate --canonical-artists --dry-run
+   ${'\x1b[2m'}# …and copies credited with and without featured artists${'\x1b[0m'}
+   pnpm start -m deduplicate --canonical-artists --match-primary-artist --dry-run
 
 
   ${'\x1b[2m'}# List stored OAuth sessions${'\x1b[0m'}
@@ -286,6 +318,9 @@ export function parseCommandLineArgs(): CommandLineArgs {
     'allow-unresolved-apple': { type: 'boolean' },
     'unresolved-apple': { type: 'string' },
     'apple-artist-overrides': { type: 'string' },
+    'canonical-artists': { type: 'boolean' },
+    'artist-overrides': { type: 'string' },
+    'allow-musicbrainz-gaps': { type: 'boolean' },
     'youtube-input': { type: 'string' },
     'listenbrainz-input': { type: 'string' },
     'lastfm-user': { type: 'string' },
@@ -301,6 +336,7 @@ export function parseCommandLineArgs(): CommandLineArgs {
     fresh: { type: 'boolean', default: false },
     'dedup-window': { type: 'string' },
     rocksky: { type: 'boolean', default: false },
+    'match-primary-artist': { type: 'boolean' },
     'apple-storefront': { type: 'string' },
     'musicbrainz-batch-size': { type: 'string' },
     'recording-lookup': { type: 'string' },
@@ -343,6 +379,9 @@ export function parseCommandLineArgs(): CommandLineArgs {
       'unresolved-apple': unresolvedAppleAction(values['unresolved-apple'], values['allow-unresolved-apple']),
       'allow-unresolved-apple':
         unresolvedAppleAction(values['unresolved-apple'], values['allow-unresolved-apple']) === 'allow',
+      'canonical-artists': values['canonical-artists'],
+      'artist-overrides': values['artist-overrides'],
+      'allow-musicbrainz-gaps': values['allow-musicbrainz-gaps'],
       'youtube-input': values['youtube-input'],
       'listenbrainz-input': values['listenbrainz-input'],
       'lastfm-user': values['lastfm-user'],
@@ -367,6 +406,7 @@ export function parseCommandLineArgs(): CommandLineArgs {
        'non-interactive': values['non-interactive'],
        'dedup-window': values['dedup-window'] ? Number(values['dedup-window']) : undefined,
        rocksky: values.rocksky,
+       'match-primary-artist': values['match-primary-artist'],
        'apple-storefront': values['apple-storefront'],
        'musicbrainz-batch-size': values['musicbrainz-batch-size'] ? Number(values['musicbrainz-batch-size']) : undefined,
        'recording-lookup': values['recording-lookup'],
@@ -821,6 +861,18 @@ function appleStorefronts(args: CommandLineArgs): string[] | undefined {
   return undefined;
 }
 
+/** The artist resolver for --canonical-artists, backed by the disk cache. */
+function createArtistResolver(args: CommandLineArgs): MusicBrainzArtistResolver {
+  const overridesFile = args['artist-overrides'];
+  const overrides = overridesFile ? readArtistOverrides(overridesFile) : undefined;
+  if (overrides) log.info(`Artist overrides: ${formatLocaleNumber(overrides.size)} spelling(s) from ${overridesFile}`);
+  return new MusicBrainzArtistResolver({
+    userAgent: `malachite/v${VERSION} ( https://github.com/ewanc26/pkgs )`,
+    cache: createMusicBrainzArtistCache(getMalachiteCacheDir()),
+    ...(overrides ? { overrides } : {}),
+    onAttemptFailed: musicBrainzReporter.onAttemptFailed,
+  });
+}
 /**
  * The recording lookup for --enrich: MusicBrainz, or with
  * --recording-lookup listenbrainz the ListenBrainz mapper, which hands what it
@@ -853,6 +905,34 @@ function createRecordingClient(args: CommandLineArgs): RecordingLookupClient {
     fallback: musicBrainz,
     onAttemptFailed: musicBrainzReporter.onAttemptFailed,
   });
+}
+
+/** Artist names MusicBrainz couldn't be asked about this run. */
+let musicBrainzUnansweredNames = 0;
+
+/**
+ * Rewrite artists to their MusicBrainz names, logging each lookup step.
+ * `compareOnly`: the names are only used for comparison, not published.
+ */
+async function canonicalizeWithLog(
+  records: PlayRecord[],
+  resolver: MusicBrainzArtistResolver,
+  compareOnly = false
+): Promise<PlayRecord[]> {
+  const result = await canonicalizeArtists(records, resolver, musicBrainzReporter.onEvent);
+  log.success(
+    `Canonical artist names: ${formatLocaleNumber(result.resolved)} of ${formatLocaleNumber(result.spellings)} ` +
+    `spelling(s) resolved, ${formatLocaleNumber(result.changed)} record(s) ` +
+    (compareOnly ? 'compared under their MusicBrainz name' : 'rewritten')
+  );
+  if (result.unavailable > 0) {
+    musicBrainzUnansweredNames += result.unavailable;
+    log.warn(
+      `${formatLocaleNumber(result.unavailable)} lookup(s) failed because MusicBrainz could not be reached; ` +
+      `those names are left as they are. Running again later will retry them.`
+    );
+  }
+  return result.records;
 }
 
 export async function runCLI(): Promise<void> {
@@ -1060,9 +1140,36 @@ export async function runCLI(): Promise<void> {
 
       // 1. Build a read-only plan first — never touch the live repo until the
       //    user has reviewed the preview (mirrors `polish`).
+      const dedupResolver = args['canonical-artists'] ? createArtistResolver(args) : undefined;
       const windowOpts = args['dedup-window'] ? { windowMs: args['dedup-window'] * 1000 } : {};
-      const plan = await analyzeDuplicates(client, cfg, windowOpts);
+      const plan = await analyzeDuplicates(client, cfg, {
+        ...windowOpts,
+        // TODO: probably the right default (see DedupPlanOptions.matchPrimaryArtist).
+        matchPrimaryArtist: args['match-primary-artist'] ?? false,
+        ...(dedupResolver
+          ? {
+              canonicalize: async (values: PlayRecord[]) => {
+                log.section('Canonical Artist Names');
+                log.info('Artist names are compared by their MusicBrainz names; records are not changed.');
+                const canonical = await canonicalizeWithLog(values, dedupResolver, true);
+                log.blank();
+                return canonical;
+              },
+            }
+          : {}),
+      });
       displayDedupPlan(plan);
+      if (dedupResolver) {
+        const bySpelling = plan.groups.filter(group =>
+          new Set([group.keep, ...group.remove].map(r => r.value.artists?.[0]?.artistName ?? '')).size > 1);
+        if (bySpelling.length > 0) {
+          log.info(
+            `${formatLocaleNumber(bySpelling.length)} of these group(s) differ in how the artist is written ` +
+            `and were only found through --canonical-artists.`
+          );
+          log.blank();
+        }
+      }
 
       // Rocksky scrobbles get their own plan: a teal play and its rocksky
       // cross-post are the same listen in two collections, not duplicates.
@@ -1246,10 +1353,11 @@ export async function runCLI(): Promise<void> {
     let records: PlayRecord[];
     let rawRecordCount: number;
     const isDebug = isVerbose;
+    const artistResolver = args['canonical-artists'] ? createArtistResolver(args) : undefined;
 
     if (mode === 'combined') {
       log.info('Merging multiple exports...');
-      records = parseCombinedExports({
+      records = await parseCombinedExports({
         lastfm: args.input,
         spotify: args['spotify-input'],
         apple: args['apple-input'],
@@ -1258,7 +1366,16 @@ export async function runCLI(): Promise<void> {
         appleRawPlays: args['apple-raw-plays'],
         youtube: args['youtube-input'],
         listenbrainz: args['listenbrainz-input'],
-      }, cfg, isDebug);
+        // TODO: probably the right default (see mergePlayRecords' matchPrimaryArtist).
+        matchPrimaryArtist: args['match-primary-artist'],
+      }, cfg, isDebug, artistResolver
+        ? async (sourceRecords) => {
+            log.section('Canonical Artist Names (before merging)');
+            const canonical = await canonicalizeWithLog(sourceRecords, artistResolver);
+            log.blank();
+            return canonical;
+          }
+        : undefined);
       rawRecordCount = records.length;
     } else if (mode === 'spotify') {
       log.info('Importing from Spotify export...');
@@ -1345,6 +1462,29 @@ export async function runCLI(): Promise<void> {
         existingMap = new Map();
       }
 
+      // Canonicalise the import and the existing records together, so both
+      // sides of the comparison use the same spelling of each artist. The
+      // existing copies are only rewritten in memory.
+      if (artistResolver) {
+        log.section('Canonical Artist Names');
+        const existingEntries = [...existingMap.values()];
+        const canonical = await canonicalizeWithLog(
+          [...records, ...existingEntries.map(entry => entry.value)],
+          artistResolver
+        );
+        records = canonical.slice(0, records.length);
+        existingMap = new Map(existingEntries.map((entry, i) => {
+          const value = canonical[records.length + i]!;
+          return [createRecordKey(value), { ...entry, value }];
+        }));
+        const canonicalDedup = deduplicateInputRecords(records);
+        records = canonicalDedup.unique;
+        if (canonicalDedup.duplicates > 0) {
+          log.warn(`Removed ${formatLocaleNumber(canonicalDedup.duplicates)} duplicate(s) that only differed in artist spelling`);
+        }
+        log.blank();
+      }
+
       records = filterNewRecords(records, existingMap);
       const newToTeal = new Set(records);
       alreadyInTeal = originalRecords.filter((record) => !newToTeal.has(record));
@@ -1420,6 +1560,11 @@ export async function runCLI(): Promise<void> {
 
         const filledAt = records.flatMap((record, i) =>
           record.artists?.length && !beforeEnrich[i]?.artists?.length ? [i] : []);
+        if (artistResolver && filledAt.length > 0) {
+          const canonical = await canonicalizeWithLog(filledAt.map(i => records[i]!), artistResolver);
+          records = [...records];
+          filledAt.forEach((recordIndex, j) => { records[recordIndex] = canonical[j]!; });
+        }
 
         // Only records that just gained an artist are re-checked: the rest were
         // already compared, and re-running them would reset the one-to-one
@@ -1519,6 +1664,22 @@ export async function runCLI(): Promise<void> {
     // signature — actual batch size and delay are calculated live per-batch.
     const batchSize = 0;
     const batchDelay = 0;
+
+    // A real import would publish those names unchecked, and later imports
+    // never revisit published records, so stop unless asked not to.
+    if (musicBrainzUnansweredNames > 0 && !args['allow-musicbrainz-gaps']) {
+      const message =
+        `MusicBrainz could not be reached for ${formatLocaleNumber(musicBrainzUnansweredNames)} artist lookup(s), ` +
+        `so some names were not checked.`;
+      if (!dryRun) {
+        throw new Error(
+          `${message} Nothing was published. Run the same command again later (answers so far are cached), ` +
+          `or pass --allow-musicbrainz-gaps to publish those names as they are.`
+        );
+      }
+      log.warn(`${message} A real import would stop here; run again once MusicBrainz answers.`);
+      log.blank();
+    }
 
     log.section('Import Configuration');
     log.info(`Total records: ${totalRecords.toLocaleString()}`);
