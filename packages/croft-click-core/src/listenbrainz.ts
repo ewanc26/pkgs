@@ -160,6 +160,9 @@ export function convertListenBrainzToPlayRecord(
   const releaseMbId = normalizeMusicBrainzId(
     mbid_mapping?.release_mbid ?? additional_info?.release_mbid,
   );
+  const trackMbId = normalizeMusicBrainzId(
+    additional_info?.track_mbid,
+  );
   const isrc = additional_info?.isrc;
 
   // `trackName` is the one field the lexicon requires, and a listen without it
@@ -182,6 +185,7 @@ export function convertListenBrainzToPlayRecord(
     ...(additional_info?.origin_url ? { originUri: additional_info.origin_url } : {}),
     ...(recordingMbId ? { recordingMbId } : {}),
     ...(releaseMbId ? { releaseMbId } : {}),
+    ...(trackMbId ? { trackMbId } : {}),
     ...(isrc ? { isrc } : {})
   };
 
