@@ -40,6 +40,18 @@
     "./path": {
       "types": "./dist/path.d.ts",
       "import": "./dist/path.js"
+    },
+    "./cli": {
+      "types": "./dist/cli.d.ts",
+      "import": "./dist/cli.js"
+    },
+    "./prompt": {
+      "types": "./dist/prompt.d.ts",
+      "import": "./dist/prompt.js"
+    },
+    "./log": {
+      "types": "./dist/log.d.ts",
+      "import": "./dist/log.js"
     }
   },
   "main": "./dist/index.js",

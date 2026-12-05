@@ -62,3 +62,5 @@ export type {
 export type {
   RateLimitHeaders,
 } from '@ewanc26/croft-click-core';
+
+export { PLATFORMS, type PlatformOffering } from './offerings.js';
