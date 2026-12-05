@@ -44,7 +44,7 @@ export function isDirectory(filepath: string): boolean {
  */
 export function validateFilePath(
   filepath: string,
-  fileType: 'csv' | 'json' | 'xml' | 'directory' | 'listenbrainz'
+  fileType: 'csv' | 'json' | 'xml' | 'directory' | 'listenbrainz' | 'apple-library'
 ): { valid: boolean; message?: string } {
   if (!filepath || filepath.trim() === '') {
     return { valid: false, message: '⚠️  Path cannot be empty' };
@@ -80,6 +80,13 @@ export function validateFilePath(
 
   if (fileType === 'json' && !isDirectory(trimmedPath) && !trimmedPath.toLowerCase().endsWith('.json')) {
     return { valid: false, message: `⚠️  Expected a JSON file or directory, but got: ${path.extname(trimmedPath)}` };
+  }
+
+  if (fileType === 'apple-library' && !/\.(xml|json|zip)$/i.test(trimmedPath)) {
+    return {
+      valid: false,
+      message: `⚠️  Expected Library.xml or "Apple Music Library Tracks.json" (.json or .json.zip), but got: ${path.extname(trimmedPath)}`,
+    };
   }
 
   // A ListenBrainz export is a .zip of per-month .jsonl files, so accept the

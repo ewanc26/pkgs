@@ -432,6 +432,7 @@ async function runImport(options: {
     getTui()?.progress({ label: "Importing", done: i, total: postsToImport });
     const post = posts[i];
     const timestamp = post.createdAt.toISOString();
+    const failedBefore = failed;
 
     // Skip if already exists
     if (existing.has(timestamp)) {
@@ -736,7 +737,11 @@ async function runImport(options: {
       }
     }
 
-    ui.succeedSpinner();
+    if (failed > failedBefore) {
+      ui.failSpinner();
+    } else {
+      ui.succeedSpinner();
+    }
 
     // Rate limit delay
     if (i < postsToImport - 1) {
