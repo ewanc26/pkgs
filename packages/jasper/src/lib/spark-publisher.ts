@@ -15,6 +15,7 @@ import type {
 } from "../core/types.js";
 import { SPARK_POST_COLLECTION, SPARK_MEDIA_IMAGES } from "../core/config.js";
 import { log } from "../utils/logger.js";
+import { buildSparkCaption } from "./spark-caption.js";
 import { com } from '@bsky/sdk/lexicons'
 
 /**
@@ -156,7 +157,7 @@ export async function publishSparkPosts(
       };
 
       if (post.caption) {
-        record.caption = { text: post.caption };
+        record.caption = buildSparkCaption(post.caption);
       }
 
       writes.push({
