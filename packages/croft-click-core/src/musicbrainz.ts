@@ -216,6 +216,8 @@ export interface EnrichOptions extends MusicBrainzOptions {
   appleCatalogFetchImpl?: typeof fetch;
   /** Override only for deterministic tests. */
   appleCatalogRequestIntervalMs?: number;
+  /** Apple storefronts to search after a play's own (default US). */
+  appleCatalogStorefronts?: string[];
   /**
    * Permit unresolved Apple artists after enrichment. Off by default: normal
    * Malachite imports must either resolve every Apple artist or abort before
@@ -290,6 +292,7 @@ export async function enrichWithMusicBrainz(
       signal: opts.signal,
       onProgress: opts.onAppleCatalogProgress ?? opts.onProgress,
       requestIntervalMs: opts.appleCatalogRequestIntervalMs,
+      storefronts: opts.appleCatalogStorefronts,
     });
     working = appleResult.records;
     appleEnriched = appleResult.enriched;

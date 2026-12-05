@@ -13,6 +13,7 @@ import type {
 } from "../core/types.js";
 import { SPARK_POST_COLLECTION, SPARK_MEDIA_VIDEO } from "../core/config.js";
 import { log } from "../utils/logger.js";
+import { buildSparkCaption } from "./spark-caption.js";
 import { com } from '@bsky/sdk/lexicons'
 
 /** Maximum time to wait for video processing (5 minutes) */
@@ -141,7 +142,7 @@ export async function publishSparkVideoPost(
     };
 
     if (caption) {
-      record.caption = { text: caption };
+      record.caption = buildSparkCaption(caption);
     }
 
     const result = await client.call(com.atproto.repo.createRecord, {

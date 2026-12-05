@@ -141,12 +141,41 @@ describe('Apple catalogue matching', () => {
     ]);
     const client = new AppleCatalogClient({ fetchImpl: impl, requestIntervalMs: 0 });
 
-    const first = await client.lookup(play({ releaseName: 'First Album' }), { durationMs: 100100, country: 'GB' });
-    const second = await client.lookup(play({ releaseName: 'Second Album' }), { durationMs: 199900, country: 'GB' });
+    // Plays without an album share the title-only search.
+    const first = await client.lookup(play(), { durationMs: 100100, country: 'GB' });
+    const second = await client.lookup(play(), { durationMs: 199900, country: 'GB' });
 
     assert.strictEqual(calls.length, 1);
     assert.strictEqual(first?.artistName, 'Artist One');
     assert.strictEqual(second?.artistName, 'Artist Two');
+  });
+
+  it('should try title + album, then the title, in the play\'s own storefront and then the fallbacks', async () => {
+    const calls: string[] = [];
+    const impl = (async (input: string | URL) => {
+      const url = new URL(String(input));
+      calls.push(`${url.searchParams.get('country')}:${url.searchParams.get('attribute') ?? 'text'}:${url.searchParams.get('term')}`);
+      // Only the Russian storefront sells it, and only the album search finds it.
+      const found = url.searchParams.get('country') === 'ru' && !url.searchParams.get('attribute');
+      return response({
+        results: found
+          ? [{ kind: 'song', artistName: 'Рахманинов', trackName: 'Вальс', collectionName: 'Лебединое озеро', trackTimeMillis: 190124 }]
+          : [{ kind: 'song', artistName: 'Someone Popular', trackName: 'Вальс', collectionName: 'Hits', trackTimeMillis: 100000 }],
+      });
+    }) as unknown as typeof fetch;
+    const client = new AppleCatalogClient({ fetchImpl: impl, requestIntervalMs: 0, storefronts: ['ru', 'am'] });
+
+    const match = await client.lookup(
+      play({ trackName: 'Вальс', releaseName: 'Лебединое озеро - Single' }),
+      { durationMs: 190194, country: 'AM' },
+    );
+
+    assert.strictEqual(match?.artistName, 'Рахманинов');
+    assert.deepStrictEqual(calls, [
+      'am:text:Вальс Лебединое озеро',
+      'am:songTerm:Вальс',
+      'ru:text:Вальс Лебединое озеро',
+    ]);
   });
 
   it('should refuse tied candidates with different artists', async () => {
