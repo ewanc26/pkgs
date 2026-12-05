@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { createRetryFlag, guardRun } from '@ewanc26/landing-ui';
+	import { CliNote, StepIndicator, SupportSection, createRetryFlag, guardRun } from '@ewanc26/landing-ui';
 	import { ArrowLeft, ExternalLink } from '@lucide/svelte';
 	import { onMount } from 'svelte';
 	import { fly } from 'svelte/transition';
@@ -7,7 +7,7 @@
 	import type { Client } from '@atproto/lex';
 
 	import { initOAuth } from '#lib/core/oauth.js';
-	import { modeNeeds } from '#lib/modes.js';
+	import { modeNeeds, stepLabelsFor } from '#lib/modes.js';
 	import { runImport, type PublishProgress, type PermitWaitInfo } from '#lib/core/import.js';
 	import {
 		saveImportState,
@@ -17,7 +17,6 @@
 		loadResumeOffset
 	} from '#lib/core/web-cache.js';
 	import type { ImportMode, LogEntry } from '#lib/types.js';
-	import { SupportSection } from '@ewanc26/landing-ui';
 
 	import ModeStep from '#lib/components/steps/ModeStep.svelte';
 	import AuthStep from '#lib/components/steps/AuthStep.svelte';
@@ -86,6 +85,9 @@
 
 	let needs = $derived(modeNeeds(mode));
 	let goingForward = $derived(step >= prevStep);
+	let stepLabels = $derived(stepLabelsFor(mode));
+	// The maintenance modes have no Files step, so later steps sit one earlier.
+	let stepIndex = $derived(!needs.files && step >= 3 ? step - 1 : step);
 
 	// ─── navigation ──────────────────────────────────────────────────────────────
 
@@ -312,10 +314,11 @@
 		{/if}
 	</header>
 
-	<div class="cli-note" role="note">
-		<strong>Importing a large listening history?</strong> For high-volume imports, we recommend
-		the CLI — it's built to handle the throughput. This web interface is best for smaller imports.
-	</div>
+	<CliNote
+		tool="Malachite"
+		command="npx @ewanc26/malachite"
+		reason="For large listening histories, the command-line version handles the volume better and can resume where it stopped."
+	/>
 
 	{#if savedImportState}
 		<div class="resume-banner" in:fly={{ y: -20, duration: 300, easing: cubicOut }}>
@@ -341,6 +344,8 @@
 			</div>
 		</div>
 	{/if}
+
+	<StepIndicator steps={stepLabels} current={stepIndex} />
 
 	<div class="step-viewport">
 		{#key step}
@@ -440,20 +445,6 @@
 		color: var(--muted);
 		font-size: 0.875rem;
 		margin: 0;
-	}
-
-	.cli-note {
-		border: 1px solid var(--border);
-		border-radius: 14px;
-		background: linear-gradient(180deg, var(--surface-2), var(--surface));
-		color: var(--muted);
-		font-size: 0.9rem;
-		margin-bottom: 1.5rem;
-		padding: 1rem 1.25rem;
-	}
-
-	.cli-note strong {
-		color: var(--text);
 	}
 
 	.step-viewport {
