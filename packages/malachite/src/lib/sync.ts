@@ -243,10 +243,24 @@ export function displaySyncStats(
 export async function analyzeDuplicates(
   client: Client,
   config: Config,
-  opts?: DedupPlanOptions
+  opts?: DedupPlanOptions & {
+    /**
+     * Rewrite artist names (in memory only) before grouping, so copies that
+     * differ only in spelling ("Tchaikovsky" / "Чайковский") are found too.
+     */
+    canonicalize?: (values: PlayRecord[]) => Promise<PlayRecord[]>;
+  }
 ): Promise<DedupPlan> {
+  const { canonicalize, ...planOpts } = opts ?? {};
   const allRecords = await fetchAllRecords(client, config);
-  return buildDedupPlanCore(allRecords, opts);
+  if (!canonicalize) return buildDedupPlanCore(allRecords, planOpts);
+
+  const canonical = await canonicalize(allRecords.map((record) => record.value));
+  const compareAs = new Map(allRecords.map((record, i) => [record, canonical[i]!]));
+  return buildDedupPlanCore(allRecords, {
+    ...planOpts,
+    compareValue: (record) => compareAs.get(record) ?? record.value,
+  });
 }
 
 /**
@@ -271,9 +285,13 @@ export function displayDedupPlan(plan: DedupPlan): void {
   log.blank();
 
   log.info(`Total records scanned: ${plan.totalRecords.toLocaleString()}`);
-  log.warn(`Duplicates to remove: ${plan.totalDuplicates.toLocaleString()} (keeping ${plan.groups.length.toLocaleString()} unique)`);
+  log.warn(
+    `Duplicates to remove: ${plan.totalDuplicates.toLocaleString()} ` +
+      `(one copy kept in each of ${plan.groups.length.toLocaleString()} group(s))`
+  );
   log.blank();
 }
+
 
 /** Re-export the shared executor so the CLI and web delete through one path. */
 export { removeDuplicateRecordsCore as removeDuplicateRecords };

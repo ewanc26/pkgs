@@ -65,6 +65,12 @@ export interface CommandLineArgs {
   'unresolved-apple'?: UnresolvedAppleAction;
   /** JSON file of hand-written artists for unattributed Apple Music plays. */
   'apple-artist-overrides'?: string;
+  /** JSON file of artist spellings to keep, pin to an MBID or rename (--canonical-artists). */
+  'artist-overrides'?: string;
+  /** Rewrite artist names to their MusicBrainz names before comparing and publishing. */
+  'canonical-artists'?: boolean;
+  /** Publish even when MusicBrainz couldn't be asked about some artist names. */
+  'allow-musicbrainz-gaps'?: boolean;
   'youtube-input'?: string;
   'listenbrainz-input'?: string;
 
@@ -94,6 +100,11 @@ export interface CommandLineArgs {
   'dedup-window'?: number;
   /** Also write plays as rocksky scrobbles (import, polish), or dedupe them (deduplicate). */
   rocksky?: boolean;
+  /**
+   * Deduplicate and combined: match "A feat. B" with "A". Opt-in for now;
+   * probably the right default (the existing-record check already does it).
+   */
+  'match-primary-artist'?: boolean;
   /** Apple catalogue storefronts to search with --enrich, comma-separated (e.g. "ru,am"). */
   'apple-storefront'?: string;
   /** Tracks per batched MusicBrainz recording search (default 5). */
