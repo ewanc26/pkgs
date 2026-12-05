@@ -16,6 +16,7 @@ import * as ui from '../utils/ui.js';
 import { log } from '../utils/logger.js';
 import { isCacheValid, loadCache, saveCache, getCacheInfo } from '../utils/teal-cache.js';
 import { RECORD_TYPES } from '../config.js';
+import { writePlanFile } from './plan-file.js';
 
 interface ExistingRecord {
   uri: string;
@@ -292,6 +293,17 @@ export function displayDedupPlan(plan: DedupPlan): void {
   log.blank();
 }
 
+/**
+ * Save every duplicate group as JSON Lines for review (the record kept, the
+ * copies removed, why); returns the path.
+ */
+export function writeDedupPlan(plan: DedupPlan, dir: string): string {
+  return writePlanFile('dedup', plan.groups.map(group => ({
+    reason: group.reason,
+    keep: { uri: group.keep.uri, value: group.keep.value },
+    remove: group.remove.map(record => ({ uri: record.uri, value: record.value })),
+  })), dir);
+}
 
 /** Re-export the shared executor so the CLI and web delete through one path. */
 export { removeDuplicateRecordsCore as removeDuplicateRecords };
