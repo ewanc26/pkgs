@@ -18,16 +18,29 @@
 		type GalleryInfo,
 		type OrphanPhoto,
 		type BrowserImportState,
+		TARGETS,
 		type Target
 	} from '@ewanc26/jasper/browser';
 	import logo from '#lib/assets/favicon.svg';
 	import {
+		CliNote,
+		FileDrop,
+		OfferingPicker,
+		OutcomePicker,
+		RunLog,
+		RunProgress,
+		RunSummary,
+		SignInForm,
+		StepIndicator,
 		SupportSection,
 		WaitBanner,
 		createRetryFlag,
 		guardRun,
+		type Outcome,
 		type QuotaWait
 	} from '@ewanc26/landing-ui';
+
+	const STEPS = ['Sign in', 'Choose', 'Export', 'Run'];
 	import { ZipWriter, BlobWriter, BlobReader } from '@zip.js/zip.js';
 	import {
 		Upload,
@@ -56,6 +69,8 @@
 	let handle = $state('');
 	let file = $state<File | null>(null);
 	let dryRun = $state(false);
+	let outcome = $state<Outcome>('preview');
+	let signingIn = $state(false);
 	let batchSize = $state(100);
 	let altText = $state('');
 	let reverseOrder = $state(false);
@@ -130,12 +145,9 @@
 		step = n;
 	}
 
-	function handleFileChange(e: Event) {
-		const target = e.target as HTMLInputElement;
-		if (target.files && target.files[0]) {
-			zipError = null;
-			file = target.files[0];
-		}
+	function handleZipChosen(files: File[]) {
+		zipError = null;
+		file = files[0] ?? null;
 	}
 
 	async function handleDirectoryChange(e: Event) {
@@ -171,10 +183,12 @@
 	async function signIn() {
 		if (!handle.trim()) return;
 		error = null;
+		signingIn = true;
 		try {
-			await signInWithOAuth(handle);
+			await signInWithOAuth(handle.trim());
 		} catch (e) {
 			error = (e as Error).message;
+			signingIn = false;
 		}
 	}
 
@@ -201,6 +215,7 @@
 
 	async function handleStartImport() {
 		if (!agent || !file) return;
+		dryRun = outcome === 'preview';
 		startRun();
 		logs = [];
 		result = null;
@@ -309,6 +324,7 @@
 		goTo(1);
 		file = null;
 		dryRun = false;
+		outcome = 'preview';
 		logs = [];
 		result = null;
 		savedState = null;
@@ -426,10 +442,11 @@
 		</p>
 	</header>
 
-	<p class="alert alert-info cli-alert" role="note">
-		<strong>Importing a large Instagram archive?</strong> For high-volume imports, we recommend the CLI
-		— it's built to handle the throughput. This web interface is best for smaller imports.
-	</p>
+	<CliNote tool="Jasper" command="npx @ewanc26/jasper" />
+
+	{#if !loading && step <= 3}
+		<StepIndicator steps={STEPS} current={step} />
+	{/if}
 
 	<div class="step-viewport">
 		{#key step}
@@ -450,21 +467,7 @@
 							Sign in with your AT Protocol identity to import photos.
 						</p>
 
-						{#if error}
-							<p class="alert alert-error">{error}</p>
-						{/if}
-
-						<div class="field">
-							<input
-								type="text"
-								bind:value={handle}
-								placeholder="your.handle"
-								onkeydown={(e) => e.key === 'Enter' && signIn()}
-							/>
-						</div>
-						<button class="btn-primary" onclick={signIn}>
-							Sign in with OAuth <ArrowRight size={16} />
-						</button>
+						<SignInForm tool="Jasper" bind:handle loading={signingIn} {error} onsubmit={signIn} />
 					</div>
 				{:else if step === 1}
 					<div class="card-section">
@@ -601,17 +604,12 @@
 						</div>
 
 						{#if uploadMode === 'zip'}
-							<label class="file-drop">
-								<input type="file" accept=".zip,application/zip" onchange={handleFileChange} />
-								{#if file}
-									<span class="file-name">{file.name}</span>
-								{:else}
-									<span class="file-prompt">
-										<Upload size={28} />
-										<span>Drop ZIP file or click to browse</span>
-									</span>
-								{/if}
-							</label>
+							<FileDrop
+								label="Instagram export ZIP"
+								accept=".zip,application/zip"
+								accepts={(f) => /\.zip$/i.test(f.name) || f.type === 'application/zip'}
+								onchange={handleZipChosen}
+							/>
 						{:else}
 							<label class="file-drop">
 								<input type="file" webkitdirectory onchange={handleDirectoryChange} />
@@ -636,30 +634,7 @@
 						{/if}
 
 						<h3 class="subsection-title">Target platform</h3>
-						<div class="target-selector">
-							<button
-								class="target-option"
-								class:selected={target === 'grain'}
-								onclick={() => {
-									target = 'grain';
-								}}
-							>
-								<span class="target-name">Grain</span>
-								<span class="target-desc">social.grain.photo — single photos + galleries</span>
-							</button>
-							<button
-								class="target-option"
-								class:selected={target === 'spark'}
-								onclick={() => {
-									target = 'spark';
-								}}
-							>
-								<span class="target-name">Spark</span>
-								<span class="target-desc"
-									>so.sprk.feed.post — posts, stories, and videos (up to 12 images)</span
-								>
-							</button>
-						</div>
+						<OfferingPicker offerings={TARGETS} selected={target} onselect={(t) => (target = t)} />
 
 						<div class="field">
 							<label class="field-label" for="batch-size">Batch size (per-day limit)</label>
@@ -697,10 +672,13 @@
 							<span class="field-hint">Reverse order (newest first)</span>
 						</label>
 
-						<label class="checkbox-line">
-							<input type="checkbox" bind:checked={dryRun} />
-							<span class="field-hint">Dry run (preview without importing)</span>
-						</label>
+						<div class="outcome">
+							<OutcomePicker
+								target={TARGETS.find((t) => t.value === target)?.label ?? 'Grain'}
+								file={false}
+								bind:value={outcome}
+							/>
+						</div>
 
 						{#if target === 'grain'}
 							<p class="section-sub">
@@ -722,35 +700,23 @@
 						<h2 class="section-title" data-index="04">{dryRun ? 'Previewing' : 'Importing'}</h2>
 
 						{#if isRunning}
-							<div class="running-indicator">
-								<Loader2 class="spin" size={18} />
-								<span>Processing...</span>
-								{#if progress}
-									<div class="progress-bar">
-										<div
-											class="progress-fill"
-											style="width: {Math.round((progress.current / progress.total) * 100)}%"
-										></div>
-									</div>
-									<span class="progress-text">{progress.current} / {progress.total}</span>
-								{/if}
-							</div>
-						{/if}
-
-						{#if isRunning}
 							{#if waiting}
 								<WaitBanner {waiting} onretry={retry.request} />
 							{/if}
-							<button class="btn-secondary" disabled={stopping} onclick={stopRun}>
-								{stopping ? 'Stopping…' : 'Stop'}
-							</button>
+							{#if progress}
+								<RunProgress done={progress.current} total={progress.total} unit="posts" />
+							{/if}
 						{/if}
 
-						<div class="logs">
-							{#each logs as log}
-								<p class="log-{log.level}">{log.message}</p>
-							{/each}
-						</div>
+						<RunLog entries={logs} />
+
+						{#if isRunning}
+							<div class="actions">
+								<button class="btn-cancel" disabled={stopping} onclick={stopRun}>
+									{stopping ? 'Stopping…' : 'Stop'}
+								</button>
+							</div>
+						{/if}
 
 						{#if result}
 							<div class="result-summary">
@@ -770,14 +736,12 @@
 										</div>
 									</div>
 								{:else}
-									<p class="alert alert-info">
-										{result.photosImported || result.success} photo(s) {dryRun
-											? 'would be '
-											: ''}imported.
+									<RunSummary tone="success" title={dryRun ? 'Preview complete' : 'Done'}>
+										{result.photosImported || result.success} photo(s) {dryRun ? 'would be ' : ''}imported.
 										{#if result.galleryItemsCreated}
 											<br />{result.galleryItemsCreated} gallery items created.
 										{/if}
-									</p>
+									</RunSummary>
 								{/if}
 							</div>
 							<button class="btn-primary" onclick={handleReset}>
@@ -850,46 +814,28 @@
 						<h2 class="section-title" data-index="06">{dryRun ? 'Previewing' : 'Organizing'}</h2>
 
 						{#if isRunning}
-							<div class="running-indicator">
-								<Loader2 class="spin" size={18} />
-								<span>Linking photos to gallery...</span>
-								{#if orphanProgress}
-									<div class="progress-bar">
-										<div
-											class="progress-fill"
-											style="width: {Math.round(
-												(orphanProgress.current / orphanProgress.total) * 100
-											)}%"
-										></div>
-									</div>
-									<span class="progress-text"
-										>{orphanProgress.current} / {orphanProgress.total}</span
-									>
-								{/if}
-							</div>
-						{/if}
-
-						{#if isRunning}
 							{#if waiting}
 								<WaitBanner {waiting} onretry={retry.request} />
 							{/if}
-							<button class="btn-secondary" disabled={stopping} onclick={stopRun}>
-								{stopping ? 'Stopping…' : 'Stop'}
-							</button>
+							{#if orphanProgress}
+								<RunProgress done={orphanProgress.current} total={orphanProgress.total} unit="photos" />
+							{/if}
 						{/if}
 
-						<div class="logs">
-							{#each logs as log}
-								<p class="log-{log.level}">{log.message}</p>
-							{/each}
-						</div>
+						<RunLog entries={logs} placeholder="Linking photos to the gallery…" />
+
+						{#if isRunning}
+							<div class="actions">
+								<button class="btn-cancel" disabled={stopping} onclick={stopRun}>
+									{stopping ? 'Stopping…' : 'Stop'}
+								</button>
+							</div>
+						{/if}
 
 						{#if result}
-							<div class="result-summary">
-								<p class="alert alert-info">
-									{result.success} photo(s) {dryRun ? 'would be ' : ''}linked to gallery.
-								</p>
-							</div>
+							<RunSummary tone="success" title={dryRun ? 'Preview complete' : 'Done'}>
+								{result.success} photo(s) {dryRun ? 'would be ' : ''}linked to the gallery.
+							</RunSummary>
 							<button class="btn-primary" onclick={handleResetOrphans}> Done </button>
 						{/if}
 					</div>
@@ -1041,7 +987,7 @@
 		text-align: center;
 	}
 
-	.spin {
+	:global(.spin) {
 		animation: spin 1s linear infinite;
 	}
 
@@ -1221,9 +1167,6 @@
 		box-shadow: 0 0 0 3px var(--accent-glow);
 	}
 
-	.file-drop input {
-		display: none;
-	}
 
 	.file-prompt {
 		display: flex;
@@ -1354,49 +1297,11 @@
 		margin: 1.75rem 0 0.6rem;
 	}
 
-	.target-selector {
-		display: flex;
-		flex-direction: column;
-		gap: 0.5rem;
-		margin-bottom: 1rem;
-	}
 
-	.target-option {
-		display: flex;
-		flex-direction: column;
-		gap: 0.15rem;
-		padding: 0.8rem 1rem;
-		background: var(--surface-2);
-		border: 1px solid var(--border);
-		border-radius: 14px;
-		cursor: pointer;
-		text-align: left;
-		transition:
-			border-color 0.15s,
-			background 0.15s;
-	}
 
-	.target-option:hover {
-		border-color: var(--accent);
-		background: var(--bg-hover);
-	}
 
-	.target-option.selected {
-		border-color: var(--accent);
-		background: var(--bg-hover);
-		box-shadow: inset 0 0 0 1px var(--accent);
-	}
 
-	.target-name {
-		font-weight: 600;
-		color: var(--text);
-	}
 
-	.target-desc {
-		font-size: 0.8rem;
-		line-height: 1.4;
-		color: var(--muted);
-	}
 
 	.gallery-list {
 		display: flex;
@@ -1435,10 +1340,6 @@
 		text-align: left;
 	}
 
-	.gallery-date {
-		font-size: 0.8rem;
-		color: var(--muted);
-	}
 
 	.loading-inline {
 		display: flex;
@@ -1458,74 +1359,16 @@
 		flex: 1;
 	}
 
-	.running-indicator {
-		display: flex;
-		flex-direction: column;
-		align-items: center;
-		gap: 0.6rem;
-		padding: 1.25rem 1rem;
-		color: var(--accent);
-		margin-bottom: 1rem;
-		border: 1px solid color-mix(in srgb, var(--accent) 25%, transparent);
-		border-radius: 14px;
-		background: color-mix(in srgb, var(--accent) 6%, transparent);
-	}
 
-	.progress-bar {
-		width: 100%;
-		height: 6px;
-		background: var(--border);
-		border-radius: 999px;
-		overflow: hidden;
-	}
 
-	.progress-fill {
-		height: 100%;
-		background: var(--accent);
-		border-radius: 999px;
-		transition: width 0.3s ease;
-	}
 
-	.progress-text {
-		font-size: 0.75rem;
-		font-family: 'JetBrains Mono', monospace;
-		color: var(--text);
-	}
 
-	.logs {
-		font-family: 'JetBrains Mono', monospace;
-		font-size: 0.78rem;
-		line-height: 1.6;
-		margin-bottom: 1rem;
-		padding: 0.6rem 0.9rem;
-		max-height: 18rem;
-		overflow-y: auto;
-		background: var(--bg);
-		border: 1px solid var(--border);
-		border-radius: 14px;
-		overflow-wrap: anywhere;
-	}
 
-	.logs:empty {
-		display: none;
-	}
 
-	.logs p {
-		margin: 0;
-		padding: 0.2rem 0;
-	}
 
-	.log-info {
-		color: var(--muted);
-	}
-	.log-success {
-		color: var(--accent);
-	}
-	.log-error {
-		color: var(--error);
-	}
-	.log-warn {
-		color: var(--warn);
+
+	.outcome {
+		margin: 1.25rem 0;
 	}
 
 	.result-summary {
@@ -1539,13 +1382,6 @@
 		line-height: 1.5;
 	}
 
-	.alert-info {
-		background: var(--surface-2);
-		border: 1px solid var(--border);
-	}
-	.cli-alert {
-		margin-bottom: 1.5rem;
-	}
 
 	.alert-warning {
 		background: rgba(245, 158, 11, 0.1);
