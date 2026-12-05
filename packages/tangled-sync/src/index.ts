@@ -5,16 +5,33 @@ import { api } from '@bsky/sdk';
 import { com } from '@bsky/sdk/lexicons';
 import { handleSelfUpdate } from '@ewanc26/self-update';
 import dotenv from "dotenv";
-import { startTui, stopTui, exit } from "@ewanc26/tui/session";
+import { packageVersion, runCli, standardOptions, type CliSpec, type CliValues } from "@ewanc26/tui/cli";
+import { log } from "@ewanc26/tui/log";
+import { confirm, isNonInteractive, select } from "@ewanc26/tui/prompt";
+import { startTui, stopTui } from "@ewanc26/tui/session";
 import fs from "fs";
 import path from "path";
 import { execSync } from "child_process";
 
 dotenv.config();
 
-let FORCE_SYNC = process.argv.includes("--force");
-let DRY_RUN = process.argv.includes("--dry-run");
-const NON_INTERACTIVE = process.argv.includes("--non-interactive");
+export const spec: CliSpec = {
+  name: "tangled-sync",
+  summary: "Mirror your GitHub repositories to Tangled",
+  usage: ["[--dry-run] [--force]"],
+  options: [
+    standardOptions.dryRun("Clone and set remotes, but push nothing and write no records or READMEs"),
+    { name: "force", type: "boolean", description: "Sync every repository, including ones already synced" },
+    standardOptions.yes("Sync without asking first"),
+  ],
+  notes: [
+    "Settings come from .env: BASE_DIR, GITHUB_USER, ATPROTO_DID, BLUESKY_PDS, BLUESKY_USERNAME and BLUESKY_PASSWORD (see SETUP.md).",
+    "Run tangled-sync with no arguments in a terminal to choose what to do.",
+  ],
+};
+
+let FORCE_SYNC = false;
+let DRY_RUN = false;
 
 const BASE_DIR = process.env.BASE_DIR!;
 const GITHUB_USER = process.env.GITHUB_USER!;
@@ -34,10 +51,10 @@ async function login() {
   try {
     const session = await PasswordSession.login({ service: BLUESKY_PDS, identifier: username, password });
     client = new Client(session, { service: api.app.service });
-    console.log(`[LOGIN] Successfully logged in to AT Proto as ${session.did}`);
-    console.log(`[LOGIN] Session handle: ${session.handle}`);
+    log.info(`Successfully logged in to AT Proto as ${session.did}`);
+    log.info(`Session handle: ${session.handle}`);
   } catch (error: any) {
-    console.error("[ERROR] Failed to login to AT Proto:", error.message);
+    log.error("Failed to login to AT Proto:", error.message);
     throw error;
   }
 }
@@ -56,24 +73,24 @@ async function ensureTangledRemoteAndPush(repoDir: string, repoName: string, clo
   try {
     const remotes = run("git remote", repoDir).split("\n");
     if (!remotes.includes("tangled")) {
-      console.log(`[REMOTE] Adding Tangled remote for ${repoName}`);
+      log.info(`Adding Tangled remote for ${repoName}`);
       run(`git remote add tangled ${tangledUrl}`, repoDir);
     }
 
     const originPushUrl = run("git remote get-url --push origin", repoDir);
     if (originPushUrl.includes("tangled.sh")) {
       run(`git remote set-url --push origin ${cloneUrl}`, repoDir);
-      console.log(`[REMOTE] Reset origin push URL to GitHub`);
+      log.info(`Reset origin push URL to GitHub`);
     }
 
     if (dryRun) {
-      console.log(`[DRY-RUN] Would push main to Tangled remote ${tangledUrl}`);
+      log.info(`Would push main to Tangled remote ${tangledUrl}`);
     } else {
       run(`git push tangled main`, repoDir);
-      console.log(`[PUSH] Pushed main to Tangled`);
+      log.success(`Pushed main to Tangled`);
     }
   } catch (error) {
-    console.warn(`[WARN] Could not push ${repoName} to Tangled. Check SSH or repo existence.`);
+    log.warn(`Could not push ${repoName} to Tangled. Check SSH or repo existence.`);
   }
 }
 
@@ -159,8 +176,7 @@ async function ensureTangledRecord(
         const existingTid = rkey;
         tid = existingTid;
         recordCache[repoName] = existingTid;
-        console.log(
-          `[FOUND] Existing record for ${repoName} (TID: ${existingTid})`,
+        log.info(`Existing record for ${repoName} (TID: ${existingTid})`,
         );
         return { tid: existingTid, existed: true };
       }
@@ -182,8 +198,7 @@ async function ensureTangledRecord(
     };
 
     if (dryRun) {
-      console.log(
-        `[DRY-RUN] Would create ATProto record sh.tangled.repo for ${repoName} (rkey: ${tid}, repo: ${atprotoDid})`
+      log.info(`Would create ATProto record sh.tangled.repo for ${repoName} (rkey: ${tid}, repo: ${atprotoDid})`
       );
     } else {
       try {
@@ -193,13 +208,13 @@ async function ensureTangledRecord(
           rkey: tid,
           record,
         });
-        console.log(`[CREATED] ATProto record URI: ${result.uri}`);
+        log.success(`ATProto record URI: ${result.uri}`);
       } catch (error: any) {
-        console.error(`[ERROR] Failed to create ATProto record for ${repoName}:`, error.message);
+        log.error(`Failed to create ATProto record for ${repoName}:`, error.message);
         throw error;
       }
 
-      console.log(`[CREATED] Tangled record for ${repoName} (TID: ${tid})`);
+      log.success(`Tangled record for ${repoName} (TID: ${tid})`);
     }
 
     recordCache[repoName] = tid;
@@ -218,7 +233,7 @@ function updateReadme(baseDir: string, repoName: string, atprotoDid: string, dry
   const content = fs.readFileSync(readmePath, "utf-8");
   if (!/tangled\.org/i.test(content)) {
     if (dryRun) {
-      console.log(`[DRY-RUN] Would append Tangled mirror note to ${readmeFile} and push for ${repoName}`);
+      log.info(`Would append Tangled mirror note to ${readmeFile} and push for ${repoName}`);
     } else {
       fs.appendFileSync(
         readmePath,
@@ -229,60 +244,59 @@ Mirrored on Tangled: https://tangled.org/${atprotoDid}/${repoName}
       run(`git add ${readmeFile}`, repoDir);
       run(`git commit -m "Add Tangled mirror reference to README"`, repoDir);
       run(`git push origin main`, repoDir);
-      console.log(`[README] Updated for ${repoName}`);
+      log.success(`Updated for ${repoName}`);
     }
   }
 }
 
-async function main() {
-  const updateExit = await handleSelfUpdate({ packageName: '@ewanc26/tangled-sync', from: import.meta.url });
-  if (updateExit !== null) return exit(updateExit);
+async function main({ values }: { values: CliValues }) {
+  FORCE_SYNC = values.force === true;
+  DRY_RUN = values["dry-run"] === true;
 
-  const tui = await startTui();
-  if (tui && !FORCE_SYNC && !DRY_RUN) {
-    const choice = await tui.select("Tangled Sync: what would you like to do?", [
+  // Nothing chosen and a person at the terminal: ask.
+  if (!FORCE_SYNC && !DRY_RUN && !values.yes && !isNonInteractive()) {
+    await startTui();
+    const choice = await select("Tangled Sync: what would you like to do?", [
       { value: "preview", label: "Preview", hint: "No pushes, records or README commits; still clones and sets remotes" },
       { value: "sync", label: "Sync new repositories", hint: "Pushes, writes records and READMEs" },
       { value: "force", label: "Sync every repository", hint: "Including ones already synced" },
-      { value: "exit", label: "Exit" },
     ]);
-    if (choice === "exit") return stopTui();
     DRY_RUN = choice === "preview";
     FORCE_SYNC = choice === "force";
     if (!DRY_RUN) {
       const question = `Push to Tangled and commit README notes for ${GITHUB_USER}'s repositories?`;
-      if (!(await tui.confirm(question, false))) return stopTui();
+      if (!(await confirm(question, false, "--yes"))) return log.info("Nothing was synced.");
     }
   }
   // The interface only asks the questions. git runs synchronously, so it has to
   // run with the terminal restored or Ctrl+C could not interrupt it.
   await stopTui();
 
-  console.log("[STARTUP] Starting Tangled Sync...");
+  log.section("Tangled Sync");
   if (FORCE_SYNC) {
-    console.log("[MODE] Force sync enabled - will process all repos");
+    log.info("Force sync enabled - will process all repos");
   }
   if (DRY_RUN) {
-    console.log("[MODE] Dry run enabled - no pushes, records, or README writes will be made");
+    log.info("Dry run enabled - no pushes, records, or README writes will be made");
   }
-  console.log(`[CONFIG] Base directory: ${BASE_DIR}`);
-  console.log(`[CONFIG] GitHub user: ${GITHUB_USER}`);
-  console.log(`[CONFIG] ATProto DID: ${ATPROTO_DID}`);
-  console.log(`[CONFIG] PDS: ${BLUESKY_PDS}`);
+  log.keyValue("Base directory", BASE_DIR);
+  log.keyValue("GitHub user", GITHUB_USER);
+  log.keyValue("ATProto DID", ATPROTO_DID);
+  log.keyValue("PDS", BLUESKY_PDS);
 
   await login();
 
   ensureDir(BASE_DIR);
 
-  console.log(`[GITHUB] Fetching repositories for ${GITHUB_USER}...`);
+  log.info(`Fetching repositories for ${GITHUB_USER}...`);
   const repos = await getGitHubRepos();
-  console.log(`[GITHUB] Found ${repos.length} repositories`);
+  log.info(`Found ${repos.length} repositories`);
 
   let reposToProcess = repos;
   let skippedRepos: typeof repos = [];
 
   if (!FORCE_SYNC) {
-    console.log(`[ATPROTO] Fetching existing Tangled records...`);
+    log.info(`Fetching existing Tangled records...`);
     let cursor: string | undefined = undefined;
     const existingRepos = new Set<string>();
 
@@ -305,36 +319,35 @@ async function main() {
       cursor = res.cursor;
     } while (cursor);
 
-    console.log(`[ATPROTO] Found ${existingRepos.size} existing Tangled records`);
+    log.info(`Found ${existingRepos.size} existing Tangled records`);
 
     reposToProcess = repos.filter(r => !existingRepos.has(r.name));
     skippedRepos = repos.filter(r => existingRepos.has(r.name));
 
-    console.log(`[INFO] ${reposToProcess.length} new repos to sync`);
-    console.log(`[INFO] ${skippedRepos.length} repos already synced (skipping)\n`);
+    log.info(`${reposToProcess.length} new repos to sync`);
+    log.info(`${skippedRepos.length} repos already synced (skipping)`);
 
     if (skippedRepos.length > 0) {
-      console.log("[SKIPPED] The following repos already have AT Proto records:");
-      skippedRepos.forEach(r => console.log(`  - ${r.name}`));
-      console.log("");
+      log.info("The following repos already have AT Proto records:");
+      skippedRepos.forEach(r => log.raw(`  - ${r.name}`));
     }
   } else {
-    console.log(`[INFO] Processing all ${repos.length} repos (force sync mode)\n`);
+    log.info(`Processing all ${repos.length} repos (force sync mode)`);
   }
 
   let syncedCount = 0;
   let errorCount = 0;
 
   for (const { clone_url, name: repoName, description } of reposToProcess) {
-    console.log(`\n[PROGRESS] Processing ${repoName} (${syncedCount + 1}/${reposToProcess.length})`);
+    log.info(`Processing ${repoName} (${syncedCount + 1}/${reposToProcess.length})`);
     const repoDir = path.join(BASE_DIR, repoName);
 
     try {
       if (!fs.existsSync(repoDir)) {
         run(`git clone ${clone_url} ${repoDir}`);
-        console.log(`[CLONE] ${repoName}`);
+        log.info(`Cloned ${repoName}`);
       } else {
-        console.log(`[EXISTS] ${repoName} already cloned`);
+        log.info(`${repoName} already cloned`);
       }
 
       await ensureTangledRemoteAndPush(repoDir, repoName, clone_url, DRY_RUN);
@@ -345,24 +358,18 @@ async function main() {
         syncedCount++;
       }
     } catch (error: any) {
-      console.error(`[ERROR] Failed to sync ${repoName}: ${error.message}`);
+      log.error(`Failed to sync ${repoName}: ${error.message}`);
       errorCount++;
     }
   }
 
-  console.log(`\n${'='.repeat(50)}`);
-  console.log(`[COMPLETE] Sync finished!`);
-  console.log(`  ✅ New repos synced: ${syncedCount}`);
-  if (!FORCE_SYNC) {
-    console.log(`  ⏭️  Repos skipped: ${skippedRepos.length}`);
-  }
-  if (errorCount > 0) {
-    console.log(`  ❌ Errors: ${errorCount}`);
-  }
-  console.log(`${'='.repeat(50)}`);
+  log.section("Sync finished");
+  log.keyValue("New repos synced", syncedCount);
+  if (!FORCE_SYNC) log.keyValue("Repos skipped", skippedRepos.length);
+  if (errorCount > 0) log.keyValue("Errors", errorCount);
+  if (errorCount > 0) process.exitCode = 1;
 }
 
-main().catch(async (error) => {
-  await stopTui();
-  console.error(error);
-});
+const updateExit = await handleSelfUpdate({ packageName: '@ewanc26/tangled-sync', from: import.meta.url });
+if (updateExit !== null) process.exit(updateExit);
+await runCli({ ...spec, version: packageVersion(import.meta.url) }, main);

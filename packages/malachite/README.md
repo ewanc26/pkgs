@@ -94,7 +94,7 @@ mirror already copies new teal plays into Rocksky, and running both can leave
 duplicates.
 
 OAuth sign-ins from before this option existed don't include permission to
-write Rocksky records. Run `malachite --oauth-login` again, or sign out and back
+write Rocksky records. Run `malachite --login` again, or sign out and back
 in on the web, to grant it.
 
 ## Related projects

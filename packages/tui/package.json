@@ -52,6 +52,14 @@
     "./log": {
       "types": "./dist/log.d.ts",
       "import": "./dist/log.js"
+    },
+    "./accounts": {
+      "types": "./dist/accounts.d.ts",
+      "import": "./dist/accounts.js"
+    },
+    "./progress": {
+      "types": "./dist/progress.d.ts",
+      "import": "./dist/progress.js"
     }
   },
   "main": "./dist/index.js",

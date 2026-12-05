@@ -4,6 +4,7 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Tui } from '@ewanc26/tui';
+import { setTui } from '@ewanc26/tui/session';
 import { checkInputFile, runWizard } from '../wizard.js';
 
 const dir = mkdtempSync(join(tmpdir(), 'opal-'));
@@ -20,6 +21,7 @@ function scripted(answers: string[]) {
       return answers.shift();
     },
   } as unknown as Tui;
+  setTui(tui);
   return { tui, asked };
 }
 
@@ -32,10 +34,11 @@ describe('opal wizard', () => {
   });
 
   it('previews without asking for a file to save', async () => {
-    const { tui, asked } = scripted(['mastodon', `'${file}'`, 'preview']);
-    assert.deepEqual(await runWizard(tui), {
+    const { asked } = scripted(['mastodon', `'${file}'`, 'preview']);
+    assert.deepEqual(await runWizard(), {
       source: 'mastodon', input: file, output: undefined, publish: true, preview: true,
     });
     assert.equal(asked.length, 3);
+    setTui(null);
   });
 });

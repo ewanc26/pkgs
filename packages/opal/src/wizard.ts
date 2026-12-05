@@ -1,7 +1,7 @@
 /** The questions opal asks at a terminal when run without arguments. */
 import { existsSync, statSync } from 'node:fs';
-import type { Tui } from '@ewanc26/tui';
 import { cleanPathInput } from '@ewanc26/tui/path';
+import { chooseOutcome, inputPath, select } from '@ewanc26/tui/prompt';
 import type { Platform } from './types.js';
 import { PLATFORMS } from './offerings.js';
 
@@ -22,25 +22,16 @@ export function checkInputFile(answer: string): string | null {
   return statSync(path).isFile() ? null : 'That is a folder; choose the export file inside it';
 }
 
-export async function runWizard(tui: Tui): Promise<WizardAnswers> {
-  const source = await tui.select('Opal: which export are you converting?', [...PLATFORMS]);
-  const input = cleanPathInput(
-    await tui.input('Path to the export file (you can drag it in):', { validate: checkInputFile }),
-  );
-  const action = await tui.select('What should happen next?', [
-    { value: 'preview', label: 'Preview', hint: 'See what would be posted; nothing is sent' },
-    { value: 'file', label: 'Convert to a JSON file', hint: 'No sign-in needed' },
-    { value: 'publish', label: 'Publish to Bluesky', hint: 'Asks again before posting' },
-  ]);
-
-  let output: string | undefined;
-  if (action === 'file') {
-    output = cleanPathInput(
-      await tui.input('Save the converted posts to:', {
-        validate: (answer) => (answer.trim() ? null : 'Enter a file name'),
-      }),
-    );
-  }
-
+/** Ask for everything at the terminal, in the interface or as plain prompts. */
+export async function runWizard(): Promise<WizardAnswers> {
+  const source = await select('Opal: which export are you converting?', [...PLATFORMS]);
+  const input = await inputPath('Path to the export file (you can drag it in):', { validate: checkInputFile });
+  const action = await chooseOutcome('Bluesky');
+  const output =
+    action === 'file'
+      ? await inputPath('Save the converted posts to:', {
+          validate: (answer) => (answer ? null : 'Enter a file name'),
+        })
+      : undefined;
   return { source, input, output, publish: action !== 'file', preview: action === 'preview' };
 }
