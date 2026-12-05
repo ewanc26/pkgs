@@ -3,11 +3,30 @@
 	import { fly } from 'svelte/transition';
 	import { cubicOut } from 'svelte/easing';
 	import type { Client } from '@atproto/lex';
-	import type { Platform, MicroblogPost, ConvertResult, PublishProgress } from '@ewanc26/opal';
+	import { PLATFORMS, type Platform, type ConvertResult, type PublishProgress } from '@ewanc26/opal';
 	import { initOAuth, signInWithOAuth } from '#lib/core/oauth.js';
 	import { parseExport, runImport } from '#lib/core/import.js';
 	import { ArrowLeft, ExternalLink } from '@lucide/svelte';
-	import { SupportSection, WaitBanner, createRetryFlag, guardRun } from '@ewanc26/landing-ui';
+	import {
+		CliNote,
+		FileDrop,
+		OfferingPicker,
+		OutcomePicker,
+		RunLog,
+		RunProgress,
+		RunSummary,
+		SignInForm,
+		StepCard,
+		StepIndicator,
+		SupportSection,
+		WaitBanner,
+		createRetryFlag,
+		guardRun,
+		type LogEntry,
+		type Outcome
+	} from '@ewanc26/landing-ui';
+
+	const STEPS = ['Platform', 'Sign in', 'Export', 'Review', 'Run'];
 
 	// ─── persistence keys ────────────────────────────────────────────────────────
 
@@ -27,12 +46,14 @@
 	let handle = $state('');
 	let convertResult = $state<ConvertResult | null>(null);
 	let selectedPosts = $state<Set<number>>(new Set());
+	let outcome = $state<Outcome>('preview');
 	let dryRun = $state(false);
+	let result = $state<{ success: number; errors: number; cancelled: boolean } | null>(null);
 
 	let isRunning = $state(false);
 	let cancelled = false;
 	let stopping = $state(false);
-	let logs = $state<{ level: string; message: string; timestamp: number }[]>([]);
+	let logs = $state<LogEntry[]>([]);
 	let progress = $state<PublishProgress | null>(null);
 	const retry = createRetryFlag();
 
@@ -41,6 +62,7 @@
 	});
 	let importError = $state<string | null>(null);
 	let authError = $state<string | null>(null);
+	let signingIn = $state(false);
 
 	// ─── derived ─────────────────────────────────────────────────────────────────
 
@@ -71,21 +93,17 @@
 
 	// ─── auth ────────────────────────────────────────────────────────────────────
 
-	async function handleSignIn() {
-		if (!handle.trim()) return;
+	async function handleSignIn(who: string) {
 		authError = null;
+		signingIn = true;
 		try {
-			await signInWithOAuth(handle.trim());
+			await signInWithOAuth(who);
 		} catch (err: any) {
 			if (!err.message?.includes('redirect')) {
 				authError = err.message ?? 'Sign-in failed';
 			}
+			signingIn = false;
 		}
-	}
-
-	function handleAuth(a: Client) {
-		agent = a;
-		goTo(2);
 	}
 
 	// ─── file parsing ───────────────────────────────────────────────────────────
@@ -121,8 +139,15 @@
 		logs = [...logs, { level, message, timestamp: Date.now() }];
 	}
 
+	function handleContinue() {
+		if (outcome === 'file') return downloadJSON();
+		dryRun = outcome === 'preview';
+		return handleStartImport();
+	}
+
 	async function handleStartImport() {
 		if (!agent || !convertResult) return;
+		result = null;
 		isRunning = true;
 		cancelled = false;
 		stopping = false;
@@ -135,7 +160,7 @@
 		const postsToImport = convertResult.posts.filter((_, i) => selectedPosts.has(i));
 
 		try {
-			const result = await runImport(
+			result = await runImport(
 				agent,
 				postsToImport,
 				dryRun,
@@ -156,6 +181,7 @@
 				if (result.errors > 0) addLog('warn', `${result.errors} post(s) failed.`);
 			}
 		} catch (err: any) {
+			result = null;
 			importError = err.message ?? 'An unexpected error occurred';
 			addLog('error', `Fatal: ${importError}`);
 		} finally {
@@ -186,6 +212,8 @@
 		convertResult = null;
 		selectedPosts = new Set();
 		dryRun = false;
+		outcome = 'preview';
+		result = null;
 		logs = [];
 		progress = null;
 		importError = null;
@@ -216,10 +244,9 @@
 		{/if}
 	</header>
 
-	<div class="cli-note" role="note">
-		<strong>Converting a large archive?</strong> For high-volume conversions, we recommend the CLI —
-		it's built to handle the throughput. This web interface is best for smaller batches.
-	</div>
+	<CliNote tool="Opal" command="npx @ewanc26/opal" />
+
+	<StepIndicator steps={STEPS} current={step} />
 
 	<div class="step-viewport">
 		{#key step}
@@ -229,97 +256,32 @@
 				out:fly={{ x: goingForward ? -40 : 40, duration: 200, easing: cubicOut }}
 			>
 				{#if step === 0}
-					<!-- Platform selection -->
-					<section class="step" data-step="01">
-						<h2>Choose a platform</h2>
-						<p class="step-desc">Where are your posts coming from?</p>
-						<div class="platform-grid">
-							<button class="platform-btn" onclick={() => handleSelectPlatform('twitter')}>
-								<span class="platform-name">Twitter / X</span>
-								<span class="platform-desc">tweets.js archive</span>
-							</button>
-							<button class="platform-btn" onclick={() => handleSelectPlatform('mastodon')}>
-								<span class="platform-name">Mastodon</span>
-								<span class="platform-desc">outbox.json export</span>
-							</button>
-							<button class="platform-btn" onclick={() => handleSelectPlatform('threads')}>
-								<span class="platform-name">Threads</span>
-								<span class="platform-desc">JSON export</span>
-							</button>
-							<button class="platform-btn" onclick={() => handleSelectPlatform('nostr')}>
-								<span class="platform-name">Nostr</span>
-								<span class="platform-desc">event JSON array</span>
-							</button>
-						</div>
-					</section>
+					<StepCard eyebrow="01 · Platform" title="Choose a platform" description="Where are your posts coming from?">
+						<OfferingPicker offerings={PLATFORMS} selected={platform} onselect={handleSelectPlatform} />
+					</StepCard>
 				{:else if step === 1}
-					<!-- Auth -->
-					<section class="step" data-step="02">
-						<h2>Sign in with ATProto</h2>
-						<p class="step-desc">Enter your Bluesky handle to authenticate. Nothing is stored.</p>
-						<div class="auth-form">
-							<input
-								type="text"
-								bind:value={handle}
-								placeholder="you.bsky.social"
-								class="handle-input"
-								onkeydown={(e) => { if (e.key === 'Enter') handleSignIn(); }}
-							/>
-							<button class="btn-primary" onclick={handleSignIn} disabled={!handle.trim()}>
-								Sign in
-							</button>
-						</div>
-						{#if authError}
-							<p class="error">{authError}</p>
-						{/if}
-						<div class="step-actions">
-							<button class="btn-secondary inline-flex items-center gap-1" onclick={handleBack}><ArrowLeft size={13} /> Back</button>
-						</div>
-					</section>
+					<StepCard eyebrow="02 · Sign in" title="Sign in to ATProto" onback={handleBack}>
+						<SignInForm tool="Opal" bind:handle loading={signingIn} error={authError} onsubmit={handleSignIn} />
+					</StepCard>
 				{:else if step === 2}
-					<!-- File upload -->
-					<section class="step" data-step="03">
-						<h2>Upload your export</h2>
-						<p class="step-desc">
-							{#if platform === 'twitter'}
-								Upload your <code>tweets.js</code> file from the Twitter data export.
-							{:else if platform === 'mastodon'}
-								Upload your <code>outbox.json</code> from the Mastodon export.
-							{:else if platform === 'threads'}
-								Upload your Threads JSON export file.
-							{:else if platform === 'nostr'}
-								Upload your Nostr events JSON file.
-							{/if}
-						</p>
-						<label class="file-drop">
-							<input
-								type="file"
-								accept=".json,.js,.csv"
-								onchange={(e) => {
-									const target = e.target as HTMLInputElement;
-									if (target.files?.[0]) handleFile(target.files[0]);
-								}}
-							/>
-							<span class="file-drop-prompt">Click to browse or drop your export file here</span>
-						</label>
-						{#if importError}
-							<p class="error">{importError}</p>
-						{/if}
-						<div class="step-actions">
-							<button class="btn-secondary inline-flex items-center gap-1" onclick={handleBack}><ArrowLeft size={13} /> Back</button>
-						</div>
-					</section>
+					<StepCard
+						eyebrow="03 · Export"
+						title="Add your export"
+						description={`Use ${PLATFORMS.find((p) => p.value === platform)?.hint ?? 'your export file'}.`}
+						onback={handleBack}
+					>
+						<FileDrop
+							label={`${PLATFORMS.find((p) => p.value === platform)?.label ?? 'Export'} file`}
+							accept=".json,.js,.csv"
+							onchange={(files) => files[0] && handleFile(files[0])}
+						/>
+						{#if importError}<div class="alert alert-error step-alert" role="alert">{importError}</div>{/if}
+					</StepCard>
 				{:else if step === 3}
-					<!-- Review & import -->
-					<section class="step" data-step="04">
-						<h2>Review posts</h2>
+					<StepCard eyebrow="04 · Review" title="Review posts" onback={handleBack}>
 						{#if convertResult}
-							<p class="step-desc">
-								{convertResult.posts.length} posts found.
-								{convertResult.skipped} skipped.
-								{#if convertResult.errors.length > 0}
-									{convertResult.errors.length} errors.
-								{/if}
+							<p class="section-sub">
+								{convertResult.posts.length} posts found, {convertResult.skipped} skipped{#if convertResult.errors.length > 0}, {convertResult.errors.length} could not be read{/if}.
 							</p>
 							<div class="post-list">
 								{#each convertResult.posts.slice(0, 20) as post, i}
@@ -343,63 +305,53 @@
 								{/if}
 							</div>
 						{/if}
-						<div class="toggle-row">
-							<input type="checkbox" id="dry-run" bind:checked={dryRun} />
-							<label for="dry-run">Dry run (preview without posting)</label>
-						</div>
-						<div class="step-actions">
-							<button class="btn-secondary inline-flex items-center gap-1" onclick={handleBack}><ArrowLeft size={13} /> Back</button>
-							<div class="step-actions-right">
-								<button class="btn-secondary" onclick={downloadJSON}>
-									Download JSON
-								</button>
-								<button class="btn-primary" onclick={handleStartImport}>
-									{dryRun ? 'Preview' : 'Import'} {selectedPosts.size} posts
-								</button>
-							</div>
-						</div>
-					</section>
+						<OutcomePicker target="Bluesky" bind:value={outcome} />
+						{#snippet actions()}
+							<button class="btn-primary" onclick={handleContinue} disabled={selectedPosts.size === 0}>
+								{outcome === 'file' ? 'Download' : outcome === 'preview' ? 'Preview' : 'Publish'} {selectedPosts.size} posts
+							</button>
+						{/snippet}
+					</StepCard>
 				{:else if step === 4}
-					<!-- Running -->
-					<section class="step" data-step="05">
-						<h2>{isRunning ? (dryRun ? 'Previewing…' : 'Importing…') : 'Done'}</h2>
-						{#if progress}
-							<div class="progress-bar">
-								<div
-									class="progress-fill"
-									style="width: {(progress.recordsProcessed / progress.totalRecords) * 100}%"
-								></div>
-							</div>
-							<p class="progress-text">{progress.recordsProcessed} / {progress.totalRecords}</p>
-						{/if}
+					<StepCard
+						eyebrow="05 · Run"
+						title={isRunning ? (stopping ? 'Stopping…' : dryRun ? 'Previewing…' : 'Publishing…') : importError ? 'Something went wrong' : result?.cancelled ? 'Stopped' : 'Done'}
+					>
 						{#if isRunning && !stopping && progress?.waiting}
 							<WaitBanner waiting={progress.waiting} onretry={retry.request} />
 						{/if}
-						<div class="log-list">
-							{#each logs as log}
-								<p class="log-{log.level}">{log.message}</p>
-							{/each}
-						</div>
-						{#if importError}
-							<p class="error">{importError}</p>
+						{#if progress && isRunning}
+							<RunProgress done={progress.recordsProcessed} total={progress.totalRecords} unit="posts" />
 						{/if}
-						<div class="step-actions">
+						<RunLog entries={logs} />
+						{#if !isRunning && (result || importError)}
+							<RunSummary
+								tone={importError ? 'error' : result?.cancelled ? 'warn' : 'success'}
+								title={importError ? 'Error' : result?.cancelled ? 'Stopped' : dryRun ? 'Preview complete' : 'Done'}
+								onreset={handleReset}
+							>
+								{#if importError}
+									{importError}
+								{:else if result}
+									{result.success.toLocaleString()} post(s) {dryRun ? 'would be published' : 'published'}{#if result.errors > 0}; {result.errors} failed{/if}.
+								{/if}
+							</RunSummary>
+						{/if}
+						{#snippet actions()}
 							{#if isRunning}
 								<button
-									class="btn-secondary"
+									class="btn-cancel"
 									onclick={() => {
 										cancelled = true;
 										stopping = true;
 									}}
 									disabled={stopping}
 								>
-									{stopping ? 'Stopping…' : 'Cancel'}
+									{stopping ? 'Stopping…' : 'Stop'}
 								</button>
-							{:else}
-								<button class="btn-primary" onclick={handleReset}>Start over</button>
 							{/if}
-						</div>
-					</section>
+						{/snippet}
+					</StepCard>
 				{/if}
 			</div>
 		{/key}
@@ -441,20 +393,6 @@
 		margin: 0;
 	}
 
-	.cli-note {
-		border: 1px solid var(--border);
-		border-radius: 14px;
-		background: linear-gradient(160deg, var(--surface) 0%, var(--surface-2) 100%);
-		color: var(--muted);
-		font-size: 0.9rem;
-		margin-bottom: 1.5rem;
-		padding: 1rem 1.25rem;
-	}
-
-	.cli-note strong {
-		color: var(--text);
-	}
-
 	.step-viewport {
 		display: grid;
 		overflow: hidden;
@@ -464,203 +402,8 @@
 		min-width: 0;
 	}
 
-	/* Numbered section panel: mono eyebrow above the heading. */
-	.step {
-		border: 1px solid var(--border);
-		border-radius: 14px;
-		background: linear-gradient(160deg, var(--surface) 0%, var(--surface-2) 100%);
-		padding: 1.5rem;
-	}
-
-	.step::before {
-		content: 'Step ' attr(data-step);
-		display: block;
-		color: var(--accent);
-		font-family: var(--font-mono, monospace);
-		font-size: 0.7rem;
-		letter-spacing: 0.12em;
-		text-transform: uppercase;
-		margin-bottom: 0.5rem;
-	}
-
-	.step h2 {
-		margin-bottom: 0.5rem;
-	}
-
-	.step-desc {
-		color: var(--muted);
-		font-size: 0.9rem;
-		margin-bottom: 1.5rem;
-	}
-
-	.platform-grid {
-		display: grid;
-		grid-template-columns: 1fr 1fr;
-		gap: 0.75rem;
-		margin-bottom: 1.5rem;
-	}
-
-	.platform-btn {
-		display: flex;
-		flex-direction: column;
-		align-items: flex-start;
-		padding: 1rem 1.1rem;
-		border: 1px solid var(--border);
-		border-radius: 14px;
-		background: var(--surface);
-		color: var(--text);
-		text-align: left;
-		cursor: pointer;
-		transition: border-color 0.15s, background 0.15s;
-	}
-
-	.platform-btn:hover {
-		border-color: var(--accent);
-		background: var(--surface-2);
-	}
-
-	.platform-name {
-		font-weight: 600;
-		margin-bottom: 0.25rem;
-	}
-
-	.platform-desc {
-		font-family: var(--font-mono, monospace);
-		font-size: 0.7rem;
-		letter-spacing: 0.06em;
-		text-transform: uppercase;
-		color: var(--muted);
-	}
-
-	.auth-form {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 0.5rem;
-		margin-bottom: 1rem;
-	}
-
-	.auth-form .btn-primary {
-		flex-shrink: 0;
-	}
-
-	.handle-input {
-		flex: 1;
-		min-width: 0;
-		padding: 0.5rem 0.75rem;
-		background: var(--surface);
-		border: 1px solid var(--border);
-		border-radius: 10px;
-		color: var(--text);
-		font-size: 1rem;
-	}
-
-	.handle-input:focus {
-		outline: none;
-		border-color: var(--accent);
-		box-shadow: 0 0 0 3px var(--accent-glow);
-	}
-
-	.btn-primary:focus-visible,
-	.btn-secondary:focus-visible,
-	.platform-btn:focus-visible,
-	.toggle-row input:focus-visible,
-	footer a:focus-visible {
-		outline: 2px solid var(--accent);
-		outline-offset: 2px;
-	}
-
-	.step-actions {
-		display: flex;
-		justify-content: space-between;
-		flex-wrap: wrap;
-		gap: 0.5rem;
-		margin-top: 1.5rem;
-	}
-
-	/* landing-ui's .btn-primary / .btn-secondary force width: 100% and a
-	   top margin; size buttons to their content inside the action row. */
-	.step-actions .btn-primary,
-	.step-actions .btn-secondary {
-		width: auto;
-		margin-top: 0;
-	}
-
-	.step-actions-right {
-		display: flex;
-		gap: 0.5rem;
-		flex-wrap: wrap;
-	}
-
-	.btn-primary {
-		padding: 0.5rem 1.25rem;
-		background: var(--accent);
-		color: var(--base);
-		border: none;
-		border-radius: 10px;
-		cursor: pointer;
-		font-weight: 600;
-		transition: box-shadow 0.15s, opacity 0.15s;
-	}
-
-	.btn-primary:hover:not(:disabled) {
-		box-shadow: 0 8px 24px -8px var(--accent-glow);
-	}
-
-	.btn-primary:disabled {
-		opacity: 0.5;
-		cursor: not-allowed;
-	}
-
-	.btn-secondary {
-		padding: 0.5rem 1.25rem;
-		background: transparent;
-		color: var(--text);
-		border: 1px solid var(--border);
-		border-radius: 10px;
-		cursor: pointer;
-		transition: border-color 0.15s, color 0.15s;
-	}
-
-	.btn-secondary:hover:not(:disabled) {
-		border-color: var(--accent);
-		color: var(--accent);
-	}
-
-	.btn-secondary:disabled {
-		opacity: 0.5;
-		cursor: not-allowed;
-	}
-
-	.file-drop {
-		display: block;
-		border: 1px dashed var(--border);
-		border-radius: 14px;
-		background: var(--surface);
-		padding: 2rem;
-		text-align: center;
-		margin-bottom: 1rem;
-		cursor: pointer;
-		transition: border-color 0.15s, background 0.15s;
-	}
-
-	.file-drop:hover,
-	.file-drop:focus-within {
-		border-color: var(--accent);
-		background: var(--surface-2);
-	}
-
-	.file-drop:focus-within {
-		outline: 2px solid var(--accent);
-		outline-offset: 2px;
-	}
-
-	.file-drop input {
-		display: none;
-	}
-
-	.file-drop-prompt {
-		color: var(--muted);
-		font-size: 0.85rem;
+	.step-alert {
+		margin-top: 1rem;
 	}
 
 	.post-list {
@@ -669,7 +412,7 @@
 		border: 1px solid var(--border);
 		border-radius: 14px;
 		background: var(--surface);
-		margin-bottom: 1rem;
+		margin-bottom: 1.25rem;
 	}
 
 	.post-item {
@@ -683,6 +426,10 @@
 
 	.post-item:last-child {
 		border-bottom: none;
+	}
+
+	.post-item input {
+		accent-color: var(--accent);
 	}
 
 	.post-text {
@@ -700,59 +447,11 @@
 		white-space: nowrap;
 	}
 
-	.toggle-row {
-		display: flex;
-		align-items: center;
-		gap: 0.5rem;
-		font-size: 0.85rem;
-		color: var(--muted);
-	}
-
-	.progress-bar {
-		height: 6px;
-		background: var(--surface-2);
-		border: 1px solid var(--border);
-		border-radius: 999px;
-		overflow: hidden;
-		margin-bottom: 0.5rem;
-	}
-
-	.progress-fill {
-		height: 100%;
-		background: var(--accent);
-		transition: width 0.3s;
-	}
-
-	.progress-text {
-		font-family: var(--font-mono, monospace);
-		font-size: 0.7rem;
-		letter-spacing: 0.06em;
-		color: var(--muted);
-		margin-bottom: 1rem;
-	}
-
-	.log-list {
-		max-height: 300px;
-		overflow-y: auto;
-		font-family: var(--font-mono, monospace);
-		font-size: 0.8rem;
-		margin-bottom: 1rem;
-	}
-
-	.log-info { color: var(--text); }
-	.log-success { color: var(--accent); }
-	.log-warn { color: #f59e0b; }
-	.log-error { color: #ef4444; }
-	.log-progress { color: var(--muted); }
-
-	.error {
-		color: #ef4444;
-		font-size: 0.85rem;
-	}
-
 	.muted {
 		color: var(--muted);
 		font-size: 0.8rem;
+		padding: 0.5rem 0.75rem;
+		margin: 0;
 	}
 
 	footer {
@@ -774,6 +473,10 @@
 	footer a:hover {
 		color: var(--accent);
 	}
+	footer a:focus-visible {
+		outline: 2px solid var(--accent);
+		outline-offset: 2px;
+	}
 	.sep {
 		margin: 0 0.4rem;
 	}
@@ -781,28 +484,6 @@
 	@media (max-width: 480px) {
 		main {
 			padding: 2rem 1rem 4rem;
-		}
-
-		.step {
-			padding: 1.1rem;
-		}
-
-		.platform-grid {
-			grid-template-columns: 1fr;
-		}
-
-		.auth-form .btn-primary {
-			width: 100%;
-		}
-
-		.step-actions-right {
-			width: 100%;
-			justify-content: flex-end;
-		}
-
-		.step-actions-right .btn-secondary,
-		.step-actions-right .btn-primary {
-			flex: 1;
 		}
 
 		.post-item {
