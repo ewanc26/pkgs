@@ -1,31 +1,32 @@
 import { afterEach, describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { onStopRequest, requestStop, setTui, stopRequested } from "../utils/tui.js";
-import { select } from "../utils/input.js";
-import type { Tui } from "@ewanc26/tui";
+import { allOptions, CliUsageError, parseCli, renderHelp } from "@ewanc26/tui/cli";
+import { countFlag, spec, targetFlag } from "../lib/cli.js";
+import { TARGETS } from "../core/offerings.js";
 
-describe("jasper terminal interface", () => {
+describe("jasper command line", () => {
   afterEach(() => {
-    setTui(null);
-    onStopRequest(null);
+    process.exitCode = undefined;
   });
 
-  it("exits on Ctrl+C unless an import is running", () => {
-    assert.equal(requestStop(), false);
-    let cancelled = 0;
-    onStopRequest(() => cancelled++);
-    assert.equal(requestStop(), true);
-    assert.equal(stopRequested(), true);
-    assert.equal(cancelled, 1);
-    onStopRequest(null);
-    assert.equal(stopRequested(), false);
+  it("has no clashing flags and lists every target in its help", () => {
+    assert.doesNotThrow(() => allOptions(spec));
+    const help = renderHelp(spec);
+    for (const target of TARGETS) assert.match(help, new RegExp(target.value));
   });
 
-  it("returns the chosen position from a menu", async () => {
-    setTui({
-      select: async (_m: string, options: { value: number }[], initial: number) =>
-        options[initial + 1]!.value,
-    } as unknown as Tui);
-    assert.equal(await select("Import to:", ["Grain", "Spark"], 0), 1);
+  it("keeps the old sign-in spellings working", () => {
+    const { values, notices } = parseCli(spec, ["--oauth-login", "--handle", "you.test"]);
+    assert.equal(values.login, true);
+    assert.deepEqual(notices, ["--oauth-login is now --login."]);
+  });
+
+  it("checks the target and counts", () => {
+    assert.equal(targetFlag({}), "grain");
+    assert.equal(targetFlag({ target: "spark" }), "spark");
+    assert.throws(() => targetFlag({ target: "flickr" }), CliUsageError);
+    assert.equal(countFlag({ limit: "50" }, "limit"), 50);
+    assert.throws(() => countFlag({ limit: "-1" }, "limit"), CliUsageError);
+    assert.equal(countFlag({}, "limit"), undefined);
   });
 });

@@ -139,3 +139,17 @@ export async function select<T>(
     console.log(chalk.red(`  Enter one of the numbers shown (${range}).`));
   }
 }
+
+export type Outcome = 'preview' | 'file' | 'publish';
+
+/**
+ * The question every tool asks before writing: preview, save the converted
+ * records as a file, or publish them to `target` (e.g. "Bluesky").
+ */
+export function chooseOutcome(target: string, { file = true }: { file?: boolean } = {}): Promise<Outcome> {
+  return select<Outcome>('What should happen next?', [
+    { value: 'preview', label: 'Preview', hint: 'See what would be written; nothing is sent' },
+    ...(file ? [{ value: 'file' as const, label: 'Save as a JSON file', hint: 'No sign-in needed' }] : []),
+    { value: 'publish', label: `Publish to ${target}`, hint: 'Asks again before writing' },
+  ]);
+}

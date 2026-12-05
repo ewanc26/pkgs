@@ -1,9 +1,12 @@
 #!/usr/bin/env node
-import { parseArgs } from 'node:util';
 import { Client } from '@atproto/lex'
 import { com } from '@bsky/sdk/lexicons'
 import type { PlayRecord, Config, CommandLineArgs, PublishResult } from '../types.js';
-import { authenticate, loginWithOAuth, listAccounts, logout, resolveIdentity } from './auth.js';
+import { MALACHITE_MODES, malachiteModeNeeds, type ImportMode } from '@ewanc26/croft-click-core';
+import { runAccountCommand } from '@ewanc26/tui/accounts';
+import { CliUsageError, runCli, standardOptions, type CliSpec, type CliValues, type OptionSpec } from '@ewanc26/tui/cli';
+import { chooseOutcome, input, select } from '@ewanc26/tui/prompt';
+import { authenticate, listAccounts, oauth, resolveIdentity } from './auth.js';
 import { parseLastFmCsv, convertToPlayRecord, fetchLastFmToTempFile } from '../lib/csv.js';
 import * as fs from 'fs';
 import { parseSpotifyJson, convertSpotifyToPlayRecord } from '../lib/spotify.js';
@@ -18,16 +21,16 @@ import { parseListenBrainzJson, convertListenBrainzToPlayRecord } from '../lib/l
 import { parseCombinedExports } from '../lib/merge.js';
 import { enrichWithMusicBrainz } from '@ewanc26/croft-click-core';
 import { publishRecordsWithApplyWrites } from './publisher.js';
-import { prompt, confirm, menu, promptPath, isNonInteractive } from '../utils/input.js';
+import { prompt, confirm, promptPath, isNonInteractive } from '../utils/input.js';
 import { sortRecords } from '../utils/helpers.js';
 import config, { VERSION, RECORD_TYPE, LEGACY_RECORD_TYPE } from '../config.js';
 import { DEFAULT_DEDUP_WINDOW_MS } from '@ewanc26/croft-click-core';
 import { terminalWaitCallbacks } from '../utils/wait-display.js';
-import { getTui, startTui, stopTui, exit } from '../utils/tui.js';
+import { startTui, stopTui, exit } from '../utils/tui.js';
 import { fetchExistingRecords, fetchAllRecords, filterNewRecords, displaySyncStats, deduplicateInputRecords, analyzeDuplicates, displayDedupPlan, removeDuplicateRecords } from './sync.js';
 import { analyzeLegacyRecords, displayPolishPlan, migrateLegacyRecords } from './polish.js';
 import { ensureRockskyAccess, crossPostToRocksky, analyzeRockskyDuplicates } from './rocksky.js';
-import { Logger, LogLevel, setGlobalLogger, log } from '../utils/logger.js';
+import { LogLevel, log } from '../utils/logger.js';
 import { registerKillswitch, killswitchSignal, isImportCancelled } from '../utils/killswitch.js';
 import { clearCache, clearAllCaches } from '../utils/teal-cache.js';
 import { hasStoredCredentials, clearCredentials, getCredentialsInfo } from '../utils/credentials.js';
@@ -38,271 +41,7 @@ import {
   clearImportState,
   ImportState,
 } from '../utils/import-state.js';
-import { formatLocaleNumber } from '../utils/platform.js';
-
-/**
- * Show help message
- */
-export function showHelp(): void {
-  console.log(`
-${'\x1b[1m'}Malachite v${VERSION}${'\x1b[0m'}
-
-${'\x1b[1m'}USAGE:${'\x1b[0m'}
-  pnpm start                     Run in interactive mode (prompts for all inputs)
-  pnpm start [options]           Run with command-line arguments
-  malachite [options]            Same as above when installed globally
-
-${'\x1b[1m'}AUTHENTICATION:${'\x1b[0m'}
-  --oauth-login                  Sign in through your browser (OAuth)
-  --logout                       Sign out (use --handle to choose an account)
-  --list-sessions                List signed-in accounts
-  -h, --handle <handle>          Handle or DID of the account to use or sign in as.
-                                 Only needed when several accounts are signed in
-
-${'\x1b[1m'}INPUT:${'\x1b[0m'}
-  -i, --input <path>             Path to Last.fm CSV export
-  --spotify-input <path>         Path to Spotify JSON export
-  --apple-input <path>           Path to Apple Music CSV export ("Apple Music Play Activity.csv")
-  --apple-daily-tracks <path>    Path to "Apple Music - Play History Daily Tracks.csv".
-                                 Current Apple exports dropped the artist column;
-                                 this fills artists back in. Without it, plays
-                                 still import, just without an artist name.
-  --apple-library <path>         Optional companion to --apple-input: path to your
-                                 iTunes/Music "Library.xml". Fills in track length,
-                                 album and artist for Apple plays the Play Activity
-                                 export left them out of. Ambiguous titles are skipped.
-  --enrich                       Look missing artist names up on MusicBrainz.
-                                 Rate-limited to one lookup per second, so a
-                                 large import can take hours. Records that can't
-                                 be matched are left untouched, never dropped.
-  --allow-unresolved-apple       Import Apple Music plays that still have no
-                                 artist after --enrich. Without this, Malachite
-                                 aborts the whole import and publishes nothing,
-                                 because unattributed plays are hard to spot
-                                 (and fix) once they're in your scrobbles.
-  --youtube-input <path>         Path to YouTube Music JSON export
-  --listenbrainz-input <path>    Path to ListenBrainz export (.zip, export
-                                 directory, or .json/.jsonl file)
-  --lastfm-user <username>       Fetch scrobbles directly from the Last.fm API
-                                 instead of --input (requires --lastfm-api-key)
-  --lastfm-api-key <key>         Personal Last.fm API key — free, see
-                                 https://www.last.fm/api/account/create
-                                 (or set the LASTFM_API_KEY env var)
-
-${'\x1b[1m'}MODE:${'\x1b[0m'}
-  -m, --mode <mode>              Import mode (default: lastfm)
-                                 lastfm          Import Last.fm export only
-                                 spotify         Import Spotify export only
-                                 apple           Import Apple Music export only
-                                 youtube         Import YouTube Music export only
-                                 listenbrainz    Import ListenBrainz export only
-                                 combined        Merge any provided exports
-                                 sync            Skip existing records (sync mode)
-                                 deduplicate     Remove duplicate records
-                                 polish          Migrate legacy fm.teal.alpha scrobbles
-                                                 to fm.teal.feed.play (a migration
-                                                 subtool — not a Polish-language
-                                                 version of Malachite, sorry)
-
-${'\x1b[1m'}BATCH CONFIGURATION:${'\x1b[0m'}
-  -b, --batch-size <number>      ${'\x1b[2m'}Deprecated, no effect — batching is automatic and adapts to live rate limits${'\x1b[0m'}
-  -d, --batch-delay <ms>         ${'\x1b[2m'}Deprecated, no effect — pacing is automatic and adapts to live rate limits${'\x1b[0m'}
-
-${'\x1b[1m'}IMPORT OPTIONS:${'\x1b[0m'}
-  -r, --reverse                  Process newest records first (default: oldest first)
-  -y, --yes                      Skip confirmation prompts
-  --dry-run                      Preview without importing
-  --aggressive                   ${'\x1b[2m'}Deprecated, no effect — rate limiting is automatic${'\x1b[0m'}
-  --danger-zone                  ${'\x1b[31m'}Disable quota headroom; may rate-limit the entire PDS${'\x1b[0m'}
-  --fresh                        Start fresh (ignore cache & previous import state)
-  --rocksky                      Also write plays as Rocksky scrobbles (app.rocksky.scrobble).
-                                 With -m polish, cross-posts teal plays Rocksky is missing;
-                                 with -m deduplicate, also removes duplicate Rocksky scrobbles
-  --clear-cache                  Clear cached records for current user
-  --clear-all-caches             Clear all cached records
-  --clear-credentials            Delete an app password saved by an older version
-
-${'\x1b[1m'}OUTPUT:${'\x1b[0m'}
-  -v, --verbose                  Enable verbose logging (debug level)
-  -q, --quiet                    Suppress non-essential output
-  --dev                          Development mode (verbose + file logging + smaller batches)
-  --non-interactive              Fail fast instead of prompting (auto-detected in CI / no TTY)
-  --no-tui                       Plain text output instead of the terminal interface
-  --help                         Show this help message
-
-${'\x1b[1m'}EXAMPLES:${'\x1b[0m'}
-  ${'\x1b[2m'}# Sign in (opens your browser)${'\x1b[0m'}
-  malachite --oauth-login -h user.bsky.social
-
-  ${'\x1b[2m'}# Import Last.fm export (uses the saved sign-in)${'\x1b[0m'}
-  pnpm start -i lastfm-export.csv
-
-  ${'\x1b[2m'}# Fetch scrobbles directly from Last.fm — no CSV export needed${'\x1b[0m'}
-  pnpm start --lastfm-user alice --lastfm-api-key xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
-
-  ${'\x1b[2m'}# Import Spotify export${'\x1b[0m'}
-  pnpm start -i spotify-export/ -m spotify
-
-  ${'\x1b[2m'}# Combined import (merge both sources)${'\x1b[0m'}
-  pnpm start -i lastfm.csv --spotify-input spotify/ -m combined
-
-  ${'\x1b[2m'}# Sync mode (only import new records)${'\x1b[0m'}
-  pnpm start -i lastfm.csv -m sync
-
-  ${'\x1b[2m'}# Dry run with verbose logging${'\x1b[0m'}
-  pnpm start -i lastfm.csv --dry-run -v
-
-   ${'\x1b[2m'}# Remove duplicate records${'\x1b[0m'}
-   pnpm start -m deduplicate
-   ${'\x1b[2m'}# Remove duplicates, treating plays within 30s as one listen${'\x1b[0m'}
-   pnpm start -m deduplicate --dedup-window 30
-
-
-  ${'\x1b[2m'}# List signed-in accounts${'\x1b[0m'}
-  malachite --list-sessions
-
-  ${'\x1b[2m'}# Sign out${'\x1b[0m'}
-  malachite --logout
-
-  ${'\x1b[2m'}# Clear all caches${'\x1b[0m'}
-  pnpm start --clear-all-caches
-
-${'\x1b[1m'}NOTES:${'\x1b[0m'}
-  • Sign-ins are stored at ~/.ewanc26/malachite/oauth.json and refresh automatically.
-    Signing in needs a browser once; later runs, including non-interactive ones, reuse it
-  • Batch size and pacing adapt automatically to the PDS's live rate limits
-  • Press Ctrl+C during import to stop gracefully after current batch
-
-${'\x1b[1m'}MORE INFO:${'\x1b[0m'}
-  Repository: https://github.com/ewanc26/pkgs/tree/main/packages/malachite
-  Issues: https://github.com/ewanc26/pkgs/tree/main/packages/malachite/issues
-
-${'\x1b[1m'}SUPPORT:${'\x1b[0m'}
-  Ko-fi: https://ko-fi.com/ewancroft
-  GitHub Sponsors: https://github.com/sponsors/ewanc26
-  Liberapay: https://liberapay.com/ewanc26/
-`);
-}
-
-/**
- * Parse command line arguments
- */
-export function parseCommandLineArgs(): CommandLineArgs {
-  const options = {
-    help: { type: 'boolean', default: false },
-    'no-tui': { type: 'boolean' },
-    handle: { type: 'string', short: 'h' },
-    // No longer supported; parsed only to explain that.
-    password: { type: 'string', short: 'p' },
-    pds: { type: 'string' },
-    input: { type: 'string', short: 'i' },
-    'spotify-input': { type: 'string' },
-    'apple-input': { type: 'string' },
-    'apple-daily-tracks': { type: 'string' },
-    'apple-library': { type: 'string' },
-    'enrich': { type: 'boolean' },
-    'allow-unresolved-apple': { type: 'boolean' },
-    'youtube-input': { type: 'string' },
-    'listenbrainz-input': { type: 'string' },
-    'lastfm-user': { type: 'string' },
-    'lastfm-api-key': { type: 'string' },
-    mode: { type: 'string', short: 'm' },
-    'batch-size': { type: 'string', short: 'b' },
-    'batch-delay': { type: 'string', short: 'd' },
-    reverse: { type: 'boolean', short: 'r', default: false },
-    yes: { type: 'boolean', short: 'y', default: false },
-    'dry-run': { type: 'boolean', default: false },
-    aggressive: { type: 'boolean', default: false },
-    'danger-zone': { type: 'boolean', default: false },
-    fresh: { type: 'boolean', default: false },
-    'dedup-window': { type: 'string' },
-    rocksky: { type: 'boolean', default: false },
-    'clear-cache': { type: 'boolean', default: false },
-    'clear-all-caches': { type: 'boolean', default: false },
-    'clear-credentials': { type: 'boolean', default: false },
-    'oauth-login': { type: 'boolean', default: false },
-    'logout': { type: 'boolean', default: false },
-    'list-sessions': { type: 'boolean', default: false },
-    verbose: { type: 'boolean', short: 'v', default: false },
-    quiet: { type: 'boolean', short: 'q', default: false },
-    dev: { type: 'boolean', default: false },
-    'non-interactive': { type: 'boolean', default: false },
-    file: { type: 'string', short: 'f' },
-    'spotify-file': { type: 'string' },
-    identifier: { type: 'string' },
-    'reverse-chronological': { type: 'boolean' },
-    sync: { type: 'boolean', short: 's' },
-    spotify: { type: 'boolean' },
-    combined: { type: 'boolean' },
-    'remove-duplicates': { type: 'boolean' },
-  } as const;
-
-  try {
-    const { values } = parseArgs({ options, allowPositionals: false });
-    if (values.password !== undefined || values.pds !== undefined) {
-      throw new Error(
-        'App passwords are no longer supported. Sign in through your browser once with ' +
-          '`malachite --oauth-login -h <handle>`; later runs reuse that sign-in.',
-      );
-    }
-    const normalizedArgs: CommandLineArgs = {
-      help: values.help,
-      handle: values.handle || values.identifier,
-      input: values.input || values.file,
-      'spotify-input': values['spotify-input'] || values['spotify-file'],
-      'apple-input': values['apple-input'],
-      'apple-daily-tracks': values['apple-daily-tracks'],
-      'apple-library': values['apple-library'],
-      enrich: values.enrich,
-      'allow-unresolved-apple': values['allow-unresolved-apple'],
-      'youtube-input': values['youtube-input'],
-      'listenbrainz-input': values['listenbrainz-input'],
-      'lastfm-user': values['lastfm-user'],
-      'lastfm-api-key': values['lastfm-api-key'] || process.env.LASTFM_API_KEY,
-      'batch-size': values['batch-size'],
-      'batch-delay': values['batch-delay'],
-      reverse: values.reverse || values['reverse-chronological'],
-      yes: values.yes,
-       'dry-run': values['dry-run'],
-      aggressive: values.aggressive,
-      'danger-zone': values['danger-zone'],
-      fresh: values.fresh,
-      'clear-cache': values['clear-cache'],
-      'clear-all-caches': values['clear-all-caches'],
-      'clear-credentials': values['clear-credentials'],
-      'oauth-login': values['oauth-login'],
-      'logout': values['logout'] ? (values.handle ?? '') : undefined,
-      'list-sessions': values['list-sessions'],
-      verbose: values.verbose,
-      quiet: values.quiet,
-      dev: values.dev,
-       'non-interactive': values['non-interactive'],
-       'dedup-window': values['dedup-window'] ? Number(values['dedup-window']) : undefined,
-       rocksky: values.rocksky,
-     };
-
-    if (values.mode) {
-      normalizedArgs.mode = values.mode;
-    } else if (values['remove-duplicates']) {
-      normalizedArgs.mode = 'deduplicate';
-    } else if (values.combined) {
-      normalizedArgs.mode = 'combined';
-    } else if (values.sync) {
-      normalizedArgs.mode = 'sync';
-    } else if (values.spotify) {
-      normalizedArgs.mode = 'spotify';
-    } else {
-      normalizedArgs.mode = 'lastfm';
-    }
-
-    return normalizedArgs;
-  } catch (error) {
-    const err = error as Error;
-    console.error('Error parsing arguments:', err.message);
-    showHelp();
-    process.exit(1);
-  }
-}
+import { formatLocaleNumber, getMalachiteLogsDir } from '../utils/platform.js';
 
 /**
  * Validate and normalize mode
@@ -316,6 +55,128 @@ function validateMode(mode: string): 'lastfm' | 'spotify' | 'apple' | 'youtube' 
   return normalized as 'lastfm' | 'spotify' | 'apple' | 'youtube' | 'listenbrainz' | 'combined' | 'sync' | 'deduplicate' | 'polish';
 }
 
+const IMPORT = 'Import';
+const APPLE = 'Apple Music';
+const DELETE = 'Maintenance';
+const deprecated = (name: string, short?: string): OptionSpec => ({
+  name, short, type: 'string', hidden: true, description: '',
+});
+
+export const spec: CliSpec = {
+  name: 'malachite',
+  summary: 'Import your listening history to Teal (fm.teal.feed.play)',
+  usage: ['-i <export> [-m <mode>] [options]', '-m deduplicate | polish [options]'],
+  options: [
+    {
+      name: 'mode', short: 'm', type: 'string', value: 'mode',
+      description: `What to do: ${MALACHITE_MODES.map((m) => m.value).join(', ')} (default lastfm)`,
+    },
+    { ...standardOptions.input('Last.fm CSV, or the export for --mode'), aliases: ['file'] },
+    standardOptions.dryRun('Show what would happen without writing or deleting records'),
+    standardOptions.yes('Go ahead without asking first'),
+    { name: 'reverse', short: 'r', type: 'boolean', description: 'Newest records first (default oldest first)', aliases: ['reverse-chronological'] },
+    { name: 'fresh', type: 'boolean', description: 'Ignore the cache and any import left unfinished' },
+    { name: 'rocksky', type: 'boolean', description: 'Also write plays as Rocksky scrobbles (with polish: cross-post the ones Rocksky is missing; with deduplicate: also remove Rocksky duplicates)' },
+    { name: 'dedup-window', type: 'string', value: 'seconds', description: 'With deduplicate: plays of the same track this close together are one listen (default 60)' },
+    { name: 'spotify-input', type: 'string', value: 'path', group: IMPORT, description: 'Spotify JSON export', aliases: ['spotify-file'] },
+    { name: 'youtube-input', type: 'string', value: 'path', group: IMPORT, description: 'YouTube Music JSON export (Google Takeout)' },
+    { name: 'listenbrainz-input', type: 'string', value: 'path', group: IMPORT, description: 'ListenBrainz export: .zip, folder, or .json/.jsonl' },
+    { name: 'lastfm-user', type: 'string', value: 'name', group: IMPORT, description: 'Fetch scrobbles from the Last.fm API instead of --input' },
+    { name: 'lastfm-api-key', type: 'string', value: 'key', group: IMPORT, description: 'Your free Last.fm API key (or LASTFM_API_KEY); https://www.last.fm/api/account/create' },
+    { name: 'apple-input', type: 'string', value: 'path', group: APPLE, description: '"Apple Music Play Activity.csv"' },
+    { name: 'apple-daily-tracks', type: 'string', value: 'path', group: APPLE, description: '"Apple Music - Play History Daily Tracks.csv", which fills in artists the play activity leaves out' },
+    { name: 'apple-library', type: 'string', value: 'path', group: APPLE, description: 'Your Music "Library.xml", which fills in lengths, albums and artists' },
+    { name: 'enrich', type: 'boolean', group: APPLE, description: 'Look missing artists up on MusicBrainz (one a second, so slow for big imports)' },
+    { name: 'allow-unresolved-apple', type: 'boolean', group: APPLE, description: 'Import Apple plays still missing an artist (otherwise nothing is imported)' },
+    { name: 'clear-cache', type: 'boolean', group: DELETE, description: 'Forget the cached records for an account (choose with --handle)' },
+    { name: 'clear-all-caches', type: 'boolean', group: DELETE, description: 'Forget every cached record' },
+    { name: 'clear-credentials', type: 'boolean', group: DELETE, description: 'Delete an app password saved by an older version' },
+    { name: 'danger-zone', type: 'boolean', group: DELETE, description: 'Drop the safety margin on rate limits; may rate-limit everyone on your PDS' },
+    { name: 'dev', type: 'boolean', description: 'Debug output, written to a log file too' },
+    // Old spellings and settings that no longer do anything.
+    deprecated('batch-size', 'b'),
+    deprecated('batch-delay', 'd'),
+    { name: 'aggressive', type: 'boolean', hidden: true, description: '' },
+    { name: 'sync', short: 's', type: 'boolean', hidden: true, description: '' },
+    { name: 'spotify', type: 'boolean', hidden: true, description: '' },
+    { name: 'combined', type: 'boolean', hidden: true, description: '' },
+    { name: 'remove-duplicates', type: 'boolean', hidden: true, description: '' },
+    {
+      name: 'pds', type: 'string', hidden: true, description: '',
+      removed: 'Choosing a PDS is no longer needed: Malachite writes to the PDS of the account you sign in with.',
+    },
+  ],
+  signIn: true,
+  examples: [
+    { note: 'Sign in once (opens your browser)', command: 'malachite --login --handle you.bsky.social' },
+    { note: 'Import a Last.fm export', command: 'malachite -i lastfm-export.csv' },
+    { note: 'Fetch from Last.fm instead of a file', command: 'malachite --lastfm-user alice --lastfm-api-key <key>' },
+    { note: 'Import a Spotify export', command: 'malachite -m spotify -i spotify-export/' },
+    { note: 'Merge sources', command: 'malachite -m combined -i lastfm.csv --spotify-input spotify/' },
+    { note: 'Remove duplicates (shows the plan first)', command: 'malachite -m deduplicate' },
+  ],
+  notes: [
+    `Modes: ${MALACHITE_MODES.map((m) => `${m.value} (${m.hint.charAt(0).toLowerCase()}${m.hint.slice(1)})`).join('; ')}.`,
+    'Rate limits are worked out from your PDS as the import runs. Ctrl+C stops after the batch in flight; run the same command again to carry on.',
+    'Run malachite with no arguments in a terminal to be asked for everything.',
+  ],
+};
+
+/** The parsed flags in the shape the rest of Malachite reads. */
+export function toArgs(values: CliValues): CommandLineArgs {
+  const str = (name: string) => (typeof values[name] === 'string' ? (values[name] as string) : undefined);
+  const bool = (name: string) => values[name] === true;
+  const window = str('dedup-window');
+  if (window !== undefined && !(Number(window) > 0)) throw new CliUsageError('--dedup-window must be a number of seconds.');
+  for (const name of ['batch-size', 'batch-delay', 'aggressive']) {
+    if (values[name] !== undefined) log.warn(`--${name} no longer does anything: batching and pacing follow your PDS's rate limits.`);
+  }
+  const mode =
+    str('mode') ??
+    (bool('remove-duplicates') ? 'deduplicate' : bool('combined') ? 'combined' : bool('sync') ? 'sync' : bool('spotify') ? 'spotify' : undefined);
+  if (mode && !MALACHITE_MODES.some((m) => m.value === mode.toLowerCase())) {
+    throw new CliUsageError(`Unknown mode "${mode}". Choose one of: ${MALACHITE_MODES.map((m) => m.value).join(', ')}.`);
+  }
+  return {
+    handle: str('handle'),
+    input: str('input'),
+    'spotify-input': str('spotify-input'),
+    'apple-input': str('apple-input'),
+    'apple-daily-tracks': str('apple-daily-tracks'),
+    'apple-library': str('apple-library'),
+    enrich: bool('enrich'),
+    'allow-unresolved-apple': bool('allow-unresolved-apple'),
+    'youtube-input': str('youtube-input'),
+    'listenbrainz-input': str('listenbrainz-input'),
+    'lastfm-user': str('lastfm-user'),
+    'lastfm-api-key': str('lastfm-api-key') ?? process.env.LASTFM_API_KEY,
+    mode: mode?.toLowerCase(),
+    reverse: bool('reverse'),
+    yes: bool('yes'),
+    'dry-run': bool('dry-run'),
+    'danger-zone': bool('danger-zone'),
+    fresh: bool('fresh'),
+    'clear-cache': bool('clear-cache'),
+    'clear-all-caches': bool('clear-all-caches'),
+    'clear-credentials': bool('clear-credentials'),
+    verbose: bool('verbose'),
+    quiet: bool('quiet'),
+    dev: bool('dev'),
+    'non-interactive': bool('non-interactive'),
+    'dedup-window': window === undefined ? undefined : Number(window),
+    rocksky: bool('rocksky'),
+  };
+}
+
+/** Whether the flags say what to do, rather than only how. */
+function hasTask(args: CommandLineArgs): boolean {
+  return Boolean(
+    args.mode || args.input || args['spotify-input'] || args['apple-input'] || args['youtube-input'] ||
+      args['listenbrainz-input'] || args['lastfm-user'] || args['clear-cache'] || args['clear-all-caches'] ||
+      args['clear-credentials'],
+  );
+}
+
 /**
  * Ask how to get Last.fm data: fetch it directly from the Last.fm API
  * (sets `lastfm-user`/`lastfm-api-key`, resolved to a temp CSV once the
@@ -323,389 +184,109 @@ function validateMode(mode: string): 'lastfm' | 'spotify' | 'apple' | 'youtube' 
  * When `optional` is true, a third choice skips Last.fm entirely.
  */
 async function promptLastFmSource(args: CommandLineArgs, optional: boolean): Promise<void> {
-  const options = [
-    { key: '1', label: 'Fetch directly from Last.fm', description: 'No export needed — just your username and a free API key' },
-    { key: '2', label: 'Point to a CSV file', description: 'An export from lastfmstats.com or similar' },
-    ...(optional ? [{ key: '3', label: 'Skip', description: "Don't include Last.fm data" }] : []),
-  ];
-
-  const choice = await menu('Last.fm data source', options);
-
-  if (choice === '1') {
-    let username = '';
-    while (!username) {
-      username = await prompt('Last.fm username: ');
-      if (!username) console.log('⚠️  Username is required. Please try again.');
-    }
-    let apiKey = '';
-    while (!apiKey) {
-      apiKey = await prompt('Last.fm API key (free — last.fm/api/account/create): ', true);
-      if (!apiKey) console.log('⚠️  API key is required. Please try again.');
-    }
-    args['lastfm-user'] = username;
-    args['lastfm-api-key'] = apiKey;
-    console.log('✓ Will fetch scrobbles from Last.fm when the import starts');
-  } else if (choice === '2') {
-    args.input = await promptPath(
-      '📄 Path to Last.fm CSV file: ',
-      'csv'
-    );
-    console.log('✓ File validated');
+  const choice = await select('Where should the Last.fm scrobbles come from?', [
+    { value: 'api', label: 'Fetch them from Last.fm', hint: 'No export needed: your username and a free API key' },
+    { value: 'csv', label: 'A CSV file', hint: 'An export from lastfmstats.com or similar' },
+    ...(optional ? [{ value: 'skip', label: 'Skip Last.fm' }] : []),
+  ]);
+  if (choice === 'api') {
+    const required = (what: string) => (answer: string) => (answer.trim() ? null : `Enter ${what}`);
+    args['lastfm-user'] = (await input('Last.fm username:', { validate: required('your username') })).trim();
+    args['lastfm-api-key'] = (
+      await input('Last.fm API key (free: last.fm/api/account/create):', { mask: true, validate: required('the API key') })
+    ).trim();
+  } else if (choice === 'csv') {
+    args.input = await promptPath('Last.fm CSV file:', 'csv');
   }
 }
 
-/**
- * Interactive mode - prompts user for all required inputs
- */
-/** The interactive menu, as choices for the terminal interface. */
-const MENU: Array<{ value: string; label: string; group: string; hint?: string; number?: number }> = [
-  { value: '1', group: 'Import', label: 'Import Last.fm scrobbles', hint: 'From the API or a CSV export' },
-  { value: '2', group: 'Import', label: 'Import Spotify history', hint: 'From a Spotify JSON export' },
-  { value: '3', group: 'Import', label: 'Import Apple Music history', hint: 'From an Apple data privacy CSV' },
-  { value: '4', group: 'Import', label: 'Import YouTube Music history', hint: 'From Google Takeout JSON' },
-  { value: '5', group: 'Import', label: 'Import ListenBrainz history', hint: 'From a ListenBrainz export' },
-  { value: '6', group: 'Import', label: 'Combine multiple sources', hint: 'Merge with deduplication' },
-  { value: '7', group: 'Import', label: 'Sync new records only', hint: 'Skip records already in Teal' },
-  { value: '8', group: 'Maintenance', label: 'Remove duplicate records', hint: 'Shows the plan before deleting' },
-  { value: '9', group: 'Maintenance', label: 'Clear cache' },
-  { value: '10', group: 'Maintenance', label: 'Delete old saved app password', hint: 'Saved by versions before browser sign-in' },
-  { value: '11', group: 'Maintenance', label: 'Sign in', hint: 'Opens your browser' },
-  { value: '12', group: 'Maintenance', label: 'Sign out' },
-  { value: '13', group: 'Maintenance', label: 'Polish legacy scrobbles', hint: 'Migrate fm.teal.alpha (not the language)' },
-  { value: '0', number: 0, group: 'Maintenance', label: 'Exit' },
-];
+type MenuChoice = ImportMode | 'clear-cache' | 'clear-credentials' | 'login' | 'logout' | 'accounts';
 
-async function chooseModeFromMenu(): Promise<string> {
-  const tui = getTui();
-  if (tui) return tui.select('Malachite: what would you like to do?', MENU);
-
-  console.log('\n' + '┏' + '━'.repeat(58) + '┓');
-  console.log('┃' + ' '.repeat(58) + '┃');
-  console.log('┃' + '  Welcome to Malachite - Interactive Mode'.padEnd(58) + '┃');
-  console.log('┃' + ' '.repeat(58) + '┃');
-  console.log('┗' + '━'.repeat(58) + '┛\n');
-  
-  console.log('\x1b[1mWhat would you like to do?\x1b[0m\n');
-  console.log('\x1b[36m╭─ IMPORT OPERATIONS ─────────────────────────────╮\x1b[0m');
-  console.log('\x1b[36m│\x1b[0m                                                 \x1b[36m│\x1b[0m');
-  console.log('\x1b[36m│\x1b[0m  \x1b[1m1\x1b[0m │ Import Last.fm scrobbles                   \x1b[36m│\x1b[0m');
-  console.log('\x1b[36m│\x1b[0m    │ \x1b[2mFrom Last.fm CSV export\x1b[0m                   \x1b[36m│\x1b[0m');
-  console.log('\x1b[36m│\x1b[0m                                                 \x1b[36m│\x1b[0m');
-  console.log('\x1b[36m│\x1b[0m  \x1b[1m2\x1b[0m │ Import Spotify history                     \x1b[36m│\x1b[0m');
-  console.log('\x1b[36m│\x1b[0m    │ \x1b[2mFrom Spotify JSON export\x1b[0m                  \x1b[36m│\x1b[0m');
-  console.log('\x1b[36m│\x1b[0m                                                 \x1b[36m│\x1b[0m');
-  console.log('\x1b[36m│\x1b[0m  \x1b[1m3\x1b[0m │ Import Apple Music history                 \x1b[36m│\x1b[0m');
-  console.log('\x1b[36m│\x1b[0m    │ \x1b[2mFrom Apple Data Privacy CSV\x1b[0m               \x1b[36m│\x1b[0m');
-  console.log('\x1b[36m│\x1b[0m                                                 \x1b[36m│\x1b[0m');
-  console.log('\x1b[36m│\x1b[0m  \x1b[1m4\x1b[0m │ Import YouTube Music history               \x1b[36m│\x1b[0m');
-  console.log('\x1b[36m│\x1b[0m    │ \x1b[2mFrom Google Takeout JSON\x1b[0m                  \x1b[36m│\x1b[0m');
-  console.log('\x1b[36m│\x1b[0m                                                 \x1b[36m│\x1b[0m');
-  console.log('\x1b[36m│\x1b[0m  \x1b[1m5\x1b[0m │ Import ListenBrainz history                \x1b[36m│\x1b[0m');
-  console.log('\x1b[36m│\x1b[0m    │ \x1b[2mFrom ListenBrainz JSON export\x1b[0m             \x1b[36m│\x1b[0m');
-  console.log('\x1b[36m│\x1b[0m                                                 \x1b[36m│\x1b[0m');
-  console.log('\x1b[36m│\x1b[0m  \x1b[1m6\x1b[0m │ Combine multiple sources                   \x1b[36m│\x1b[0m');
-  console.log('\x1b[36m│\x1b[0m    │ \x1b[2mMerge with deduplication\x1b[0m                  \x1b[36m│\x1b[0m');
-  console.log('\x1b[36m│\x1b[0m                                                 \x1b[36m│\x1b[0m');
-  console.log('\x1b[36m│\x1b[0m  \x1b[1m7\x1b[0m │ Sync new records only                      \x1b[36m│\x1b[0m');
-  console.log('\x1b[36m│\x1b[0m    │ \x1b[2mSkip records already in Teal\x1b[0m              \x1b[36m│\x1b[0m');
-  console.log('\x1b[36m│\x1b[0m                                                 \x1b[36m│\x1b[0m');
-  console.log('\x1b[36m╰─────────────────────────────────────────────────╯\x1b[0m\n');
-
-  console.log('\x1b[33m╭─ MAINTENANCE ───────────────────────────────────╮\x1b[0m');
-  console.log('\x1b[33m│\x1b[0m                                                 \x1b[33m│\x1b[0m');
-  console.log('\x1b[33m│\x1b[0m  \x1b[1m8\x1b[0m │ Remove duplicate records                   \x1b[33m│\x1b[0m');
-  console.log('\x1b[33m│\x1b[0m    │ \x1b[2mClean up duplicates in Teal\x1b[0m               \x1b[33m│\x1b[0m');
-  console.log('\x1b[33m│\x1b[0m                                                 \x1b[33m│\x1b[0m');
-  console.log('\x1b[33m│\x1b[0m  \x1b[1m9\x1b[0m │ Clear cache                                \x1b[33m│\x1b[0m');
-  console.log('\x1b[33m│\x1b[0m    │ \x1b[2mRemove cached Teal records\x1b[0m                \x1b[33m│\x1b[0m');
-  console.log('\x1b[33m│\x1b[0m                                                 \x1b[33m│\x1b[0m');
-  console.log('\x1b[33m│\x1b[0m \x1b[1m10\x1b[0m │ Delete old saved app password              \x1b[33m│\x1b[0m');
-  console.log('\x1b[33m│\x1b[0m    │ \x1b[2mSaved by versions before browser sign-in\x1b[0m  \x1b[33m│\x1b[0m');
-  console.log('\x1b[33m│\x1b[0m                                                 \x1b[33m│\x1b[0m');
-  console.log('\x1b[33m│\x1b[0m \x1b[1m11\x1b[0m │ Sign in                                    \x1b[33m│\x1b[0m');
-  console.log('\x1b[33m│\x1b[0m    │ \x1b[2mOpens your browser\x1b[0m                        \x1b[33m│\x1b[0m');
-  console.log('\x1b[33m│\x1b[0m                                                 \x1b[33m│\x1b[0m');
-  console.log('\x1b[33m│\x1b[0m \x1b[1m12\x1b[0m │ Sign out                                   \x1b[33m│\x1b[0m');
-  console.log('\x1b[33m│\x1b[0m    │ \x1b[2mForget a saved sign-in\x1b[0m                    \x1b[33m│\x1b[0m');
-  console.log('\x1b[33m│\x1b[0m                                                 \x1b[33m│\x1b[0m');
-  console.log('\x1b[33m│\x1b[0m  \x1b[1m13\x1b[0m │ Polish legacy scrobbles                   \x1b[33m│\x1b[0m');
-  console.log('\x1b[33m│\x1b[0m    │ \x1b[2mMigrate fm.teal.alpha scrobbles\x1b[0m           \x1b[33m│\x1b[0m');
-  console.log('\x1b[33m│\x1b[0m    │ \x1b[2m(not the Polish language!)\x1b[0m                \x1b[33m│\x1b[0m');
-  console.log('\x1b[33m╰─────────────────────────────────────────────────╯\x1b[0m\n');
-
-  console.log('\x1b[90m  0 │ Exit\x1b[0m\n');
-
-  const choices = Array.from({ length: 14 }, (_, n) => String(n));
-  let mode = await prompt('\x1b[1mEnter your choice [0-13]:\x1b[0m ');
-  while (mode && !choices.includes(mode.trim())) {
-    console.log('Invalid choice. Please enter a number from 0 to 13.');
-    mode = await prompt('\x1b[1mEnter your choice [0-13]:\x1b[0m ');
+/** What a person at the terminal is asked when malachite runs without arguments. */
+async function runInteractiveMode(): Promise<CommandLineArgs | null> {
+  const choice = await select<MenuChoice>('Malachite: what would you like to do?', [
+    ...MALACHITE_MODES,
+    { value: 'clear-cache', group: 'Maintenance', label: 'Clear cache', hint: 'Forget cached Teal records' },
+    { value: 'clear-credentials', group: 'Maintenance', label: 'Delete old saved app password', hint: 'Saved by versions before browser sign-in' },
+    { value: 'login', group: 'Account', label: 'Sign in', hint: 'Opens your browser' },
+    { value: 'accounts', group: 'Account', label: 'List signed-in accounts' },
+    { value: 'logout', group: 'Account', label: 'Sign out' },
+  ]);
+  if (choice === 'login' || choice === 'logout' || choice === 'accounts') {
+    await runAccountCommand(oauth, spec.name, { [choice]: true });
+    return null;
   }
-  mode = mode.trim();
+  if (choice === 'clear-cache' || choice === 'clear-credentials') return { [choice]: true };
 
-  return mode;
-}
-
-async function runInteractiveMode(): Promise<CommandLineArgs> {
-  const mode = await chooseModeFromMenu();
-
-  if (mode === '0' || !mode) {
-    console.log('\nGoodbye!');
-    await exit(0);
+  const mode: ImportMode = choice;
+  const args: CommandLineArgs = { mode };
+  const needs = malachiteModeNeeds(mode);
+  if (mode === 'combined') {
+    await promptLastFmSource(args, true);
+    args['spotify-input'] = (await promptPath('Spotify export (Enter to skip):', 'json', { optional: true })) || undefined;
+    args['apple-input'] = (await promptPath('Apple Music Play Activity CSV (Enter to skip):', 'csv', { optional: true })) || undefined;
+  } else if (needs.lastfm) {
+    await promptLastFmSource(args, false);
+  } else if (mode === 'spotify') {
+    args.input = await promptPath('Spotify export, a file or folder:', 'json');
+  } else if (mode === 'apple') {
+    args.input = await promptPath('Apple Music Play Activity CSV:', 'csv');
+  } else if (mode === 'youtube') {
+    args.input = await promptPath('YouTube Music JSON export, a file or folder:', 'json');
+  } else if (mode === 'listenbrainz') {
+    args.input = await promptPath('ListenBrainz export (.zip, folder, or .json/.jsonl):', 'listenbrainz');
+  }
+  if (mode === 'apple' || args['apple-input']) {
+    args['apple-daily-tracks'] =
+      (await promptPath('"Play History Daily Tracks" CSV, which fills in missing artists (Enter to skip):', 'csv', { optional: true })) || undefined;
+    args['apple-library'] =
+      (await promptPath('"Library.xml", which fills in lengths and albums (Enter to skip):', 'xml', { optional: true })) || undefined;
+  }
+  if (mode === 'combined') {
+    args['youtube-input'] = (await promptPath('YouTube Music export (Enter to skip):', 'json', { optional: true })) || undefined;
+    args['listenbrainz-input'] = (await promptPath('ListenBrainz export (Enter to skip):', 'listenbrainz', { optional: true })) || undefined;
   }
 
-  const args: CommandLineArgs = {};
-
-  // Map selection to mode
-  if (mode === '1') args.mode = 'lastfm';
-  else if (mode === '2') args.mode = 'spotify';
-  else if (mode === '3') args.mode = 'apple';
-  else if (mode === '4') args.mode = 'youtube';
-  else if (mode === '5') args.mode = 'listenbrainz';
-  else if (mode === '6') args.mode = 'combined';
-  else if (mode === '7') args.mode = 'sync';
-  else if (mode === '8') args.mode = 'deduplicate';
-  else if (mode === '9') {
-    args['clear-cache'] = true;
-    return args;
+  if (mode !== 'deduplicate') {
+    args['dry-run'] = (await chooseOutcome('Teal', { file: false })) === 'preview';
   }
-  else if (mode === '10') {
-    args['clear-credentials'] = true;
-    return args;
-  }
-  else if (mode === '11') {
-    args['oauth-login'] = true;
-    return args;
-  }
-  else if (mode === '12') {
-    args['logout'] = ''; // empty string = logout first/only session
-    return args;
-  }
-  else if (mode === '13') {
-    args.mode = 'polish';
-  }
-
-  console.log('');
-
-  // Get authentication (not needed for clear cache)
-  if (args.mode === 'deduplicate' || args.mode === 'polish' || args.mode === 'sync' || args.mode === 'combined' || args.mode === 'lastfm' || args.mode === 'spotify' || args.mode === 'apple' || args.mode === 'youtube' || args.mode === 'listenbrainz') {
-    // Choose the account: a saved sign-in, or a handle to sign in as when
-    // the import starts.
-    const accounts = await listAccounts();
-    const only = accounts.length === 1 ? accounts[0]! : null;
-    if (accounts.length > 1) {
-      console.log('\n🔑 Signed in as:');
-      for (const account of accounts) console.log(`   ${account.handle ?? account.did}`);
-    }
-    if (only && (await confirm(`Continue as ${only.handle ?? only.did}?`, true))) {
-      args.handle = only.did;
-    } else {
-      let handle = '';
-      while (!handle) {
-        handle = (await prompt(
-          accounts.length > 1
-            ? 'Handle of the account to use (a new one signs in through your browser): '
-            : 'ATProto handle to sign in as (e.g., alice.bsky.social): ',
-        )).trim();
-        if (!handle) {
-          console.log('⚠️  Handle is required. Please try again.');
-        }
-      }
-      args.handle = handle;
-    }
-    console.log('');
-  }
-  
-  // Get input files with validation
-  if (args.mode !== 'deduplicate' && args.mode !== 'polish') {
-    if (args.mode === 'combined') {
-      console.log('\n📁 Input Files');
-      console.log('─'.repeat(50));
-      
-      await promptLastFmSource(args, true);
-
-      const spotify = await promptPath('📁 Path to Spotify export (optional, Enter to skip): ', 'json', { optional: true });
-      if (spotify) {
-        args['spotify-input'] = spotify;
-      }
-
-      const apple = await promptPath('📄 Path to Apple Music CSV file (optional, Enter to skip): ', 'csv', { optional: true });
-      if (apple) {
-        args['apple-input'] = apple;
-        const appleDaily = await promptPath('📄 Path to "Apple Music - Play History Daily Tracks.csv" (optional, helps recover missing artists): ', 'csv', { optional: true });
-        if (appleDaily) {
-          args['apple-daily-tracks'] = appleDaily;
-        }
-        const appleLibrary = await promptPath('📄 Path to "Library.xml" (optional, fills in missing track lengths and albums): ', 'xml', { optional: true });
-        if (appleLibrary) {
-          args['apple-library'] = appleLibrary;
-        }
-      }
-
-      const youtube = await promptPath('📁 Path to YouTube Music JSON export (optional, Enter to skip): ', 'json', { optional: true });
-      if (youtube) {
-        args['youtube-input'] = youtube;
-      }
-
-      const listenbrainz = await promptPath('📁 Path to ListenBrainz export .zip, directory, or .json/.jsonl file (optional, Enter to skip): ', 'listenbrainz', { optional: true });
-      if (listenbrainz) {
-        args['listenbrainz-input'] = listenbrainz;
-      }
-    } else if (args.mode === 'spotify') {
-      console.log('\n📁 Input File');
-      console.log('─'.repeat(50));
-      
-      args.input = await promptPath(
-        '📁 Path to Spotify export (file or directory): ',
-        'json'
-      );
-      console.log('✓ File/directory validated');
-    } else if (args.mode === 'apple') {
-      console.log('\n📁 Input File');
-      console.log('─'.repeat(50));
-      
-      args.input = await promptPath(
-        '📄 Path to Apple Music CSV file: ',
-        'csv'
-      );
-      console.log('✓ File validated');
-
-      const appleDaily = await promptPath('📄 Path to "Apple Music - Play History Daily Tracks.csv" (optional, helps recover missing artists): ', 'csv', { optional: true });
-      if (appleDaily) {
-        args['apple-daily-tracks'] = appleDaily;
-      }
-
-      const appleLibrary = await promptPath('📄 Path to "Library.xml" (optional, fills in missing track lengths and albums): ', 'xml', { optional: true });
-      if (appleLibrary) {
-        args['apple-library'] = appleLibrary;
-      }
-    } else if (args.mode === 'youtube') {
-      console.log('\n📁 Input File');
-      console.log('─'.repeat(50));
-      
-      args.input = await promptPath(
-        '📁 Path to YouTube Music JSON export (file or directory): ',
-        'json'
-      );
-      console.log('✓ File/directory validated');
-    } else if (args.mode === 'listenbrainz') {
-      console.log('\n📁 Input File');
-      console.log('─'.repeat(50));
-
-      args.input = await promptPath(
-        '📁 Path to ListenBrainz export (.zip, directory, or .json/.jsonl file): ',
-        'listenbrainz'
-      );
-      console.log('✓ File validated');
-    } else {
-      await promptLastFmSource(args, false);
-    }
-    console.log('');
-  }
-  
-  // Additional options
-  console.log('\nAdditional Options (press Enter to skip):');
-  console.log('─'.repeat(50));
-  
-  if (args.mode === 'polish') {
-    const dryRun = await confirm('Preview without migrating (dry run)?', false);
-    if (dryRun) args['dry-run'] = true;
-
-    const verbose = await confirm('Enable verbose logging?', false);
-    if (verbose) args.verbose = true;
-  } else if (args.mode !== 'deduplicate') {
-    const dryRun = await confirm('Preview without importing (dry run)?', false);
-    if (dryRun) args['dry-run'] = true;
-    
-    const verbose = await confirm('Enable verbose logging?', false);
-    if (verbose) args.verbose = true;
-    
-    const reverse = await confirm('Process newest records first?', false);
-    if (reverse) args.reverse = true;
-  }
-
-  const rocksky = await confirm(
-    args.mode === 'deduplicate'
-      ? 'Also remove duplicate Rocksky scrobbles?'
-      : 'Also cross-post to Rocksky (app.rocksky.scrobble)?',
-    false
+  if (needs.files) args.reverse = await confirm('Import the newest records first?', false);
+  args.rocksky = await confirm(
+    mode === 'deduplicate' ? 'Also remove duplicate Rocksky scrobbles?' : 'Also cross-post to Rocksky (app.rocksky.scrobble)?',
+    false,
   );
-  if (rocksky) args.rocksky = true;
-
-  // The prompts above stand in for confirming an import. They never showed what
-  // would be deleted, so modes that delete records still ask after the plan.
-  if (args.mode !== 'deduplicate' && args.mode !== 'polish') args.yes = true;
-  
+  // Choosing "Publish" stands in for confirming an import. Modes that delete
+  // records still ask once the plan has been shown.
+  if (needs.files) args.yes = true;
   return args;
 }
 
-/**
- * The full, real implementation of the CLI
- */
-export async function runCLI(): Promise<void> {
+async function main({ values }: { values: CliValues }): Promise<void> {
+  if (await runAccountCommand(oauth, spec.name, values)) return;
   let lastfmTempFile: string | null = null;
   try {
     registerKillswitch();
-    let args = parseCommandLineArgs();
-    
-    // A person at a terminal gets the full interface; help stays plain text.
-    if (!args.help) await startTui();
+    let args = toArgs(values);
+    await startTui();
 
-    // Check if running with no arguments (interactive mode)
-    // Modifier flags like --dry-run, --verbose, --yes, etc. don't count as "real" arguments
-    const modifierFlags = ['dry-run', 'verbose', 'quiet', 'yes', 'reverse', 'aggressive', 'fresh', 'dev', 'non-interactive'];
-    const hasSubstantiveArgs = Object.keys(args).some(key => {
-      const value = args[key as keyof CommandLineArgs];
-      // Skip undefined, false values, and default mode
-      if (value === undefined || value === false || (key === 'mode' && value === 'lastfm')) {
-        return false;
-      }
-      // Skip modifier flags
-      if (modifierFlags.includes(key)) {
-        return false;
-      }
-      return true;
-    });
-    
-    if (!hasSubstantiveArgs) {
+    if (!hasTask(args)) {
       if (isNonInteractive()) {
-        console.error('malachite: no arguments provided and running non-interactively (CI, no TTY, or --non-interactive).');
-        console.error('Provide -m/--mode and -i/--input (or --spotify-input etc.), or --oauth-login -h <handle> / --list-sessions.');
-        console.error('Run malachite --help for full usage.');
-        await exit(1);
+        throw new CliUsageError('Nothing to do: pass -i <export> (with -m <mode>), -m deduplicate, or --login.');
       }
-      // No substantive arguments provided - run interactive mode
-      args = await runInteractiveMode();
+      const chosen = await runInteractiveMode();
+      if (!chosen) return;
+      // Flags such as -v still apply to what was chosen.
+      args = { ...args, ...chosen };
     }
-    
+
     const cfg = config as Config;
     let client: Client | null = null;
 
-    // Development mode enables verbose logging and file logging
-    const isDev = args.dev ?? false;
-    const isVerbose = args.verbose || isDev;
-    const isQuiet = args.quiet && !isDev; // dev overrides quiet
-
-    const logger = new Logger(
-      isQuiet ? LogLevel.WARN :
-      isVerbose ? LogLevel.DEBUG :
-      LogLevel.INFO
-    );
-    setGlobalLogger(logger);
-
-    // Enable file logging in development mode
-    if (isDev) {
-      logger.enableFileLogging();
-      log.info('🔧 Development mode enabled');
-      log.info(`   → Verbose logging: ON`);
-      log.info(`   → File logging: ${log.getLogFile()}`);
-      log.info(`   → Smaller batch sizes for easier debugging`);
+    if (args.dev) {
+      log.setLevel(LogLevel.DEBUG);
+      log.enableFileLogging(getMalachiteLogsDir(), 'malachite');
+      log.info(`Development mode: debug output, also written to ${log.getLogFile()}`);
       log.blank();
-    }
-
-    if (args.help) {
-      showHelp();
-      return;
     }
 
     if (args['clear-all-caches']) {
@@ -732,45 +313,6 @@ export async function runCLI(): Promise<void> {
       return;
     }
 
-    if (args['list-sessions']) {
-      log.section('Signed-in Accounts');
-      const accounts = await listAccounts();
-      if (accounts.length === 0) {
-        log.info('Not signed in. Run malachite --oauth-login -h <handle>.');
-      } else {
-        for (const { did, handle } of accounts) {
-          log.info(`  ${handle ?? did}${handle ? ` (${did})` : ''}`);
-        }
-      }
-      return;
-    }
-
-    if (args['logout'] !== undefined) {
-      log.section('Sign Out');
-      const accounts = await listAccounts();
-      if (accounts.length === 0) {
-        log.info('Not signed in.');
-        return;
-      }
-      let target = args['logout'] || undefined;
-      if (!target && accounts.length > 1 && !isNonInteractive()) {
-        for (const { did, handle } of accounts) log.info(`  ${handle ?? did}`);
-        target = (await prompt('Handle or DID to sign out: ')).trim() || undefined;
-      }
-      const removed = await logout(target);
-      if (removed) {
-        log.success(`Signed out ${target ?? removed}`);
-      } else {
-        log.info(`No saved sign-in for ${target}`);
-      }
-      return;
-    }
-
-    if (args['oauth-login']) {
-      await loginWithOAuth(args.handle);
-      return;
-    }
-
     if (args['clear-cache']) {
       log.section('Clear Cache');
       // The cache is keyed by DID; no sign-in is needed to find it.
@@ -780,7 +322,7 @@ export async function runCLI(): Promise<void> {
       } else {
         const accounts = await listAccounts();
         if (accounts.length !== 1) {
-          throw new Error('--clear-cache needs -h/--handle to choose whose cache to clear');
+          throw new CliUsageError('--clear-cache needs --handle to choose whose cache to clear.');
         }
         did = accounts[0]!.did;
       }
@@ -966,7 +508,7 @@ export async function runCLI(): Promise<void> {
     log.section('Loading Records');
     let records: PlayRecord[];
     let rawRecordCount: number;
-    const isDebug = isVerbose;
+    const isDebug = log.getLevel() <= LogLevel.DEBUG;
 
     if (mode === 'combined') {
       log.info('Merging multiple exports...');
@@ -1289,6 +831,9 @@ export async function runCLI(): Promise<void> {
     if (args.rocksky && client && !result.cancelled) {
       await crossPostToRocksky(client, [...records, ...alreadyInTeal], crossPostOptions);
     }
+    // Only after an import has run, not after errors or quick commands.
+    await stopTui();
+    log.raw('\x1b[2mEnjoying Malachite? Support development: Ko-fi https://ko-fi.com/ewancroft · GitHub Sponsors https://github.com/sponsors/ewanc26 · Liberapay https://liberapay.com/ewanc26/\x1b[0m');
   } catch (error) {
     const err = error as Error;
     if (err.message === 'Operation cancelled by user' || isImportCancelled()) {
@@ -1296,19 +841,23 @@ export async function runCLI(): Promise<void> {
       log.warn('Operation cancelled by user');
       await exit(0);
     }
-    log.blank();
-    log.fatal('A fatal error occurred:');
-    log.error(err.message);
-    if (log.getLevel() <= LogLevel.DEBUG) {
-      console.error(err.stack);
-    }
-    await exit(1);
+    throw error;
   } finally {
     await stopTui();
     if (lastfmTempFile) {
       try { fs.unlinkSync(lastfmTempFile); } catch { /* best-effort cleanup */ }
     }
-    console.log('\x1b[2mEnjoying Malachite? Support development: Ko-fi https://ko-fi.com/ewancroft · GitHub Sponsors https://github.com/sponsors/ewanc26 · Liberapay https://liberapay.com/ewanc26/\x1b[0m\n');
-    log.closeLogFile();
   }
+}
+
+export function runCLI(argv: string[] = process.argv.slice(2)): Promise<void> {
+  // -h chose the account before it meant --help, as in every other CLI.
+  const h = argv.indexOf('-h');
+  const value = h >= 0 ? argv[h + 1] : undefined;
+  if (value && !value.startsWith('-')) {
+    console.error(`malachite: -h now means --help. Choose the account with --handle ${value}.`);
+    process.exitCode = 2;
+    return Promise.resolve();
+  }
+  return runCli({ ...spec, version: VERSION }, main, argv);
 }

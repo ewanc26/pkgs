@@ -56,7 +56,7 @@ rock-tumbl --input <archive.zip|export-dir> --site <publication-url|at-uri> [opt
 | `--upload-media` | Upload referenced local media and rewrite document links (requires `--publish`) |
 | `--max-media-bytes` | Skip media files larger than this (default 5242880, 5 MiB) |
 | `--include-private` | Include private and draft posts (excluded by default) |
-| `--handle` | Account to publish as (or `ATPROTO_HANDLE`). Needed the first time, or when several accounts are signed in |
+| `--handle` | Account to publish as. Needed the first time, or when several accounts are signed in |
 | `--login` | Sign in through your browser and exit (with `--handle`) |
 | `--logout` | Forget the saved sign-in (choose one with `--handle`) |
 | `-h`, `--help` | Show help |

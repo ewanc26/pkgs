@@ -1,36 +1,18 @@
 #!/usr/bin/env node
 /**
- * Jasper CLI Entry Point
- * Instagram → AT Protocol Importer (Grain, Spark)
+ * Jasper CLI: import an Instagram export to Grain or Spark. Flags, help,
+ * prompts, sign-in and progress are the same as every croft.click CLI
+ * (`@ewanc26/tui`); only the options differ.
  */
-import { cleanPathInput } from "@ewanc26/tui";
-import {
-  parseCliArgs,
-  argsToImportOptions,
-  getLogLevelFromArgs,
-  printHelp,
-  validateImportOptions,
-} from "./lib/cli.js";
 import { handleSelfUpdate } from "@ewanc26/self-update";
-import chalk from "chalk";
-import { log, setGlobalLogger, Logger } from "./utils/logger.js";
-import * as ui from "./utils/ui.js";
-import {
-  getTui,
-  startTui,
-  stopTui,
-  exit,
-  onStopRequest,
-  stopRequested,
-} from "./utils/tui.js";
-import {
-  prompt,
-  promptWithValidation,
-  validateFilePath,
-  confirm,
-  select,
-  isNonInteractive,
-} from "./utils/input.js";
+import { runAccountCommand, signIn } from "@ewanc26/tui/accounts";
+import { CliUsageError, packageVersion, runCli, type CliValues } from "@ewanc26/tui/cli";
+import { interruptHandler, reportProgress, trackCancellation } from "@ewanc26/tui/progress";
+import { chooseOutcome, confirm, inputPath, isNonInteractive, select } from "@ewanc26/tui/prompt";
+import { startTui } from "@ewanc26/tui/session";
+import { countFlag, spec, targetFlag } from "./lib/cli.js";
+import { TARGETS } from "./core/offerings.js";
+import { log } from "./utils/logger.js";
 import {
   isZipFile,
   parseExport,
@@ -38,12 +20,7 @@ import {
   loadMediaFromZip,
 } from "./lib/parser.js";
 import { validateImage } from "./lib/image-utils.js";
-import {
-  authenticate,
-  loginWithOAuth,
-  logout,
-  listOAuthSessionsWithHandles,
-} from "./lib/auth.js";
+import { oauth } from "./lib/auth.js";
 import { getExistingPhotos } from "./lib/publisher.js";
 import {
   getExistingSparkPosts,
@@ -86,81 +63,25 @@ import path from "path";
 import fs from "fs";
 import { com } from '@bsky/sdk/lexicons'
 
-/**
- * Run interactive mode
- */
+/** What a person at the terminal is asked when jasper runs without arguments. */
 async function runInteractive(): Promise<void> {
-  ui.header("Jasper — Instagram → AT Protocol Importer");
-
-  const options = [
-    "Import Instagram export",
-    "Sign in with OAuth",
-    "List stored sessions",
-    "Sign out",
-    "Exit",
-  ];
-
-  const choice = await select("What would you like to do?", options, 0);
-
-  switch (choice) {
-    case 0: {
-      const inputPath = cleanPathInput(
-        await promptWithValidation(
-          "Path to Instagram export (ZIP or directory): ",
-          (answer) => validateFilePath(cleanPathInput(answer)),
-        ),
-      );
-      const targetChoice = await select(
-        "Import to:",
-        ["Grain (social.grain.photo)", "Spark (so.sprk.feed.post)"],
-        0,
-      );
-      const target: Target = targetChoice === 1 ? "spark" : "grain";
-      const dryRun = await confirm("Dry run (preview without posting)?", false);
-      await runImport({
-        input: inputPath,
-        dryRun,
-        reverse: false,
-        yes: false,
-        verbose: false,
-        quiet: false,
-        target,
-      });
-      break;
-    }
-    case 1: {
-      await loginWithOAuth();
-      break;
-    }
-    case 2: {
-      const sessions = await listOAuthSessionsWithHandles();
-      if (sessions.length === 0) {
-        log.info("No stored sessions");
-      } else {
-        log.info("Stored sessions:");
-        for (const { did, handle } of sessions) {
-          log.raw(`  ${handle || did}`);
-        }
-      }
-      break;
-    }
-    case 3: {
-      const sessions = await listOAuthSessionsWithHandles();
-      if (sessions.length === 0) {
-        log.info("No stored sessions");
-        return;
-      }
-      const target = sessions.length === 1
-        ? undefined
-        : (await prompt("Handle or DID to sign out: ")).trim() || undefined;
-      const success = await logout(target);
-      log.info(success ? "Signed out" : "No saved sign-in found");
-      break;
-    }
-    case 4:
-      log.info("Goodbye!");
-      return exit(0);
+  const choice = await select("Jasper: what would you like to do?", [
+    { value: "import", label: "Import an Instagram export" },
+    { value: "login", label: "Sign in" },
+    { value: "accounts", label: "List signed-in accounts" },
+    { value: "logout", label: "Sign out" },
+  ]);
+  if (choice !== "import") {
+    await runAccountCommand(oauth, spec.name, { [choice]: true });
+    return;
   }
+
+  const input = await inputPath("Instagram export, a ZIP or folder (you can drag it in):", {
+    validate: (answer) => (answer && fs.existsSync(path.resolve(answer)) ? null : "Enter a file or folder that exists"),
+  });
+  const target = await select<Target>("Import to:", [...TARGETS]);
+  const outcome = await chooseOutcome(TARGETS.find((t) => t.value === target)!.label, { file: false });
+  await runImport({ input, target, dryRun: outcome === "preview", reverse: false, yes: false });
 }
 
 /**
@@ -172,8 +93,6 @@ async function runImport(options: {
   limit?: number;
   reverse: boolean;
   yes: boolean;
-  verbose: boolean;
-  quiet: boolean;
   alt?: string;
   target: Target;
   handle?: string;
@@ -181,17 +100,14 @@ async function runImport(options: {
   resume?: boolean;
 }): Promise<void> {
   const targetConfig = TARGET_CONFIGS[options.target];
-  ui.header(
-    `Import Instagram Export → ${options.target === "spark" ? "Spark" : "Grain"}`,
-  );
+  log.section(`Importing to ${TARGETS.find((t) => t.value === options.target)!.label}`);
 
   const dailyLimit = options.dailyLimit ?? DEFAULT_DAILY_LIMIT;
 
   // Validate input
   const absolutePath = path.resolve(options.input);
   if (!fs.existsSync(absolutePath)) {
-    log.error(`Path does not exist: ${absolutePath}`);
-    return exit(1);
+    throw new Error(`Nothing found at ${absolutePath}`);
   }
 
   // Check for existing import state
@@ -200,20 +116,16 @@ async function runImport(options: {
   if (options.resume) {
     importState = await loadImportState(absolutePath);
     if (!importState) {
-      log.error("No saved import state found for this export.");
-      log.info("Start a new import without --resume first.");
-      return exit(1);
+      throw new Error("No saved import for this export. Start one without --resume first.");
     }
 
     // Verify export hasn't changed
     log.progress("Verifying export file...");
     const hashValid = await verifyExportHash(importState);
     if (!hashValid) {
-      log.error("Export file has changed since last import session.");
-      log.info("Start a new import to reset the state.");
-      return exit(1);
+      throw new Error("The export has changed since this import started. Start a new import to begin again.");
     }
-    ui.succeedSpinner("Export verified");
+    log.success("Export verified");
     log.blank();
 
     log.info("Resuming previous import:");
@@ -222,7 +134,7 @@ async function runImport(options: {
   } else {
     // Check for existing state (offer to resume)
     const existingState = await loadImportState(absolutePath);
-    if (existingState && !options.yes) {
+    if (existingState && !options.yes && !isNonInteractive()) {
       log.info("Found previous import session:");
       log.raw(formatImportStateSummary(existingState));
       log.blank();
@@ -263,7 +175,7 @@ async function runImport(options: {
     posts = posts.slice(0, options.limit);
   }
 
-  ui.succeedSpinner(`Found ${posts.length} posts`);
+  log.success(`Found ${posts.length} posts`);
   log.blank();
 
   // Filter out already imported posts if resuming
@@ -303,7 +215,7 @@ async function runImport(options: {
     log.blank();
 
     if (posts.length > canImportToday) {
-      log.info(chalk.cyan(`Daily limit: ${canImportToday} posts today`));
+      log.info(`Daily limit: ${canImportToday} posts today`);
       log.info(
         `Total remaining: ${posts.length} posts (${Math.ceil(posts.length / dailyLimit)} days)`,
       );
@@ -311,7 +223,7 @@ async function runImport(options: {
     }
 
     if (!options.yes) {
-      const proceed = await confirm(`Import ${postsToImport} posts?`);
+      const proceed = await confirm(`Import ${postsToImport} posts?`, false, "--yes");
       if (!proceed) {
         log.info("Cancelled");
         return;
@@ -321,7 +233,7 @@ async function runImport(options: {
 
   if (options.dryRun) {
     log.blank();
-    log.info(chalk.cyan("Dry run mode — no posts will be created"));
+    log.info("Dry run: no posts will be created");
     log.blank();
 
     // Show first few posts
@@ -337,17 +249,8 @@ async function runImport(options: {
     return;
   }
 
-  // Authenticate
-  log.progress("Authenticating...");
-  let agent = await authenticate(options.handle);
-
-  if (!agent.did) {
-    log.error("Authentication failed");
-    return exit(1);
-  }
-
-  ui.succeedSpinner("Logged in");
-  log.blank();
+  const account = await signIn(oauth, spec.name, options.handle);
+  let agent = account.client;
 
   // Get existing posts for deduplication
   log.progress(
@@ -361,13 +264,15 @@ async function runImport(options: {
     options.target === "spark"
       ? await getExistingSparkStories(agent)
       : new Set<string>();
-  ui.succeedSpinner(
+  log.success(
     `Found ${existing.size} existing ${options.target === "spark" ? "posts" : "photos"}${existingStories.size > 0 ? `, ${existingStories.size} stories` : ""}`,
   );
   log.blank();
 
   // Create rate-limited publisher
-  const publisher = new RateLimitedPublisher(agent, options.dryRun);
+  const cancellation = trackCancellation();
+  const progress = reportProgress("Importing", cancellation.isCancelled);
+  const publisher = new RateLimitedPublisher(agent, options.dryRun, undefined, cancellation.isCancelled);
   // Spark posts are written straight through the client, so it waits too.
   agent = publisher.getClient();
 
@@ -406,7 +311,7 @@ async function runImport(options: {
   ) => {
     if (!importState) return;
     // Stopping mid-request is not a failure: leave the post for the resume.
-    if (status === "failed" && stopRequested()) return;
+    if (status === "failed" && cancellation.isCancelled()) return;
 
     const timestamp = post.createdAt.toISOString();
     if (status === "imported") {
@@ -425,12 +330,11 @@ async function runImport(options: {
     }
   };
 
-  // Under the interface, Ctrl+C finishes the current post and saves.
-  onStopRequest(() => publisher.cancel());
-
+  // Ctrl+C finishes the current post and saves.
+  try {
   for (let i = 0; i < postsToImport; i++) {
-    if (stopRequested()) break;
-    getTui()?.progress({ label: "Importing", done: i, total: postsToImport });
+    if (cancellation.isCancelled()) break;
+    progress.update(i, postsToImport);
     const post = posts[i];
     const timestamp = post.createdAt.toISOString();
 
@@ -442,9 +346,7 @@ async function runImport(options: {
       continue;
     }
 
-    ui.startSpinner(
-      `[${i + 1}/${postsToImport}] ${post.createdAt.toLocaleDateString()}`,
-    );
+    log.debug(`[${i + 1}/${postsToImport}] ${post.createdAt.toLocaleDateString()}`);
 
     if (options.target === "spark") {
       // Spark: handle stories, videos, and image posts
@@ -737,8 +639,6 @@ async function runImport(options: {
       }
     }
 
-    ui.succeedSpinner();
-
     // Rate limit delay
     if (i < postsToImport - 1) {
       await new Promise((resolve) =>
@@ -747,10 +647,11 @@ async function runImport(options: {
     }
   }
 
-  const stopped = stopRequested();
-  onStopRequest(null);
-  ui.stopSpinner();
-  getTui()?.progress(null);
+  } finally {
+    progress.finish();
+    cancellation.dispose();
+  }
+  const stopped = cancellation.isCancelled();
 
   // Final state save
   if (importState) {
@@ -759,7 +660,7 @@ async function runImport(options: {
 
   // Summary
   log.blank();
-  ui.header(stopped ? "Import Stopped" : "Import Complete");
+  log.section(stopped ? "Import stopped" : "Import complete");
   if (stopped) log.info("Progress saved. Run `jasper --resume` to continue.");
   log.info(`Total: ${postsToImport}`);
   log.success(`Imported: ${imported}`);
@@ -790,209 +691,76 @@ async function runImport(options: {
     const remaining = getRemainingPosts(importState);
     if (remaining > 0) {
       log.blank();
-      log.info(chalk.cyan(`Remaining: ${remaining} posts`));
+      log.info(`Remaining: ${remaining} posts`);
       log.info(`Run \`jasper --resume\` tomorrow to continue.`);
     }
   }
 }
 
-/**
- * Main entry point
- */
-export async function main(): Promise<void> {
-  const updateExit = await handleSelfUpdate({ packageName: "@ewanc26/jasper", from: import.meta.url });
-  if (updateExit !== null) return exit(updateExit);
+async function main({ values }: { values: CliValues }): Promise<void> {
+  if (await runAccountCommand(oauth, spec.name, values)) return;
 
-  const args = parseCliArgs(process.argv.slice(2));
-
-  // Handle help and version
-  if (args.help) {
-    printHelp();
-    return exit(0);
-  }
-
-  // A person at a terminal gets the full interface.
-  await startTui();
-
-  // Set up logging
-  const logger = new Logger(getLogLevelFromArgs(args));
-  setGlobalLogger(logger);
-
-  if (args.password !== undefined) {
-    log.error("App passwords are no longer supported.");
-    log.info("Sign in through your browser once with `jasper --oauth-login --handle <handle>`; later runs reuse that sign-in.");
-    return exit(1);
-  }
-
-  // Handle OAuth login
-  if (args.oauthLogin) {
-    await loginWithOAuth(args.handle);
-    return;
-  }
-
-  // Handle logout (`--logout` alone parses as `true`)
-  if (args.logout !== undefined) {
-    const target = typeof args.logout === "string" && args.logout ? args.logout : args.handle;
-    const success = await logout(target);
-    log.info(success ? "Signed out" : "No saved sign-in found");
-    return;
-  }
-
-  // Handle list sessions
-  if (args.listSessions) {
-    const sessions = await listOAuthSessionsWithHandles();
-    if (sessions.length === 0) {
-      log.info("No stored sessions");
-    } else {
-      log.info("Signed-in accounts:");
-      for (const { did, handle } of sessions) {
-        log.raw(`  ${handle || did}`);
-      }
-    }
-    return;
-  }
-
-  // Handle list imports
-  if (args.listImports) {
+  if (values["list-imports"]) {
     const states = await listImportStates();
-    if (states.length === 0) {
-      log.info("No pending import sessions");
-    } else {
-      log.info("Pending import sessions:");
+    if (states.length === 0) return log.info("No pending imports");
+    log.section("Pending imports");
+    for (const state of states) {
+      log.raw(formatImportStateSummary(state));
       log.blank();
-      for (const state of states) {
-        log.raw(formatImportStateSummary(state));
-        log.blank();
-      }
     }
     return;
   }
 
-  // Handle clear imports
-  if (args.clearImports) {
+  if (values["clear-imports"]) {
     const cleared = await clearAllImportStates();
-    if (cleared === 0) {
-      log.info("No import sessions to clear");
-    } else {
-      log.info(`Cleared ${cleared} import session(s)`);
-    }
-    return;
+    return log.info(cleared === 0 ? "No pending imports to clear" : `Cleared ${cleared} pending import(s)`);
   }
 
-  // Handle resume without input
-  if (args.resume && !args.input) {
+  await startTui({ onInterrupt: interruptHandler });
+  const input = typeof values.input === "string" ? values.input : undefined;
+  const common = {
+    target: targetFlag(values),
+    handle: typeof values.handle === "string" ? values.handle : undefined,
+    dailyLimit: countFlag(values, "daily-limit"),
+    dryRun: values["dry-run"] === true,
+    reverse: values.reverse === true,
+    yes: values.yes === true,
+    limit: countFlag(values, "limit"),
+    alt: typeof values.alt === "string" ? values.alt : undefined,
+  };
+
+  if (values.resume && !input) {
     const states = await listImportStates();
-    if (states.length === 0) {
-      log.error("No pending import sessions to resume.");
-      log.info("Start a new import with: jasper -i <export>");
-      return exit(1);
-    }
-
-    if (states.length === 1) {
-      // Auto-resume single session
-      log.info("Resuming single pending import...");
-      await runImport({
-        input: states[0].exportPath,
-        dryRun: false,
-        reverse: false,
-        yes: false,
-        verbose: args.verbose ?? false,
-        quiet: args.quiet ?? false,
-        resume: true,
-        dailyLimit: args.dailyLimit,
-        handle: args.handle,
-        target: args.target || "grain",
-      });
-      return;
-    }
-
-    // Multiple sessions - let user choose
-    log.info("Multiple pending imports:");
-    log.blank();
-    for (let i = 0; i < states.length; i++) {
-      log.raw(
-        `  [${i + 1}] ${path.basename(states[i].exportPath)} — ${getRemainingPosts(states[i])} remaining`,
-      );
-    }
-    log.blank();
-
-    let index: number;
-    if (args.session !== undefined) {
-      index = args.session - 1;
-      if (index < 0 || index >= states.length) {
-        log.error(
-          `Invalid --session ${args.session}. There are ${states.length} pending session(s) (1-${states.length}).`,
+    if (states.length === 0) throw new Error("No pending imports to resume. Start one with: jasper -i <export>");
+    let state = states[0]!;
+    if (states.length > 1) {
+      const session = countFlag(values, "session");
+      if (session !== undefined) {
+        if (session > states.length) {
+          throw new CliUsageError(`--session ${session}: there are ${states.length} pending imports (see --list-imports).`);
+        }
+        state = states[session - 1]!;
+      } else {
+        state = await select(
+          "Which import should carry on?",
+          states.map((s) => ({ value: s, label: path.basename(s.exportPath), hint: `${getRemainingPosts(s)} remaining` })),
+          { flag: "--session <n>" },
         );
-        return exit(1);
-      }
-    } else if (isNonInteractive()) {
-      log.error(
-        `Multiple pending import sessions found (${states.length}). --session <n> is required to pick one in non-interactive mode (see the list above).`,
-      );
-      return exit(1);
-    } else {
-      const choice = await prompt("Which import to resume? (number): ");
-      index = parseInt(choice, 10) - 1;
-      if (index < 0 || index >= states.length) {
-        log.error("Invalid selection");
-        return exit(1);
       }
     }
-
-    await runImport({
-      input: states[index].exportPath,
-      dryRun: false,
-      reverse: false,
-      yes: false,
-      verbose: args.verbose ?? false,
-      quiet: args.quiet ?? false,
-      resume: true,
-      dailyLimit: args.dailyLimit,
-      handle: args.handle,
-      target: args.target || "grain",
-    });
-    return;
+    return runImport({ ...common, input: state.exportPath, target: state.target ?? common.target, resume: true, dryRun: false, yes: false });
   }
 
-  // Handle import (with input)
-  if (args.input) {
-    const options = argsToImportOptions(args);
-    const error = validateImportOptions(options);
-    if (error) {
-      log.error(error);
-      return exit(1);
-    }
+  if (input) return runImport({ ...common, input, resume: values.resume === true });
 
-    await runImport({
-      ...options,
-      handle: args.handle,
-      dailyLimit: args.dailyLimit,
-      resume: args.resume,
-      target: options.target || "grain",
-    });
-    return;
-  }
-
-  // No input provided
-  if (isNonInteractive()) {
-    log.error(
-      "No arguments provided and running non-interactively (CI, no TTY, or --non-interactive).",
-    );
-    log.error(
-      "Provide -i/--input <path>, or one of --oauth-login / --list-sessions / --resume.",
-    );
-    log.error("Run `jasper --help` for full usage.");
-    return exit(1);
-  }
-
-  // No input provided — run interactive mode
+  if (isNonInteractive()) throw new CliUsageError("Nothing to do: pass -i <export>, --resume, or --login.");
   await runInteractive();
 }
 
-// Run CLI
-main()
-  .then(stopTui)
-  .catch(async (error) => {
-    log.fatal(error.message);
-    return exit(1);
-  });
+export function runCLI(argv: string[] = process.argv.slice(2)): Promise<void> {
+  return runCli({ ...spec, version: packageVersion(import.meta.url) }, main, argv);
+}
+
+const updateExit = await handleSelfUpdate({ packageName: "@ewanc26/jasper", from: import.meta.url });
+if (updateExit !== null) process.exit(updateExit);
+await runCLI();
