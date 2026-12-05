@@ -13,6 +13,14 @@ The `@ewanc26/landing-ui` package provides the shared landing page layout, UI co
 - `src/lib/index.ts`: Public API — exports all components and types.
 - `src/lib/landing.css`: Base stylesheet for the landing page aesthetic.
 - `src/lib/LandingPage.svelte`: Root layout component accepted by all web frontends.
+- Tool building blocks, so every tool's web app differs only in what it offers:
+  - `StepIndicator`, `StepCard`: the steps and each step's card.
+  - `OfferingPicker`: cards for a tool's platforms or modes, from the same offering data its CLI uses.
+  - `SignInForm`: browser (OAuth) sign-in by handle; an app-password form can be passed as `alternative`.
+  - `FileDrop`, `OutcomePicker` (Preview / Save as JSON / Publish, worded as the CLIs' `chooseOutcome`).
+  - `RunProgress`, `RunLog`, `RunSummary`, with `WaitBanner` for quota pauses.
+  - `CliNote`: points large jobs at the CLI.
+  - Types in `src/lib/tool.ts`. These are Svelte-only; `@ewanc26/landing-ui-react` has no ports yet.
 
 ## Instructions for Agents
 - All public components and types must be re-exported from `src/lib/index.ts`.
