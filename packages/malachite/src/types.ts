@@ -57,6 +57,8 @@ export interface CommandLineArgs {
    */
   'allow-unresolved-apple'?: boolean;
   'youtube-input'?: string;
+  /** YouTube-only: drop everything outside Google's auto-generated music channels. */
+  'songs-only'?: boolean;
   'listenbrainz-input'?: string;
 
   // Fetch Last.fm scrobbles directly from the API instead of --input.

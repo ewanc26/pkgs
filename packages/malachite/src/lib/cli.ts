@@ -29,6 +29,7 @@ import { terminalWaitCallbacks } from '../utils/wait-display.js';
 import { startTui, stopTui, exit } from '../utils/tui.js';
 import { fetchExistingRecords, fetchAllRecords, filterNewRecords, displaySyncStats, deduplicateInputRecords, analyzeDuplicates, displayDedupPlan, removeDuplicateRecords } from './sync.js';
 import { analyzeLegacyRecords, displayPolishPlan, migrateLegacyRecords } from './polish.js';
+import { analyzeArtistNames, displayCleanupPlan, applyArtistCleanup, writeCleanupBackup } from './cleanup.js';
 import { ensureRockskyAccess, crossPostToRocksky, analyzeRockskyDuplicates } from './rocksky.js';
 import { LogLevel, log } from '../utils/logger.js';
 import { registerKillswitch, killswitchSignal, isImportCancelled } from '../utils/killswitch.js';
@@ -46,13 +47,13 @@ import { formatLocaleNumber, getMalachiteLogsDir } from '../utils/platform.js';
 /**
  * Validate and normalize mode
  */
-function validateMode(mode: string): 'lastfm' | 'spotify' | 'apple' | 'youtube' | 'listenbrainz' | 'combined' | 'sync' | 'deduplicate' | 'polish' {
-  const validModes = ['lastfm', 'spotify', 'apple', 'youtube', 'listenbrainz', 'combined', 'sync', 'deduplicate', 'polish'];
+function validateMode(mode: string): 'lastfm' | 'spotify' | 'apple' | 'youtube' | 'listenbrainz' | 'combined' | 'sync' | 'deduplicate' | 'polish' | 'cleanup' {
+  const validModes = ['lastfm', 'spotify', 'apple', 'youtube', 'listenbrainz', 'combined', 'sync', 'deduplicate', 'polish', 'cleanup'];
   const normalized = mode.toLowerCase();
   if (!validModes.includes(normalized)) {
     throw new Error(`Invalid mode: ${mode}. Must be one of: ${validModes.join(', ')}`);
   }
-  return normalized as 'lastfm' | 'spotify' | 'apple' | 'youtube' | 'listenbrainz' | 'combined' | 'sync' | 'deduplicate' | 'polish';
+  return normalized as 'lastfm' | 'spotify' | 'apple' | 'youtube' | 'listenbrainz' | 'combined' | 'sync' | 'deduplicate' | 'polish' | 'cleanup';
 }
 
 const IMPORT = 'Import';
@@ -65,7 +66,7 @@ const deprecated = (name: string, short?: string): OptionSpec => ({
 export const spec: CliSpec = {
   name: 'malachite',
   summary: 'Import your listening history to Teal (fm.teal.feed.play)',
-  usage: ['-i <export> [-m <mode>] [options]', '-m deduplicate | polish [options]'],
+  usage: ['-i <export> [-m <mode>] [options]', '-m deduplicate | polish | cleanup [options]'],
   options: [
     {
       name: 'mode', short: 'm', type: 'string', value: 'mode',
@@ -80,6 +81,7 @@ export const spec: CliSpec = {
     { name: 'dedup-window', type: 'string', value: 'seconds', description: 'With deduplicate: plays of the same track this close together are one listen (default 60)' },
     { name: 'spotify-input', type: 'string', value: 'path', group: IMPORT, description: 'Spotify JSON export', aliases: ['spotify-file'] },
     { name: 'youtube-input', type: 'string', value: 'path', group: IMPORT, description: 'YouTube Music JSON export (Google Takeout)' },
+    { name: 'songs-only', type: 'boolean', group: IMPORT, description: 'YouTube: keep only songs from auto-generated "<Artist> - Topic" channels (drops podcasts and videos, and music artists uploaded themselves)' },
     { name: 'listenbrainz-input', type: 'string', value: 'path', group: IMPORT, description: 'ListenBrainz export: .zip, folder, or .json/.jsonl' },
     { name: 'lastfm-user', type: 'string', value: 'name', group: IMPORT, description: 'Fetch scrobbles from the Last.fm API instead of --input' },
     { name: 'lastfm-api-key', type: 'string', value: 'key', group: IMPORT, description: 'Your free Last.fm API key (or LASTFM_API_KEY); https://www.last.fm/api/account/create' },
@@ -114,6 +116,7 @@ export const spec: CliSpec = {
     { note: 'Import a Spotify export', command: 'malachite -m spotify -i spotify-export/' },
     { note: 'Merge sources', command: 'malachite -m combined -i lastfm.csv --spotify-input spotify/' },
     { note: 'Remove duplicates (shows the plan first)', command: 'malachite -m deduplicate' },
+    { note: 'Fix artist names YouTube left as "- Topic"', command: 'malachite -m cleanup' },
   ],
   notes: [
     `Modes: ${MALACHITE_MODES.map((m) => `${m.value} (${m.hint.charAt(0).toLowerCase()}${m.hint.slice(1)})`).join('; ')}.`,
@@ -147,6 +150,7 @@ export function toArgs(values: CliValues): CommandLineArgs {
     enrich: bool('enrich'),
     'allow-unresolved-apple': bool('allow-unresolved-apple'),
     'youtube-input': str('youtube-input'),
+    'songs-only': bool('songs-only'),
     'listenbrainz-input': str('listenbrainz-input'),
     'lastfm-user': str('lastfm-user'),
     'lastfm-api-key': str('lastfm-api-key') ?? process.env.LASTFM_API_KEY,
@@ -246,15 +250,23 @@ async function runInteractiveMode(): Promise<CommandLineArgs | null> {
     args['youtube-input'] = (await promptPath('YouTube Music export (Enter to skip):', 'json', { optional: true })) || undefined;
     args['listenbrainz-input'] = (await promptPath('ListenBrainz export (Enter to skip):', 'listenbrainz', { optional: true })) || undefined;
   }
+  if (mode === 'youtube' || mode === 'combined') {
+    args['songs-only'] = await confirm(
+      'Only import songs from YouTube\'s auto-generated "- Topic" channels? (drops podcasts and videos, and music artists uploaded themselves)',
+      false,
+    );
+  }
 
   if (mode !== 'deduplicate') {
     args['dry-run'] = (await chooseOutcome('Teal', { file: false })) === 'preview';
   }
   if (needs.files) args.reverse = await confirm('Import the newest records first?', false);
-  args.rocksky = await confirm(
-    mode === 'deduplicate' ? 'Also remove duplicate Rocksky scrobbles?' : 'Also cross-post to Rocksky (app.rocksky.scrobble)?',
-    false,
-  );
+  if (mode !== 'cleanup') {
+    args.rocksky = await confirm(
+      mode === 'deduplicate' ? 'Also remove duplicate Rocksky scrobbles?' : 'Also cross-post to Rocksky (app.rocksky.scrobble)?',
+      false,
+    );
+  }
   // Choosing "Publish" stands in for confirming an import. Modes that delete
   // records still ask once the plan has been shown.
   if (needs.files) args.yes = true;
@@ -356,7 +368,7 @@ async function main({ values }: { values: CliValues }): Promise<void> {
       if (!args.input && !args['spotify-input'] && !args['apple-input'] && !args['youtube-input'] && !args['listenbrainz-input']) {
         throw new Error('Combined mode requires at least one input file (--input, --spotify-input, --apple-input, --youtube-input, --listenbrainz-input)');
       }
-    } else if (mode !== 'deduplicate' && mode !== 'polish' && !args.input) {
+    } else if (mode !== 'deduplicate' && mode !== 'polish' && mode !== 'cleanup' && !args.input) {
       throw new Error('Missing required argument: --input <path>');
     }
 
@@ -501,6 +513,64 @@ async function main({ values }: { values: CliValues }): Promise<void> {
       return;
     }
 
+    if (mode === 'cleanup') {
+      client = await authenticate(args.handle);
+
+      log.section('Clean Up Imported Artist Names');
+      log.info(`Rewrites ${RECORD_TYPE} records whose artist still carries YouTube's "- Topic" channel suffix.`);
+      log.info('Each record keeps its key, so the fix never re-dates or duplicates a play.');
+      log.blank();
+
+      const plan = await analyzeArtistNames(client);
+      displayCleanupPlan(plan, dryRun);
+
+      if (plan.changes.length === 0) {
+        log.success('Nothing to clean up — no artist names carry a YouTube channel suffix.');
+        return;
+      }
+
+      if (dryRun) {
+        log.info('Remove --dry-run to rewrite these records.');
+        return;
+      }
+
+      if (!args.yes) {
+        log.warn(`This will rewrite ${plan.changes.length.toLocaleString()} record(s) in place.`);
+        log.blank();
+        if (isNonInteractive()) {
+          throw new Error('Cleanup mode requires confirmation. Pass -y/--yes to proceed, or run interactively.');
+        }
+        if (!(await confirm('Are you sure you want to continue?', false))) {
+          log.info('Cleanup cancelled by user.');
+          await exit(0);
+        }
+        log.blank();
+      }
+
+      // Refuse to rewrite without a copy of the originals.
+      let backupPath: string;
+      try {
+        backupPath = writeCleanupBackup(plan);
+      } catch (err) {
+        throw new Error(`Could not save a backup before rewriting: ${(err as Error).message}`);
+      }
+      log.info(`Originals of ${plan.changes.length.toLocaleString()} record(s) saved to ${backupPath}`);
+      log.blank();
+
+      const result = await applyArtistCleanup(client, plan, {
+        onProgress: (done, total) => log.progress(`  Cleaned ${done.toLocaleString()} / ${total.toLocaleString()}…`),
+        ...terminalWaitCallbacks(),
+        signal: killswitchSignal(),
+      });
+
+      log.success(`Cleaned ${result.updated.toLocaleString()} artist name(s).`);
+      if (result.failed > 0) {
+        log.warn(`${result.failed.toLocaleString()} record(s) failed — run -m cleanup again to retry them.`);
+      }
+      log.info('If a fix made a play match one imported from another source, run -m deduplicate to fold them together.');
+      return;
+    }
+
     client = await authenticate(args.handle);
     log.debug('Authentication successful');
     if (args.rocksky) await ensureRockskyAccess(client, dryRun);
@@ -520,7 +590,7 @@ async function main({ values }: { values: CliValues }): Promise<void> {
         appleLibrary: args['apple-library'],
         youtube: args['youtube-input'],
         listenbrainz: args['listenbrainz-input']
-      }, cfg, isDebug);
+      }, cfg, isDebug, { songsOnly: args['songs-only'] });
       rawRecordCount = records.length;
     } else if (mode === 'spotify') {
       log.info('Importing from Spotify export...');
@@ -540,7 +610,7 @@ async function main({ values }: { values: CliValues }): Promise<void> {
       records = convertAppleMusicRecords(appleRecords, appleArtists);
     } else if (mode === 'youtube') {
       log.info('Importing from YouTube Music export...');
-      const youtubeRecords = parseYouTubeMusicJson(args.input!);
+      const youtubeRecords = parseYouTubeMusicJson(args.input!, { songsOnly: args['songs-only'] });
       rawRecordCount = youtubeRecords.length;
       records = youtubeRecords.map(record => convertYouTubeMusicToPlayRecord(record, cfg, isDebug)).filter((r): r is PlayRecord => r !== null);
     } else if (mode === 'listenbrainz') {

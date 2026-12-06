@@ -51,7 +51,8 @@ function displayMergeStats(stats: MergeStats, merged: PlayRecord[]): void {
 export function parseCombinedExports(
   paths: { lastfm?: string, spotify?: string, apple?: string, appleDailyTracks?: string, appleLibrary?: string, youtube?: string, listenbrainz?: string },
   config: Config,
-  debug = false
+  debug = false,
+  opts: { songsOnly?: boolean } = {}
 ): PlayRecord[] {
   log.section('Combined Import Mode');
   log.blank();
@@ -87,7 +88,7 @@ export function parseCombinedExports(
 
   if (paths.youtube) {
     log.info('Parsing YouTube Music export...');
-    const youtubeJsonRecords = parseYouTubeMusicJson(paths.youtube);
+    const youtubeJsonRecords = parseYouTubeMusicJson(paths.youtube, { songsOnly: opts.songsOnly });
     youtubeRecords = youtubeJsonRecords.map(r => convertYouTubeMusicToPlayRecord(r, config, debug)).filter((r): r is PlayRecord => r !== null);
   }
 

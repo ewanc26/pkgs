@@ -53,6 +53,7 @@
 	let enrichFromMusicBrainz = $state(false);
 	let dangerZone = $state(false);
 	let rocksky = $state(false);
+	let songsOnly = $state(false);
 
 	let isRunning = $state(false);
 	// Plain variable (not $state) — only ever read inside the isCancelled() closure.
@@ -109,7 +110,7 @@
 	}
 
 	function handleBack() {
-		if (step === 3 && (mode === 'deduplicate' || mode === 'polish')) {
+		if (step === 3 && (mode === 'deduplicate' || mode === 'polish' || mode === 'cleanup')) {
 			goTo(1);
 			return;
 		}
@@ -153,7 +154,7 @@
 				appleFiles,
 				youtubeFiles,
 				listenbrainzFiles,
-				{ dryRun, reverseOrder, fresh, enrichFromMusicBrainz, dangerZone, rocksky },
+				{ dryRun, reverseOrder, fresh, enrichFromMusicBrainz, dangerZone, rocksky, songsOnly },
 				{
 					onLog: addLog,
 					onProgress: (p) => {
@@ -193,6 +194,14 @@
 				else if (dryRun)
 					addLog('success', `Dry run complete — ${n} duplicate(s) would be removed.`);
 				else addLog('success', `Done! ${n} duplicate(s) removed.`);
+			} else if (mode === 'cleanup') {
+				if (result.cancelled) addLog('warn', `Stopped. ${n} artist name(s) fixed.`);
+				else if (dryRun)
+					addLog('success', `Dry run complete — ${n} artist name(s) would be fixed.`);
+				else {
+					addLog('success', `Cleanup complete! ${n} artist name(s) fixed.`);
+					if (result.errors > 0) addLog('warn', `${result.errors} record(s) failed.`);
+				}
 			} else {
 				if (result.cancelled) addLog('warn', `Stopped. ${n} record(s) published.`);
 				else if (dryRun) addLog('success', `Dry run complete — ${n} record(s) would be imported.`);
@@ -267,6 +276,7 @@
 		fresh = false;
 		enrichFromMusicBrainz = false;
 		rocksky = false;
+		songsOnly = false;
 		logs = [];
 		progress = null;
 		result = null;
@@ -376,8 +386,9 @@
 						bind:reverseOrder
 						bind:fresh
 					bind:enrichFromMusicBrainz
-					bind:dangerZone
-					bind:rocksky
+											bind:dangerZone
+						bind:rocksky
+						bind:songsOnly
 						onstartimport={handleStartImport}
 						onback={handleBack}
 					/>

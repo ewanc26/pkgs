@@ -20,7 +20,8 @@
 - Run `pnpm run build` after changes; `malachite-web` and `jasper-web` depend on the compiled `dist/`.
 - Run `pnpm test` to execute the Node.js test suite after any parser or deduplication changes.
 - Keep `src/core/index.ts` exports stable — it is the public library API consumed by web frontends.
-- The YouTube Music parser must handle: the `Watched ` title prefix, `header: "YouTube Music"` CSV filtering, and the ` - Topic` artist suffix.
+- The YouTube Music parser must handle: the `Watched ` title prefix, `header: "YouTube Music"` filtering, the ` - Topic` artist suffix (stripped, not stored), and podcast episodes (skipped). `cleanYouTubeArtistName` in the core does the stripping for both new imports and the `cleanup` repair mode.
+- `songsOnly` (CLI `--songs-only`, web "Songs only") keeps just `<Artist> - Topic` channels, which is the only reliable way to drop videos on ordinary channels; it is opt-in because it also drops music artists upload themselves.
 
 <!-- allowed-agents -->
 ## Allowed agents
