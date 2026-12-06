@@ -206,8 +206,20 @@ async function promptLastFmSource(args: CommandLineArgs, optional: boolean): Pro
 
 type MenuChoice = ImportMode | 'clear-cache' | 'clear-credentials' | 'login' | 'logout' | 'accounts';
 
+/**
+ * Cleanup rewrites records in place, so "Publish to Teal" would be the wrong
+ * question: ask what should happen to the plan instead.
+ */
+async function chooseCleanupOutcome(): Promise<boolean> {
+  const outcome = await select<'preview' | 'rewrite'>('What should happen next?', [
+    { value: 'preview', label: 'Preview the cleanup', hint: 'Show which records would be rewritten; nothing is written' },
+    { value: 'rewrite', label: 'Rewrite the records', hint: 'Saves a backup of the originals first, then asks again' },
+  ]);
+  return outcome === 'preview';
+}
+
 /** What a person at the terminal is asked when malachite runs without arguments. */
-async function runInteractiveMode(): Promise<CommandLineArgs | null> {
+export async function runInteractiveMode(): Promise<CommandLineArgs | null> {
   const choice = await select<MenuChoice>('Malachite: what would you like to do?', [
     ...MALACHITE_MODES,
     { value: 'clear-cache', group: 'Maintenance', label: 'Clear cache', hint: 'Forget cached Teal records' },
@@ -257,7 +269,9 @@ async function runInteractiveMode(): Promise<CommandLineArgs | null> {
     );
   }
 
-  if (mode !== 'deduplicate') {
+  if (mode === 'cleanup') {
+    args['dry-run'] = await chooseCleanupOutcome();
+  } else if (mode !== 'deduplicate') {
     args['dry-run'] = (await chooseOutcome('Teal', { file: false })) === 'preview';
   }
   if (needs.files) args.reverse = await confirm('Import the newest records first?', false);
@@ -530,7 +544,7 @@ async function main({ values }: { values: CliValues }): Promise<void> {
       }
 
       if (dryRun) {
-        log.info('Remove --dry-run to rewrite these records.');
+        log.info('Nothing was written. Run again to apply this plan: drop --dry-run, or choose "Rewrite the records" from the menu.');
         return;
       }
 
