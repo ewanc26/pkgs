@@ -59,6 +59,6 @@ describe('ProactiveRatePacer repository write windows', () => {
     assert.strictEqual(batchSize, 4);
     assert(pacing.delayMs > 35_000 && pacing.delayMs < 40_000);
     assert(pacing.sustainableRate < 0.11);
-    assert.match(pacing.reason, /35,000 pts\/86400s write policy/);
+    assert.ok(pacing.reason.includes(`${(35_000).toLocaleString()} pts/86400s write policy`));
   });
 });
