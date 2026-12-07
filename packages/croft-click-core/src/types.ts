@@ -138,6 +138,12 @@ export interface AppleMusicRecord {
   'Item Type'?: string;
   'Media Type'?: string;
   'Event Type'?: string;
+  /** Playhead position where this playback segment started / ended. */
+  'Start Position In Milliseconds'?: string;
+  'End Position In Milliseconds'?: string;
+  'End Reason Type'?: string;
+  /** Identifies the playing device, so interleaved devices aren't merged. */
+  'Device Identifier'?: string;
 }
 
 export interface YouTubeMusicSubtitle {
