@@ -82,6 +82,16 @@ export function splitArtistCredit(name: string): string[] {
 }
 
 /**
+ * The normalised primary artist of a record: the first artist credited in its
+ * first artist string. "Чайковский, Rachmaninoff" and "Чайковский" share one,
+ * so the same listen reported with and without its featured artists matches.
+ */
+export function primaryArtistKey(record: PlayRecord): string {
+  const first = record.artists?.[0]?.artistName ?? '';
+  return normalizeString(splitArtistCredit(first)[0] ?? first);
+}
+
+/**
  * Drop the " - Single" / " - EP" Apple appends to release titles. The same
  * release otherwise shows up twice in album stats ("Щелкунчик" and "Щелкунчик -
  * Single"), and MusicBrainz release titles never carry the suffix.

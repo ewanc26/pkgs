@@ -3,7 +3,9 @@ import { mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } 
 import { join } from 'node:path';
 import type {
   AppleCatalogSearchCache,
+  ArtistResolutionCache,
   ITunesSearchResult,
+  CanonicalArtist,
   MusicBrainzMatch,
   MusicBrainzOptions,
 } from '@ewanc26/croft-click-core';
@@ -76,6 +78,22 @@ export function createListenBrainzLookupCache(cacheDir: string): NonNullable<Mus
   return createMusicBrainzCache(cacheDir, 'listenbrainz-lookup-v1');
 }
 
+type StoredArtist = { artist: CanonicalArtist | null };
+
+function isStoredArtist(value: unknown): value is StoredArtist {
+  if (typeof value !== 'object' || value === null || !('artist' in value)) return false;
+  const artist = (value as StoredArtist).artist;
+  return artist === null || (typeof artist?.artistName === 'string' && artist.artistName.length > 0);
+}
+
+/** Artist-name resolutions for `--canonical-artists`; misses expire after 7 days. */
+export function createMusicBrainzArtistCache(cacheDir: string): ArtistResolutionCache {
+  const files = fileCache<StoredArtist>(cacheDir, 'musicbrainz-artist-v1');
+  return {
+    get: (key) => files.read(key, (stored) => (stored.artist ? CACHE_TTL_MS : NOT_FOUND_TTL_MS), isStoredArtist),
+    set: (key, artist) => files.write(key, { artist }),
+  };
+}
 
 /**
  * Apple catalogue (iTunes Search) answers for `--enrich`, keyed by title and
