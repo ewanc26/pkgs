@@ -2,7 +2,7 @@
 import { Client } from '@atproto/lex'
 import { com } from '@bsky/sdk/lexicons'
 import type { PlayRecord, Config, CommandLineArgs, PublishResult, UnresolvedAppleAction } from '../types.js';
-import { MALACHITE_MODES, malachiteModeNeeds, type ImportMode } from '@ewanc26/croft-click-core';
+import { MALACHITE_MODES, malachiteModeNeeds, type ImportMode, type Offering } from '@ewanc26/croft-click-core';
 import { runAccountCommand } from '@ewanc26/tui/accounts';
 import { CliUsageError, runCli, standardOptions, type CliSpec, type CliValues, type OptionSpec } from '@ewanc26/tui/cli';
 import { chooseOutcome, input, select } from '@ewanc26/tui/prompt';
@@ -40,11 +40,12 @@ import config, { VERSION, RECORD_TYPE, LEGACY_RECORD_TYPE } from '../config.js';
 import { DEFAULT_DEDUP_WINDOW_MS } from '@ewanc26/croft-click-core';
 import { terminalWaitCallbacks } from '../utils/wait-display.js';
 import { startTui, stopTui, exit } from '../utils/tui.js';
-import { fetchExistingRecords, fetchAllRecords, filterNewRecords, displaySyncStats, deduplicateInputRecords, analyzeDuplicates, displayDedupPlan, removeDuplicateRecords, createRecordKey } from './sync.js';
-import { analyzeLegacyRecords, displayPolishPlan, migrateLegacyRecords } from './polish.js';
+import { fetchExistingRecords, fetchAllRecords, filterNewRecords, displaySyncStats, deduplicateInputRecords, analyzeDuplicates, displayDedupPlan, writeDedupPlan, removeDuplicateRecords, createRecordKey } from './sync.js';
+import { analyzeLegacyRecords, displayPolishPlan, migrateLegacyRecords, writePolishPlan } from './polish.js';
+import { applyTidyPlan, buildTidyPlan, displayTidyPlan, parseTidyFields, writeTidyPlan } from './tidy.js';
 import { ensureRockskyAccess, crossPostToRocksky, analyzeRockskyDuplicates } from './rocksky.js';
 import { LogLevel, log } from '../utils/logger.js';
-import { registerKillswitch, killswitchSignal, isImportCancelled } from '../utils/killswitch.js';
+import { registerKillswitch, killswitchSignal, isImportCancelled, cancelSignal } from '../utils/killswitch.js';
 import { clearCache, clearAllCaches } from '../utils/teal-cache.js';
 import { createAppleCatalogCache, createListenBrainzLookupCache, createMusicBrainzCache, createMusicBrainzArtistCache } from '../utils/musicbrainz-cache.js';
 import { createMusicBrainzReporter } from '../utils/musicbrainz-progress.js';
@@ -61,14 +62,23 @@ import { formatLocaleNumber, getMalachiteCacheDir, getMalachiteLogsDir } from '.
 /**
  * Validate and normalize mode
  */
-function validateMode(mode: string): 'lastfm' | 'spotify' | 'apple' | 'youtube' | 'listenbrainz' | 'combined' | 'sync' | 'deduplicate' | 'polish' {
-  const validModes = ['lastfm', 'spotify', 'apple', 'youtube', 'listenbrainz', 'combined', 'sync', 'deduplicate', 'polish'];
+function validateMode(mode: string): 'lastfm' | 'spotify' | 'apple' | 'youtube' | 'listenbrainz' | 'combined' | 'sync' | 'deduplicate' | 'polish' | 'tidy' {
+  const validModes = ['lastfm', 'spotify', 'apple', 'youtube', 'listenbrainz', 'combined', 'sync', 'deduplicate', 'polish', 'tidy'];
   const normalized = mode.toLowerCase();
   if (!validModes.includes(normalized)) {
     throw new Error(`Invalid mode: ${mode}. Must be one of: ${validModes.join(', ')}`);
   }
-  return normalized as 'lastfm' | 'spotify' | 'apple' | 'youtube' | 'listenbrainz' | 'combined' | 'sync' | 'deduplicate' | 'polish';
+  return normalized as 'lastfm' | 'spotify' | 'apple' | 'youtube' | 'listenbrainz' | 'combined' | 'sync' | 'deduplicate' | 'polish' | 'tidy';
 }
+
+/**
+ * Malachite's modes plus those only the CLI has: tidy rewrites records in
+ * place, which malachite-web doesn't offer.
+ */
+const MODES: readonly Offering<ImportMode | 'tidy'>[] = [
+  ...MALACHITE_MODES,
+  { value: 'tidy', group: 'Maintenance', label: 'Tidy', hint: 'Fix artist names, album suffixes and missing MBIDs in records already in Teal, after showing the plan' },
+];
 
 const IMPORT = 'Import';
 const APPLE = 'Apple Music';
@@ -81,11 +91,11 @@ const deprecated = (name: string, short?: string): OptionSpec => ({
 export const spec: CliSpec = {
   name: 'malachite',
   summary: 'Import your listening history to Teal (fm.teal.feed.play)',
-  usage: ['-i <export> [-m <mode>] [options]', '-m deduplicate | polish [options]'],
+  usage: ['-i <export> [-m <mode>] [options]', '-m deduplicate | polish | tidy [options]'],
   options: [
     {
       name: 'mode', short: 'm', type: 'string', value: 'mode',
-      description: `What to do: ${MALACHITE_MODES.map((m) => m.value).join(', ')} (default lastfm)`,
+      description: `What to do: ${MODES.map((m) => m.value).join(', ')} (default lastfm)`,
     },
     { ...standardOptions.input('Last.fm CSV, or the export for --mode'), aliases: ['file'] },
     standardOptions.dryRun('Show what would happen without writing or deleting records'),
@@ -106,13 +116,15 @@ export const spec: CliSpec = {
     { name: 'enrich', type: 'boolean', group: APPLE, description: 'Look missing artists up on MusicBrainz (one a second, so slow for big imports)' },
     { name: 'apple-storefront', type: 'string', value: 'codes', group: APPLE, description: 'Apple storefronts to search with --enrich, e.g. "ru,am" (default: the countries in --apple-daily-tracks, most-played first, else US)' },
     { name: 'apple-artist-overrides', type: 'string', value: 'file', group: APPLE, description: 'JSON list of artists for Apple plays nothing else attributes: [{"title", "album"?, "artist"}]' },
-    { name: 'musicbrainz-batch-size', type: 'string', value: 'n', group: APPLE, description: 'Tracks per batched MusicBrainz recording search for --enrich (default 5, max 25); bigger is faster unless many of your tracks have lots of versions' },
-    { name: 'recording-lookup', type: 'string', value: 'service', group: APPLE, description: 'Where --enrich looks up recordings: musicbrainz (default) or listenbrainz, the ListenBrainz MBID mapper (50 tracks a request; plays with no artist still go to MusicBrainz)' },
+    { name: 'tidy-fields', type: 'string', value: 'list', group: DELETE, description: 'Fixes tidy plans, comma-separated (default: artists,albums,mbids)' },
+    { name: 'tidy-artist-mbids', type: 'boolean', group: DELETE, description: 'With tidy, also update records whose only change would be an added artist MBID (off by default: a write per record for a field sites rarely show)' },
+    { name: 'musicbrainz-batch-size', type: 'string', value: 'n', group: APPLE, description: 'Tracks per batched MusicBrainz recording search for tidy and --enrich (default 5, max 25); bigger is faster unless many of your tracks have lots of versions' },
+    { name: 'recording-lookup', type: 'string', value: 'service', group: APPLE, description: 'Where tidy and --enrich look up recordings: musicbrainz (default) or listenbrainz, the ListenBrainz MBID mapper (50 tracks a request; plays with no artist still go to MusicBrainz)' },
     { name: 'listenbrainz-token', type: 'string', value: 'token', group: APPLE, description: 'ListenBrainz user token for --recording-lookup listenbrainz (or LISTENBRAINZ_TOKEN); free at https://listenbrainz.org/settings/' },
     { name: 'unresolved-apple', type: 'string', value: 'action', group: APPLE, description: 'Apple plays still missing an artist: stop (default: import nothing), skip (leave them out, saved to a file in the logs directory) or allow (publish them without an artist)' },
     { name: 'allow-unresolved-apple', type: 'boolean', group: APPLE, description: 'Same as --unresolved-apple allow' },
     { name: 'canonical-artists', type: 'boolean', group: ARTISTS, description: 'Rewrite artists to their MusicBrainz names (the artist\'s own spelling, e.g. "Чайковский" for "Tchaikovsky") and add artist MBIDs, for the import and the comparison with existing records; with combined, sources are matched by these names; with deduplicate, copies that differ only in how the artist is written count as duplicates (records are not renamed). Exact single-artist matches only; results are cached' },
-    { name: 'artist-overrides', type: 'string', value: 'file', group: ARTISTS, description: 'JSON object of spellings MusicBrainz gets wrong, for --canonical-artists: {"name": "keep" | {"mbid": "…"} | {"name": "…", "mbid": "…"}}' },
+    { name: 'artist-overrides', type: 'string', value: 'file', group: ARTISTS, description: 'JSON object of spellings MusicBrainz gets wrong, for tidy and --canonical-artists: {"name": "keep" | {"mbid": "…"} | {"name": "…", "mbid": "…"}}' },
     { name: 'allow-musicbrainz-gaps', type: 'boolean', group: ARTISTS, description: 'Publish even if MusicBrainz could not be asked about some names, keeping them as they are (otherwise a real import stops before publishing)' },
     { name: 'match-primary-artist', type: 'boolean', group: ARTISTS, description: 'With deduplicate and combined, treat "A feat. B" and "A" as the same artist, as the check against existing records already does' },
     { name: 'clear-cache', type: 'boolean', group: DELETE, description: 'Forget the cached records for an account (choose with --handle)' },
@@ -141,10 +153,11 @@ export const spec: CliSpec = {
     { note: 'Import a Spotify export', command: 'malachite -m spotify -i spotify-export/' },
     { note: 'Merge sources', command: 'malachite -m combined -i lastfm.csv --spotify-input spotify/' },
     { note: 'Remove duplicates (shows the plan first)', command: 'malachite -m deduplicate' },
+    { note: 'Preview metadata fixes for records already in Teal', command: 'malachite -m tidy --dry-run' },
     { note: 'Also catch duplicates whose artist is spelled differently', command: 'malachite -m deduplicate --canonical-artists --dry-run' },
   ],
   notes: [
-    `Modes: ${MALACHITE_MODES.map((m) => `${m.value} (${m.hint.charAt(0).toLowerCase()}${m.hint.slice(1)})`).join('; ')}.`,
+    `Modes: ${MODES.map((m) => `${m.value} (${m.hint.charAt(0).toLowerCase()}${m.hint.slice(1)})`).join('; ')}.`,
     'Rate limits are worked out from your PDS as the import runs. Ctrl+C stops after the batch in flight; run the same command again to carry on.',
     'Run malachite with no arguments in a terminal to be asked for everything.',
   ],
@@ -179,8 +192,8 @@ export function toArgs(values: CliValues): CommandLineArgs {
   const mode =
     str('mode') ??
     (bool('remove-duplicates') ? 'deduplicate' : bool('combined') ? 'combined' : bool('sync') ? 'sync' : bool('spotify') ? 'spotify' : undefined);
-  if (mode && !MALACHITE_MODES.some((m) => m.value === mode.toLowerCase())) {
-    throw new CliUsageError(`Unknown mode "${mode}". Choose one of: ${MALACHITE_MODES.map((m) => m.value).join(', ')}.`);
+  if (mode && !MODES.some((m) => m.value === mode.toLowerCase())) {
+    throw new CliUsageError(`Unknown mode "${mode}". Choose one of: ${MODES.map((m) => m.value).join(', ')}.`);
   }
   const batch = str('musicbrainz-batch-size');
   if (batch !== undefined && !(Number.isInteger(Number(batch)) && Number(batch) > 0)) {
@@ -209,6 +222,8 @@ export function toArgs(values: CliValues): CommandLineArgs {
     'artist-overrides': str('artist-overrides'),
     'allow-musicbrainz-gaps': bool('allow-musicbrainz-gaps'),
     'match-primary-artist': bool('match-primary-artist'),
+    'tidy-fields': str('tidy-fields'),
+    'tidy-artist-mbids': bool('tidy-artist-mbids'),
     'unresolved-apple': unresolvedApple,
     'allow-unresolved-apple': unresolvedApple === 'allow',
     'youtube-input': str('youtube-input'),
@@ -265,12 +280,12 @@ async function promptLastFmSource(args: CommandLineArgs, optional: boolean): Pro
   }
 }
 
-type MenuChoice = ImportMode | 'clear-cache' | 'clear-credentials' | 'login' | 'logout' | 'accounts';
+type MenuChoice = ImportMode | 'tidy' | 'clear-cache' | 'clear-credentials' | 'login' | 'logout' | 'accounts';
 
 /** What a person at the terminal is asked when malachite runs without arguments. */
 async function runInteractiveMode(): Promise<CommandLineArgs | null> {
   const choice = await select<MenuChoice>('Malachite: what would you like to do?', [
-    ...MALACHITE_MODES,
+    ...MODES,
     { value: 'clear-cache', group: 'Maintenance', label: 'Clear cache', hint: 'Forget cached Teal records' },
     { value: 'clear-credentials', group: 'Maintenance', label: 'Delete old saved app password', hint: 'Saved by versions before browser sign-in' },
     { value: 'login', group: 'Account', label: 'Sign in', hint: 'Opens your browser' },
@@ -282,6 +297,9 @@ async function runInteractiveMode(): Promise<CommandLineArgs | null> {
     return null;
   }
   if (choice === 'clear-cache' || choice === 'clear-credentials') return { [choice]: true };
+  if (choice === 'tidy') {
+    return { mode: choice, 'dry-run': (await chooseOutcome('Teal', { file: false })) === 'preview' };
+  }
 
   const mode: ImportMode = choice;
   const args: CommandLineArgs = { mode };
@@ -392,7 +410,7 @@ function createArtistResolver(args: CommandLineArgs): MusicBrainzArtistResolver 
 }
 
 /**
- * The recording lookup for --enrich: MusicBrainz, or with
+ * The recording lookup for tidy and --enrich: MusicBrainz, or with
  * --recording-lookup listenbrainz the ListenBrainz mapper, which hands what it
  * can't take (plays with no artist) to MusicBrainz.
  */
@@ -544,7 +562,7 @@ async function main({ values }: { values: CliValues }): Promise<void> {
       if (!args.input && !args['spotify-input'] && !args['apple-input'] && !args['youtube-input'] && !args['listenbrainz-input']) {
         throw new Error('Combined mode requires at least one input file (--input, --spotify-input, --apple-input, --youtube-input, --listenbrainz-input)');
       }
-    } else if (mode !== 'deduplicate' && mode !== 'polish' && !args.input) {
+    } else if (mode !== 'deduplicate' && mode !== 'polish' && mode !== 'tidy' && !args.input) {
       throw new Error('Missing required argument: --input <path>');
     }
 
@@ -605,6 +623,9 @@ async function main({ values }: { values: CliValues }): Promise<void> {
         log.success('No duplicates found — your records are clean.');
         return;
       }
+      const dedupPlanFile = writeDedupPlan(plan, getMalachiteLogsDir());
+      log.info(`Full plan (one JSON line per group: the copy kept, the copies removed): ${dedupPlanFile}`);
+      log.blank();
 
       if (dryRun) {
         log.info('DRY RUN: No records were actually removed.');
@@ -641,6 +662,75 @@ async function main({ values }: { values: CliValues }): Promise<void> {
       return;
     }
 
+    if (mode === 'tidy') {
+      const fields = parseTidyFields(args['tidy-fields']);
+      // Checked before signing in, so a missing ListenBrainz token fails at once.
+      const recordingClient = createRecordingClient(args);
+      client = await authenticate(args.handle);
+
+      log.section('Tidy Existing Records');
+      log.info(`Planning: ${[...fields].join(', ')}`);
+      // Legacy fm.teal.alpha records are polish's job; tidy only fixes current ones.
+      const existing = (await fetchAllRecords(client, cfg))
+        .filter(record => record.uri.includes(`/${RECORD_TYPE}/`));
+      const plan = await buildTidyPlan(existing, {
+        fields,
+        artistMbidOnly: args['tidy-artist-mbids'] ?? false,
+        artistResolver: createArtistResolver(args),
+        recordingClient,
+        onEvent: musicBrainzReporter.onEvent,
+      });
+      displayTidyPlan(plan, dryRun);
+      if (plan.changes.length === 0) {
+        log.success('Nothing to tidy — your records are already clean.');
+        return;
+      }
+      const planFile = writeTidyPlan(plan, getMalachiteLogsDir());
+      log.info(`Full plan (one JSON line per record, before/after): ${planFile}`);
+
+      if (dryRun) {
+        log.info('DRY RUN: nothing was written to Teal.');
+        log.info('Remove --dry-run to apply the plan.');
+        return;
+      }
+
+      if (!args.yes) {
+        log.warn(`This will update ${plan.changes.length.toLocaleString()} record(s) in Teal in place (same rkeys).`);
+        log.info(`Review the plan first: ${planFile}`);
+        log.blank();
+        if (isNonInteractive()) {
+          throw new Error('Tidy mode requires confirmation. Pass -y/--yes to proceed, or run interactively.');
+        }
+        if (!(await confirm('Are you sure you want to continue?', false))) {
+          log.info('Tidy cancelled by user.');
+          await exit(0);
+        }
+      }
+
+      // An UPDATE costs 2 points: Bluesky's PDS allows 5,000 an hour and
+      // 35,000 a day. Tidy paces at 80% of the daily budget (~14,000 updates a
+      // day), leaving the rest for other writes such as live scrobbles.
+      const days = (plan.changes.length * 2) / (35_000 * 0.8);
+      if (days > 1) {
+        log.info(`Paced to the daily write budget this takes about ${days.toFixed(1)} days (~14,000 updates a day); leave it running.`);
+      }
+      const result = await applyTidyPlan(client, plan, {
+        onProgress: (done, total) => log.progress(`Updated ${done.toLocaleString()} / ${total.toLocaleString()}…`),
+        onWait: (until) => log.warn(`Rate limit reached: waiting until ${until.toLocaleString()} for the window to reset…`),
+        signal: cancelSignal(),
+      });
+      if (result.cancelled) {
+        const left = plan.changes.length - result.updated - result.failed;
+        log.warn(`Tidy stopped by user: ${result.updated.toLocaleString()} updated, ${left.toLocaleString()} left. Run tidy again to continue.`);
+      } else {
+        log.success(`Updated ${result.updated.toLocaleString()} record(s) in Teal.`);
+      }
+      if (result.failed > 0) {
+        log.warn(`${result.failed.toLocaleString()} update(s) failed (changed since the plan, or rejected); run tidy again to retry them.`);
+      }
+      return;
+    }
+
     if (mode === 'polish') {
       client = await authenticate(args.handle);
       if (args.rocksky) await ensureRockskyAccess(client, dryRun);
@@ -671,6 +761,10 @@ async function main({ values }: { values: CliValues }): Promise<void> {
         await crossPostTealPlays();
         return;
       }
+
+      const polishPlanFile = writePolishPlan(plan, getMalachiteLogsDir());
+      log.info(`Full plan (one JSON line per legacy record: backfill or delete): ${polishPlanFile}`);
+      log.blank();
 
       if (dryRun) {
         log.info('Remove --dry-run to run the migration for real.');
