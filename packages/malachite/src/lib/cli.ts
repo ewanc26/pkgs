@@ -26,6 +26,9 @@ import {
   enrichWithMusicBrainz,
   UnresolvedAppleArtistsError,
   filterNewRecords as filterNewRecordsCore,
+  MusicBrainzClient,
+  ListenBrainzRecordingClient,
+  type RecordingLookupClient,
 } from '@ewanc26/croft-click-core';
 import { publishRecordsWithApplyWrites } from './publisher.js';
 import { prompt, confirm, promptPath, isNonInteractive } from '../utils/input.js';
@@ -40,6 +43,8 @@ import { ensureRockskyAccess, crossPostToRocksky, analyzeRockskyDuplicates } fro
 import { LogLevel, log } from '../utils/logger.js';
 import { registerKillswitch, killswitchSignal, isImportCancelled } from '../utils/killswitch.js';
 import { clearCache, clearAllCaches } from '../utils/teal-cache.js';
+import { createAppleCatalogCache, createListenBrainzLookupCache, createMusicBrainzCache } from '../utils/musicbrainz-cache.js';
+import { createMusicBrainzReporter } from '../utils/musicbrainz-progress.js';
 import { hasStoredCredentials, clearCredentials, getCredentialsInfo } from '../utils/credentials.js';
 import {
   loadImportState,
@@ -48,7 +53,7 @@ import {
   clearImportState,
   ImportState,
 } from '../utils/import-state.js';
-import { formatLocaleNumber, getMalachiteLogsDir } from '../utils/platform.js';
+import { formatLocaleNumber, getMalachiteCacheDir, getMalachiteLogsDir } from '../utils/platform.js';
 
 /**
  * Validate and normalize mode
@@ -97,6 +102,9 @@ export const spec: CliSpec = {
     { name: 'enrich', type: 'boolean', group: APPLE, description: 'Look missing artists up on MusicBrainz (one a second, so slow for big imports)' },
     { name: 'apple-storefront', type: 'string', value: 'codes', group: APPLE, description: 'Apple storefronts to search with --enrich, e.g. "ru,am" (default: the countries in --apple-daily-tracks, most-played first, else US)' },
     { name: 'apple-artist-overrides', type: 'string', value: 'file', group: APPLE, description: 'JSON list of artists for Apple plays nothing else attributes: [{"title", "album"?, "artist"}]' },
+    { name: 'musicbrainz-batch-size', type: 'string', value: 'n', group: APPLE, description: 'Tracks per batched MusicBrainz recording search for --enrich (default 5, max 25); bigger is faster unless many of your tracks have lots of versions' },
+    { name: 'recording-lookup', type: 'string', value: 'service', group: APPLE, description: 'Where --enrich looks up recordings: musicbrainz (default) or listenbrainz, the ListenBrainz MBID mapper (50 tracks a request; plays with no artist still go to MusicBrainz)' },
+    { name: 'listenbrainz-token', type: 'string', value: 'token', group: APPLE, description: 'ListenBrainz user token for --recording-lookup listenbrainz (or LISTENBRAINZ_TOKEN); free at https://listenbrainz.org/settings/' },
     { name: 'unresolved-apple', type: 'string', value: 'action', group: APPLE, description: 'Apple plays still missing an artist: stop (default: import nothing), skip (leave them out, saved to a file in the logs directory) or allow (publish them without an artist)' },
     { name: 'allow-unresolved-apple', type: 'boolean', group: APPLE, description: 'Same as --unresolved-apple allow' },
     { name: 'clear-cache', type: 'boolean', group: DELETE, description: 'Forget the cached records for an account (choose with --handle)' },
@@ -165,6 +173,14 @@ export function toArgs(values: CliValues): CommandLineArgs {
   if (mode && !MALACHITE_MODES.some((m) => m.value === mode.toLowerCase())) {
     throw new CliUsageError(`Unknown mode "${mode}". Choose one of: ${MALACHITE_MODES.map((m) => m.value).join(', ')}.`);
   }
+  const batch = str('musicbrainz-batch-size');
+  if (batch !== undefined && !(Number.isInteger(Number(batch)) && Number(batch) > 0)) {
+    throw new CliUsageError('--musicbrainz-batch-size must be a whole number of tracks.');
+  }
+  const recordingLookup = str('recording-lookup')?.toLowerCase();
+  if (recordingLookup !== undefined && recordingLookup !== 'musicbrainz' && recordingLookup !== 'listenbrainz') {
+    throw new CliUsageError(`Invalid --recording-lookup "${str('recording-lookup')}". Use musicbrainz or listenbrainz.`);
+  }
   const unresolvedApple = unresolvedAppleAction(str('unresolved-apple'), bool('allow-unresolved-apple'));
   return {
     handle: str('handle'),
@@ -176,6 +192,9 @@ export function toArgs(values: CliValues): CommandLineArgs {
     'apple-raw-plays': bool('apple-raw-plays'),
     enrich: bool('enrich'),
     'apple-storefront': str('apple-storefront'),
+    'musicbrainz-batch-size': batch === undefined ? undefined : Number(batch),
+    'recording-lookup': recordingLookup,
+    'listenbrainz-token': str('listenbrainz-token') ?? process.env.LISTENBRAINZ_TOKEN,
     'apple-artist-overrides': str('apple-artist-overrides'),
     'unresolved-apple': unresolvedApple,
     'allow-unresolved-apple': unresolvedApple === 'allow',
@@ -316,6 +335,9 @@ function writeUnresolvedApplePlays(records: PlayRecord[]): string {
   return file;
 }
 
+/** One reporter per run, shared by every MusicBrainz client it creates. */
+const musicBrainzReporter = createMusicBrainzReporter();
+
 /**
  * Storefronts for Apple catalogue lookups: --apple-storefront, else the
  * countries in --apple-daily-tracks (most-played first), else the core's US.
@@ -341,6 +363,36 @@ function appleStorefronts(args: CommandLineArgs): string[] | undefined {
   }
   log.info('Apple catalogue storefront: US (pass --apple-storefront to choose)');
   return undefined;
+}
+
+/**
+ * The recording lookup for --enrich: MusicBrainz, or with
+ * --recording-lookup listenbrainz the ListenBrainz mapper, which hands what it
+ * can't take (plays with no artist) to MusicBrainz.
+ */
+function createRecordingClient(args: CommandLineArgs): RecordingLookupClient {
+  const userAgent = `malachite/v${VERSION} ( https://github.com/ewanc26/pkgs )`;
+  const musicBrainz = new MusicBrainzClient({
+    userAgent,
+    matchCache: createMusicBrainzCache(getMalachiteCacheDir()),
+    recordingBatchSize: args['musicbrainz-batch-size'],
+    onAttemptFailed: musicBrainzReporter.onAttemptFailed,
+  });
+  if ((args['recording-lookup'] ?? 'musicbrainz') === 'musicbrainz') return musicBrainz;
+  const token = args['listenbrainz-token'];
+  if (!token) {
+    throw new CliUsageError(
+      '--recording-lookup listenbrainz needs a ListenBrainz user token: pass --listenbrainz-token ' +
+      'or set LISTENBRAINZ_TOKEN (free, see https://listenbrainz.org/settings/).'
+    );
+  }
+  return new ListenBrainzRecordingClient({
+    token,
+    userAgent,
+    matchCache: createListenBrainzLookupCache(getMalachiteCacheDir()),
+    fallback: musicBrainz,
+    onAttemptFailed: musicBrainzReporter.onAttemptFailed,
+  });
 }
 
 async function main({ values }: { values: CliValues }): Promise<void> {
@@ -732,18 +784,18 @@ async function main({ values }: { values: CliValues }): Promise<void> {
           `MusicBrainz allows one request per second, so this will take a while.`
         );
         const beforeEnrich = records;
-        let lastLogged = 0;
         const result = await enrichWithMusicBrainz(records, {
           userAgent: `malachite/v${VERSION} ( https://github.com/ewanc26/pkgs )`,
+          matchCache: createMusicBrainzCache(getMalachiteCacheDir()),
+          recordingBatchSize: args['musicbrainz-batch-size'],
+          recordingClient: createRecordingClient(args),
           // skip also needs the core to return, rather than throw on, the
           // plays it couldn't attribute; they are taken out just below.
           allowUnresolvedApple: (args['unresolved-apple'] ?? 'stop') !== 'stop',
-          onProgress: ({ processed, total }) => {
-            if (processed - lastLogged >= 50 || processed === total) {
-              lastLogged = processed;
-              log.info(`  ${formatLocaleNumber(processed)}/${formatLocaleNumber(total)} looked up...`);
-            }
-          },
+          onAttemptFailed: musicBrainzReporter.onAttemptFailed,
+          onMusicBrainzEvent: musicBrainzReporter.onEvent,
+          onAppleCatalogProgress: musicBrainzReporter.onAppleCatalog,
+          appleCatalogCache: createAppleCatalogCache(getMalachiteCacheDir()),
           appleCatalogStorefronts: appleStorefronts(args),
         }).catch((err: unknown) => {
           if (err instanceof UnresolvedAppleArtistsError) {
@@ -755,6 +807,12 @@ async function main({ values }: { values: CliValues }): Promise<void> {
         });
         records = result.records;
         log.success(`Filled in ${formatLocaleNumber(result.enriched)} artist name(s)`);
+        if (result.musicBrainzUnavailable > 0) {
+          log.warn(
+            `${formatLocaleNumber(result.musicBrainzUnavailable)} MusicBrainz lookup(s) failed because ` +
+            `the service could not be reached. Running again later will retry them.`
+          );
+        }
 
         const filledAt = records.flatMap((record, i) =>
           record.artists?.length && !beforeEnrich[i]?.artists?.length ? [i] : []);

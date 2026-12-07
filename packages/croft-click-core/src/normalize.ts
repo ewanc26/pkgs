@@ -69,6 +69,19 @@ export function normalizedFirstArtist(record: PlayRecord): string {
 }
 
 /**
+ * Separators between several credited artists in one artist string, as
+ * Last.fm ("A, B"), Apple ("A & B"), Apple's library ("A/B") and others write
+ * them. Splitting on these is only safe for comparison or when every part is
+ * confirmed separately: "Earth, Wind & Fire" is one artist.
+ */
+const ARTIST_SEPARATOR_RE = /\s*(?:,|;|\/|\s&\s|\s+(?:feat\.?|ft\.?|featuring|and)\s+)\s*/i;
+
+/** Split an artist string into the artists it credits, best first. */
+export function splitArtistCredit(name: string): string[] {
+  return name.split(ARTIST_SEPARATOR_RE).map((part) => part.trim()).filter(Boolean);
+}
+
+/**
  * Drop the " - Single" / " - EP" Apple appends to release titles. The same
  * release otherwise shows up twice in album stats ("Щелкунчик" and "Щелкунчик -
  * Single"), and MusicBrainz release titles never carry the suffix.
@@ -140,3 +153,17 @@ export function dominantScript(value: string): string | undefined {
   return counts[0]![0];
 }
 
+/**
+ * Split a featured-artist credit out of a title: "Лебединое озеро (feat. Rachmaninoff)"
+ * → { title: "Лебединое озеро", featured: "Rachmaninoff" }. Titles without one come back
+ * unchanged with no `featured`.
+ */
+export function splitFeaturedTitle(title: string): { title: string; featured?: string } {
+  const match = title.match(/^(.*?)\s*[([]\s*(?:feat\.?|ft\.?|featuring|при уч\.?)\s+([^)\]]+?)\s*[)\]](.*)$/i)
+    ?? title.match(/^(.*?)\s+(?:feat\.?|ft\.?|featuring)\s+(.+)$/i);
+  if (!match) return { title };
+  const rest = (match[3] ?? '').trim();
+  const cleaned = `${match[1]!.trim()}${rest ? ` ${rest}` : ''}`.trim();
+  const featured = match[2]!.trim();
+  return cleaned && featured ? { title: cleaned, featured } : { title };
+}
