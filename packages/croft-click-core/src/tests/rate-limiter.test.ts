@@ -216,3 +216,59 @@ describe('RateLimiter 429 with no prior state', () => {
     }
   });
 });
+
+describe('RateLimiter daily write budget', () => {
+  const budget = { points: 100, windowSeconds: 3600, reserve: 0.15 };
+  const memoryStore = () => {
+    let saved: any = null;
+    return { load: () => saved, save: (s: any) => { saved = JSON.parse(JSON.stringify(s)); } };
+  };
+
+  it('stops at the budget minus the reserve and says why', async () => {
+    const rl = new RateLimiter({ dailyBudget: budget });
+    await rl.waitForPermit(80);
+    assert.equal(rl.getDailySpent(), 80);
+    assert.equal(rl.getDailyAllowance(), 85);
+
+    const reasons: string[] = [];
+    let cancelled = false;
+    const started = Date.now();
+    await rl.waitForPermit(10, () => cancelled, (info) => {
+      reasons.push(info.reason);
+      assert.ok(info.resumeAt - Date.now() > 3_500_000, 'waits for the oldest grant to leave the window');
+      cancelled = true;
+    });
+    assert.ok(Date.now() - started < 1_000);
+    assert.equal(reasons.length, 1);
+    assert.match(reasons[0]!, /Daily write budget: 80 of 100 points.*15% kept/);
+    assert.equal(rl.getDailySpent(), 80, 'a cancelled wait spends nothing');
+  });
+
+  it('gives refunded points back to the budget', async () => {
+    const rl = new RateLimiter({ dailyBudget: budget });
+    await rl.waitForPermit(80);
+    rl.refund(80);
+    let waited = false;
+    await rl.waitForPermit(80, undefined, () => { waited = true; });
+    assert.equal(waited, false);
+    assert.equal(rl.getDailySpent(), 80);
+  });
+
+  it('shares the spend across limiters through the store', async () => {
+    const store = memoryStore();
+    await new RateLimiter({ dailyBudget: budget, store }).waitForPermit(60);
+    const next = new RateLimiter({ dailyBudget: budget, store });
+    assert.equal(next.getDailySpent(), 60);
+    let waited = false;
+    let cancelled = false;
+    await next.waitForPermit(30, () => cancelled, () => { waited = true; cancelled = true; });
+    assert.equal(waited, true);
+  });
+
+  it('keeps no ledger without a daily budget', async () => {
+    const rl = new RateLimiter();
+    await rl.waitForPermit(1_000_000);
+    assert.equal(rl.getDailySpent(), 0);
+    assert.equal(rl.getDailyAllowance(), null);
+  });
+});

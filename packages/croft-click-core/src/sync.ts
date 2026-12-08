@@ -525,17 +525,23 @@ export async function removeDuplicateRecords(
   plan: DedupPlan,
   onProgress?: (removed: number) => void,
   signal?: AbortSignal,
-  wait: { onWait?: (info: PermitWaitInfo) => void; retryNow?: () => boolean } = {}
+  wait: {
+    onWait?: (info: PermitWaitInfo) => void;
+    retryNow?: () => boolean;
+    /** The write limiter to use, so the caller can share one across commands. */
+    limiter?: RateLimiter;
+  } = {}
 ): Promise<number> {
-  const rl = new RateLimiter()
+  const rl = wait.limiter ?? new RateLimiter()
   const isAborted = () => signal?.aborted ?? false
   const targets = plan.groups.flatMap((group) => group.remove);
   let removed = 0;
 
   for (let i = 0; i < targets.length; i += MAX_PDS_BATCH_SIZE) {
-    await rl.waitOutBlock(isAborted, wait.onWait, wait.retryNow);
-    signal?.throwIfAborted();
     const batch = targets.slice(i, i + MAX_PDS_BATCH_SIZE);
+    // A DELETE costs one write point.
+    await rl.waitForPermit(batch.length, isAborted, wait.onWait, wait.retryNow);
+    signal?.throwIfAborted();
     const writes = batch.map((rec) => ({
       $type: 'com.atproto.repo.applyWrites#delete',
       collection: collectionFromUri(rec.uri),
@@ -543,7 +549,7 @@ export async function removeDuplicateRecords(
     }));
 
     try {
-      await retryWithBackoff(
+      const response = await retryWithBackoff(
         () => applyWritesWithHeaders(client, { repo: getDid(client)!, writes }, { signal }),
         {
           maxAttempts: 3,
@@ -565,6 +571,7 @@ export async function removeDuplicateRecords(
         }
       );
       rl.noteSuccess();
+      if (Object.keys(response.headers).length > 0) rl.updateFromHeaders(response.headers, batch.length);
       removed += batch.length;
       onProgress?.(removed);
     } catch (err: unknown) {
@@ -572,6 +579,7 @@ export async function removeDuplicateRecords(
 
       if (isRateLimitError(err)) {
         // Falling back to single deletes would only be refused 200 more times.
+        rl.refund(batch.length);
         rl.handleRateLimitHit(errorHeaders(err));
         i -= MAX_PDS_BATCH_SIZE;
         continue;

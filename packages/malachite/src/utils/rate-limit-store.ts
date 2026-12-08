@@ -5,7 +5,7 @@
 
 import fs from 'fs';
 import path from 'path';
-import type { RateLimitStore } from '@ewanc26/croft-click-core';
+import { RateLimiter, STANDARD_DAILY_WRITE_BUDGET, type RateLimitStore } from '@ewanc26/croft-click-core';
 import { getMalachiteStateDir } from './platform.js';
 import { log } from './logger.js';
 
@@ -30,4 +30,18 @@ export function fileRateLimitStore(file: string = path.join(getMalachiteStateDir
       }
     },
   };
+}
+
+/**
+ * The limiter every writing command uses (import, tidy, polish, dedup): its
+ * learned quota, any 429 block and the points spent in the last 24 hours are
+ * kept on disk, so commands and restarts share one daily budget, 15% of which
+ * is left for other apps writing to the repo. The danger zone spends it all.
+ */
+export function createWriteLimiter(opts: { dangerZone?: boolean } = {}): RateLimiter {
+  return new RateLimiter({
+    headroom: opts.dangerZone ? 0 : 0.15,
+    store: fileRateLimitStore(),
+    dailyBudget: opts.dangerZone ? { ...STANDARD_DAILY_WRITE_BUDGET, reserve: 0 } : STANDARD_DAILY_WRITE_BUDGET,
+  });
 }

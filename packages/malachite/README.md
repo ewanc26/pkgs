@@ -81,6 +81,13 @@ Malachite automatically learns the PDS write quota from response headers and
 keeps a 15% safety headroom buffer. An import that fits the quota available now
 runs at full speed; larger ones are paced.
 
+Bluesky's PDS also allows 35,000 write points a day per account (a create costs
+3, an update 2, a delete 1) but does not advertise what is left of it. Every
+writing command (imports, tidy, polish, deduplicate) keeps a ledger of the
+points it spent in the last 24 hours, shared between commands and restarts in
+the state directory, and stops at 85% of the budget so a live scrobbler writing
+to the same account keeps the rest.
+
 If the PDS refuses a write (HTTP 429), Malachite waits until the time the server
 names. If it names none, it retries after a minute, doubling up to 15 minutes.
 The terminal shows when it will resume: press Enter to try again at once, or
