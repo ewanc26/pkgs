@@ -1,8 +1,21 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { MusicBrainzArtistResolver, MusicBrainzClient, RateLimiter, stripReleaseSuffix } from '@ewanc26/croft-click-core';
+import {
+  MusicBrainzArtistResolver,
+  MusicBrainzClient,
+  MusicBrainzRecordingReleases,
+  MusicBrainzReleaseResolver,
+  preferredRelease,
+  RateLimiter,
+  releaseTitleSkeleton,
+  stripReleaseSuffix,
+} from '@ewanc26/croft-click-core';
 import type { PlayRecord } from '@ewanc26/croft-click-core';
 import { applyTidyPlan, buildTidyPlan, copyFilledArtists, fillMissingArtistsWith, parseTidyFields } from '../lib/tidy.js';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { createRecordingReleasesCache, createReleaseTitleCache } from '../utils/musicbrainz-cache.js';
 
 const AGENT = 'malachite-test/0 ( https://example.invalid )';
 const FAST = { retryDelayMs: 0, requestIntervalMs: 0 };
@@ -46,6 +59,29 @@ describe('stripReleaseSuffix', () => {
     assert.equal(stripReleaseSuffix('Blame – EP'), 'Blame');
     assert.equal(stripReleaseSuffix('Single'), 'Single');
     assert.equal(stripReleaseSuffix('Singles - Live'), 'Singles - Live');
+  });
+});
+
+describe('album helpers', () => {
+  it('folds look-alike letters, case and punctuation only', () => {
+    assert.equal(releaseTitleSkeleton('Лiрика'), releaseTitleSkeleton('Лірика'));
+    assert.equal(releaseTitleSkeleton('МЁД'), releaseTitleSkeleton('Мёд'));
+    assert.equal(releaseTitleSkeleton('Всё, что вокруг'), releaseTitleSkeleton('Всё Что Вокруг'));
+    assert.equal(releaseTitleSkeleton('Дом - Single'), releaseTitleSkeleton('Дом'));
+    assert.notEqual(releaseTitleSkeleton('Дом'), releaseTitleSkeleton('Дым'));
+  });
+
+  it('prefers an official album, then the earliest, over compilations and singles', () => {
+    const pick = (releases: Parameters<typeof preferredRelease>[0]) => preferredRelease(releases)?.id;
+    assert.equal(pick([
+      { id: 'comp', 'release-group': { 'primary-type': 'Album', 'secondary-types': ['Compilation'] } },
+      { id: 'single', date: '2014', 'release-group': { 'primary-type': 'Single' } },
+      { id: 'late', date: '2016', 'release-group': { 'primary-type': 'Album' } },
+      { id: 'early', date: '2015', 'release-group': { 'primary-type': 'Album' } },
+      { id: 'bootleg', date: '2010', status: 'Bootleg', 'release-group': { 'primary-type': 'Album' } },
+    ]), 'early');
+    assert.equal(pick([{ id: 'only', 'release-group': { 'secondary-types': ['Compilation'] } }]), 'only');
+    assert.equal(pick([]), undefined);
   });
 });
 
@@ -256,6 +292,193 @@ describe('tidy plan', () => {
     });
     assert.equal(calls.length, 2);
     assert.equal(plan.recordingIndividualLookups, 0);
+  });
+
+  it('fills a missing album from other plays of the same recording, by majority', async () => {
+    const rec = 'mbid:0846a21c-e963-4628-9178-ee82638f8741';
+    const rel = 'mbid:cbc40449-e74c-4c14-85a6-ae5e2183aa52';
+    const plan = await buildTidyPlan([
+      record({ recordingMbId: rec, releaseName: 'Лiрика', releaseMbId: rel }, 1),
+      record({ recordingMbId: rec, releaseName: 'Лiрика' }, 2),
+      record({ recordingMbId: rec }, 3),
+      // No recording MBID: matched by artist and title instead.
+      record({}, 4),
+    ], { fields: parseTidyFields('album-fill') });
+    assert.equal(plan.albumsFilledFromPlays, 2);
+    assert.deepEqual(plan.changes.map((c) => [c.uri.split('/').pop(), c.after.releaseName, c.after.releaseMbId]), [
+      ['3', 'Лiрика', rel],
+      ['4', 'Лiрика', rel],
+    ]);
+  });
+
+  it('takes the album the session was playing when the track is known on it', async () => {
+    const at = (minute: number) => `2017-09-25T17:${String(minute).padStart(2, '0')}:00.000Z`;
+    const play = (n: number, trackName: string, minute: number, releaseName?: string) =>
+      record({ trackName, playedTime: at(minute), artists: [{ artistName: 'The xx' }], ...(releaseName ? { releaseName } : {}) }, n);
+    const plan = await buildTidyPlan([
+      // Heard twice as the single, once on the album: the majority would say single.
+      play(1, 'Angels', 1, 'Angels - Single'),
+      play(2, 'Angels', 5, 'Angels - Single'),
+      play(3, 'Angels', 9, 'Coexist'),
+      // Played through Coexist: the album is what the session was playing.
+      play(4, 'Chained', 20, 'Coexist'),
+      play(5, 'Angels', 24),
+      play(6, 'Fiction', 28, 'Coexist'),
+      // A placeholder counts as no album; this one has no session around it.
+      play(7, 'Angels', 59, '<Unknown>'),
+    ], { fields: parseTidyFields('album-fill') });
+    assert.deepEqual(plan.changes.map((c) => [c.uri.split('/').pop(), c.after.releaseName]), [
+      ['5', 'Coexist'],
+      ['7', 'Angels - Single'],
+    ]);
+  });
+
+  it('leaves the album empty when no album has most of the plays', async () => {
+    const plan = await buildTidyPlan([
+      record({ releaseName: 'Single', playedTime: '2024-03-10T10:00:00.000Z' }, 1),
+      record({ releaseName: 'Album', playedTime: '2024-03-10T12:00:00.000Z' }, 2),
+      record({ playedTime: '2024-03-10T14:00:00.000Z' }, 3),
+    ], { fields: parseTidyFields('album-fill') });
+    assert.equal(plan.changes.length, 0);
+  });
+
+  it('fills a missing album from MusicBrainz, preferring the album to a compilation', async () => {
+    const body = recording('Hits 2015');
+    body.recordings[0].releases = [
+      { id: '99999999-8888-7777-6666-555555555555', title: 'Hits 2015', 'release-group': { 'primary-type': 'Album', 'secondary-types': ['Compilation'] } },
+      { id: '12121212-3434-5656-7878-909090909090', title: 'Щелкунчик', 'release-group': { 'primary-type': 'Album' } },
+    ] as never;
+    const { impl } = stub(body);
+    const plan = await buildTidyPlan([record({})], {
+      fields: parseTidyFields('album-fill'),
+      recordingClient: new MusicBrainzClient({ userAgent: AGENT, fetchImpl: impl, ...FAST }),
+    });
+    assert.equal(plan.albumsFilledFromMusicBrainz, 1);
+    assert.equal(plan.changes[0].after.releaseName, 'Щелкунчик');
+    assert.equal(plan.changes[0].after.releaseMbId, 'mbid:12121212-3434-5656-7878-909090909090');
+    // album-fill alone doesn't add the recording MBID; mbids does.
+    assert.equal(plan.changes[0].after.recordingMbId, undefined);
+  });
+
+  it('does not take an album from another recording than the play names', async () => {
+    const { impl } = stub(recording('Щелкунчик'));
+    const plan = await buildTidyPlan([record({ recordingMbId: 'mbid:00000000-0000-0000-0000-000000000000' })], {
+      fields: parseTidyFields('album-fill'),
+      recordingClient: new MusicBrainzClient({ userAgent: AGENT, fetchImpl: impl, ...FAST }),
+    });
+    assert.equal(plan.changes.length, 0);
+  });
+
+  it('retitles albums to MusicBrainz\'s spelling, but only of the same title', async () => {
+    const { impl, calls } = stub({ releases: [
+      { id: 'cbc40449-e74c-4c14-85a6-ae5e2183aa52', title: 'Лірика' },
+      { id: '12121212-3434-5656-7878-909090909090', title: 'Something Else' },
+    ] });
+    const plan = await buildTidyPlan([
+      record({ releaseName: 'Лiрика', releaseMbId: 'mbid:cbc40449-e74c-4c14-85a6-ae5e2183aa52' }, 1),
+      record({ releaseName: 'Лірика', releaseMbId: 'mbid:cbc40449-e74c-4c14-85a6-ae5e2183aa52' }, 2),
+      record({ releaseName: 'Щелкунчик', releaseMbId: 'mbid:12121212-3434-5656-7878-909090909090' }, 3),
+    ], {
+      fields: parseTidyFields('album-names'),
+      releaseResolver: new MusicBrainzReleaseResolver({ userAgent: AGENT, fetchImpl: impl, ...FAST }),
+    });
+    assert.equal(calls.length, 1);
+    assert.equal(plan.albumTitlesRenamed, 1);
+    assert.deepEqual(plan.changes.map((c) => [c.uri.split('/').pop(), c.after.releaseName]), [['1', 'Лірика']]);
+  });
+
+  it('keeps album titles and recording releases on disk, so the next run asks nothing', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'malachite-tidy-cache-'));
+    try {
+      const records = [
+        record({ releaseName: 'Лiрика', releaseMbId: 'mbid:cbc40449-e74c-4c14-85a6-ae5e2183aa52' }, 1),
+        record({ releaseName: 'Пусто', releaseMbId: 'mbid:12121212-3434-5656-7878-909090909090' }, 2),
+      ];
+      const run = async () => {
+        const { impl, calls } = stub({ releases: [{ id: 'cbc40449-e74c-4c14-85a6-ae5e2183aa52', title: 'Лірика' }] });
+        const plan = await buildTidyPlan(records, {
+          fields: parseTidyFields('album-names'),
+          releaseResolver: new MusicBrainzReleaseResolver({
+            userAgent: AGENT, fetchImpl: impl, ...FAST, cache: createReleaseTitleCache(dir),
+          }),
+        });
+        return { calls: calls.length, renamed: plan.albumTitlesRenamed };
+      };
+      assert.deepEqual(await run(), { calls: 1, renamed: 1 });
+      assert.deepEqual(await run(), { calls: 0, renamed: 1 });
+
+      const releases = createRecordingReleasesCache(dir);
+      releases.set('f0630d23-6ade-4aad-8458-8e5d77f0ab8a', [{ releaseMbId: 'mbid:8cc706f2-af75-4ecd-b86f-f5ef39869769', title: 'Myth' }]);
+      releases.set('00000000-0000-0000-0000-000000000000', null);
+      assert.equal(releases.get('f0630d23-6ade-4aad-8458-8e5d77f0ab8a')?.[0]?.title, 'Myth');
+      assert.equal(releases.get('00000000-0000-0000-0000-000000000000'), null);
+      assert.equal(releases.get('11111111-1111-1111-1111-111111111111'), undefined);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('moves a song heard mid-album off its single, when MusicBrainz lists it on the album', async () => {
+    const album = "This Won't Be The Last Time";
+    const albumId = 'mbid:8cc706f2-af75-4ecd-b86f-f5ef39869769';
+    const play = (n: number, trackName: string, minute: number, releaseName: string, releaseMbId: string, recordingMbId: string) =>
+      record({ trackName, releaseName, releaseMbId, recordingMbId, playedTime: `2026-12-07T16:${String(minute).padStart(2, '0')}:00.000Z`, artists: [{ artistName: 'acloudyskye' }] }, n);
+    const { impl, calls } = stub({ recordings: [{
+      id: 'f0630d23-6ade-4aad-8458-8e5d77f0ab8a',
+      releases: [
+        { id: 'cda87296-7351-4352-9804-f4f326972200', title: 'Myth' },
+        { id: '8cc706f2-af75-4ecd-b86f-f5ef39869769', title: album },
+      ],
+    }] });
+    const plan = await buildTidyPlan([
+      play(1, 'Shoots', 55, album, albumId, 'mbid:57b0a01f-6f45-4f6a-b71e-066f3dd7453a'),
+      play(2, 'Myth', 59, 'Myth', 'mbid:cda87296-7351-4352-9804-f4f326972200', 'mbid:f0630d23-6ade-4aad-8458-8e5d77f0ab8a'),
+      record({ trackName: 'Bones', releaseName: album, releaseMbId: albumId, playedTime: '2026-12-07T17:03:00.000Z', artists: [{ artistName: 'acloudyskye' }] }, 3),
+    ], {
+      fields: parseTidyFields('album-context'),
+      recordingReleases: new MusicBrainzRecordingReleases({ userAgent: AGENT, fetchImpl: impl, ...FAST }),
+    });
+    assert.equal(calls.length, 1);
+    assert.match(decodeURIComponent(calls[0]), /rid:\("f0630d23-6ade-4aad-8458-8e5d77f0ab8a"\)/);
+    assert.equal(plan.albumsFixedFromSessions, 1);
+    assert.deepEqual(plan.changes.map((c) => [c.uri.split('/').pop(), c.after.releaseName, c.after.releaseMbId]), [
+      ['2', album, albumId],
+    ]);
+  });
+
+  it('moves a song onto the session\'s album when other plays show it there, without asking MusicBrainz', async () => {
+    const at = (minute: number) => `2017-09-25T17:${String(minute).padStart(2, '0')}:00.000Z`;
+    const play = (n: number, trackName: string, minute: number, releaseName: string) =>
+      record({ trackName, playedTime: at(minute), releaseName, artists: [{ artistName: 'The xx' }] }, n);
+    const { impl, calls } = stub({ recordings: [] });
+    const plan = await buildTidyPlan([
+      play(1, 'Angels', 1, 'Coexist'),
+      play(2, 'Chained', 20, 'Coexist'),
+      play(3, 'Angels', 24, 'Angels - Single'),
+      play(4, 'Fiction', 28, 'Coexist'),
+    ], {
+      fields: parseTidyFields('album-context'),
+      recordingReleases: new MusicBrainzRecordingReleases({ userAgent: AGENT, fetchImpl: impl, ...FAST }),
+    });
+    assert.equal(calls.length, 0);
+    assert.deepEqual(plan.changes.map((c) => [c.uri.split('/').pop(), c.after.releaseName]), [['3', 'Coexist']]);
+  });
+
+  it('leaves a play alone when its song is not known on the session\'s album, or the neighbours disagree', async () => {
+    const at = (minute: number) => `2017-09-25T17:${String(minute).padStart(2, '0')}:00.000Z`;
+    const play = (n: number, trackName: string, minute: number, releaseName: string) =>
+      record({ trackName, playedTime: at(minute), releaseName, artists: [{ artistName: 'The xx' }] }, n);
+    const plan = await buildTidyPlan([
+      // Artist shuffle: Crystalised is from I See You, not xx.
+      play(1, 'Dangerous', 1, 'xx'),
+      play(2, 'Crystalised', 5, 'I See You'),
+      play(3, 'A Violent Noise', 9, 'xx'),
+      // Neighbours from two albums.
+      play(4, 'Night Time', 40, 'I See You'),
+      play(5, 'Angels', 44, 'Angels - Single'),
+      play(6, 'Islands', 48, 'xx'),
+    ], { fields: parseTidyFields('album-context') });
+    assert.equal(plan.changes.length, 0);
   });
 
   it('rejects unknown fields', () => {

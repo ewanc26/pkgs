@@ -13,12 +13,14 @@ import type {
   ArtistLookupEvent,
   MusicBrainzAttemptFailure,
   RecordingLookupEvent,
+  RecordingReleasesEvent,
+  ReleaseTitleEvent,
 } from '@ewanc26/croft-click-core';
 import { formatDuration } from './helpers.js';
 import { log } from './logger.js';
 import { formatLocaleNumber as n } from './platform.js';
 
-type Event = ArtistLookupEvent | RecordingLookupEvent;
+type Event = ArtistLookupEvent | RecordingLookupEvent | ReleaseTitleEvent | RecordingReleasesEvent;
 
 /** Log a progress line at least this often, even when few items moved. */
 const PROGRESS_INTERVAL_MS = 60_000;
@@ -56,6 +58,16 @@ const STEPS: Record<Event['stage'], { title: string; unit: string; progress: str
     title: 'Recordings, one by one',
     unit: 'record(s)',
     progress: 'record(s) looked up',
+  },
+  'recording-releases': {
+    title: 'Albums of songs heard mid-album',
+    unit: 'recording ID(s) whose releases are checked for the album being played',
+    progress: 'recording ID(s) looked up in batches',
+  },
+  'release-titles': {
+    title: 'Album titles',
+    unit: 'release ID(s) whose MusicBrainz title is compared with the album name',
+    progress: 'release ID(s) looked up in batches',
   },
 };
 
