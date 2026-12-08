@@ -7,6 +7,7 @@ import type { PermitWaitInfo } from '@ewanc26/croft-click-core';
 import { log } from './logger.js';
 import { formatDuration } from './helpers.js';
 import { isImportCancelled } from './killswitch.js';
+import { reportWorking } from '@ewanc26/tui/status';
 
 export interface CountdownOptions {
   /** Unix time in milliseconds at which the wait ends. */
@@ -33,6 +34,7 @@ export function sleepWithCountdown(opts: CountdownOptions): Promise<void> {
   const interactive = Boolean(process.stdin.isTTY && process.stdout.isTTY);
   const left = () => Math.max(0, resumeAt - Date.now());
 
+  reportWorking(`${reason}; resuming at ${formatResumeTime(resumeAt)}`);
   const tui = getTui();
   if (tui) {
     log.warn(`⏸️  ${reason}. Resuming at ${formatResumeTime(resumeAt)}.`);
