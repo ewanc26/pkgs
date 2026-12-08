@@ -17,7 +17,8 @@ export enum LogLevel {
   SILENT = 4,
 }
 
-const ANSI = /\x1b\[[0-9;]*m/g;
+/** Colours, and OSC sequences such as links, which a log file has no use for. */
+const ANSI = /\x1b\[[0-9;]*m|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)/g;
 
 export class Logger {
   private stream: fs.WriteStream | null = null;
