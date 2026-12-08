@@ -52,6 +52,7 @@ export async function parseCombinedExports(
   paths: { lastfm?: string, spotify?: string, apple?: string, appleDailyTracks?: string, appleLibrary?: string, appleRawPlays?: boolean, youtube?: string, listenbrainz?: string, matchPrimaryArtist?: boolean },
   config: Config,
   debug = false,
+  opts: { songsOnly?: boolean } = {},
   /**
    * Rewrite artist names before merging (`--canonical-artists`), so the same
    * listen spelled differently by two services ("Tchaikovsky" on Last.fm,
@@ -94,7 +95,7 @@ export async function parseCombinedExports(
 
   if (paths.youtube) {
     log.info('Parsing YouTube Music export...');
-    const youtubeJsonRecords = parseYouTubeMusicJson(paths.youtube);
+    const youtubeJsonRecords = parseYouTubeMusicJson(paths.youtube, { songsOnly: opts.songsOnly });
     youtubeRecords = youtubeJsonRecords.map(r => convertYouTubeMusicToPlayRecord(r, config, debug)).filter((r): r is PlayRecord => r !== null);
   }
 

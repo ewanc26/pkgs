@@ -32,7 +32,8 @@ import {
   type ExistingRecord,
 } from '@ewanc26/croft-click-core';
 import { publishRecords, type PublishProgress, type PermitWaitInfo } from '@ewanc26/croft-click-core';
-import { analyzeLegacyRecords, migrateLegacyRecords } from '@ewanc26/croft-click-core';
+import { analyzeLegacyRecords, migrateLegacyRecords, analyzeArtistNames, applyArtistCleanup } from '@ewanc26/croft-click-core';
+import { downloadCleanupBackup } from './cleanup-backup.js';
 import {
   canWriteRocksky,
   fetchRockskyScrobbles,
@@ -67,6 +68,8 @@ export interface ImportOptions {
   dangerZone?: boolean;
   /** Also write plays as rocksky scrobbles (import, polish), or dedupe them (deduplicate). */
   rocksky?: boolean;
+  /** YouTube: keep only songs from Google's auto-generated "- Topic" channels. */
+  songsOnly?: boolean;
 }
 
 export interface ImportResult {
@@ -227,7 +230,7 @@ export async function runImport(
   appleFiles: File[],
   youtubeFiles: File[],
   listenbrainzFiles: File[],
-  { dryRun, reverseOrder, fresh, enrichFromMusicBrainz, dangerZone, rocksky }: ImportOptions,
+  { dryRun, reverseOrder, fresh, enrichFromMusicBrainz, dangerZone, rocksky, songsOnly }: ImportOptions,
   callbacks: ImportCallbacks,
   /** Number of records to skip when resuming a previous import. */
   startIndex = 0,
@@ -377,6 +380,57 @@ export async function runImport(
       return { success: polishRes.backfilled + polishRes.deleted, errors: polishRes.failed, cancelled: await crossPostTealPlays() };
     }
 
+    // ── Cleanup mode ──────────────────────────────────────────────────────────
+    if (mode === 'cleanup') {
+      onLog('section', '── Clean Up ─────────────────────────────────────────');
+      onLog('info', 'Fetching records via CAR export…');
+      const plan = await analyzeArtistNames(client, sig);
+      onLog('success', `Scanned ${plan.scanned.toLocaleString()} record(s)`);
+
+      if (plan.changes.length === 0) {
+        onLog('success', 'No artist names carry a YouTube channel suffix — nothing to clean.');
+        return { success: 0, errors: 0, cancelled: false };
+      }
+
+      onLog('warn', `Found ${plan.changes.length.toLocaleString()} record(s) whose artist still carries the "- Topic" suffix`);
+      for (const change of plan.changes.slice(0, 3)) {
+        onLog('info', `  • ${change.before} → ${change.after} (${change.value.trackName})`);
+      }
+      if (plan.changes.length > 3) {
+        onLog('info', `  ... and ${(plan.changes.length - 3).toLocaleString()} more`);
+      }
+
+      if (dryRun) {
+        onLog('success', `[DRY RUN] Would rewrite ${plan.changes.length.toLocaleString()} record(s).`);
+        return { success: plan.changes.length, errors: 0, cancelled: false };
+      }
+
+      onLog('info', 'Saving the originals to a download before rewriting…');
+      try {
+        onLog('success', `Originals saved as ${downloadCleanupBackup(plan)}`);
+      } catch (err) {
+        onLog('warn', `Could not save a backup: ${err instanceof Error ? err.message : String(err)}`);
+        onLog('warn', 'Continuing without a local copy of the originals.');
+      }
+
+      onLog('info', 'Rewriting records in place — their keys are kept, so no play is re-dated or duplicated.');
+      const cleanupRes = await applyArtistCleanup(client, plan, {
+        onProgress: (done, total) => {
+          onWaiting(null);
+          onLog('progress', `  Cleaned ${done.toLocaleString()} / ${total.toLocaleString()}…`);
+        },
+        onWait: onWaiting,
+        retryNow,
+        signal: sig,
+      });
+
+      onLog('success', `Cleaned ${cleanupRes.updated.toLocaleString()} artist name(s)`);
+      if (cleanupRes.failed > 0) {
+        onLog('warn', `${cleanupRes.failed.toLocaleString()} record(s) failed — run the cleanup again to retry them.`);
+      }
+      return { success: cleanupRes.updated, errors: cleanupRes.failed, cancelled: false };
+    }
+
     // ── Load records ─────────────────────────────────────────────────────────
     onLog('section', '── Loading Records ─────────────────────────────────');
     let records: PlayRecord[] = [];
@@ -405,7 +459,7 @@ export async function runImport(
       }
 
       if (youtubeFiles.length > 0) {
-        const ytRaw = await parseYouTubeMusicFiles(youtubeFiles);
+        const ytRaw = await parseYouTubeMusicFiles(youtubeFiles, { songsOnly });
         onLog('info', `YouTube Music: ${ytRaw.length.toLocaleString()} plays`);
         youtubeRecords = ytRaw.map(r => convertYouTubeMusicToPlayRecord(r, CLIENT_AGENT)).filter((x): x is PlayRecord => x !== null);
       }
@@ -427,7 +481,7 @@ export async function runImport(
       records = await loadAppleMusic(appleFiles, onLog);
       onLog('success', `Loaded ${records.length.toLocaleString()} Apple Music records`);
     } else if (mode === 'youtube') {
-      const ytRaw = await parseYouTubeMusicFiles(youtubeFiles);
+      const ytRaw = await parseYouTubeMusicFiles(youtubeFiles, { songsOnly });
       records = ytRaw.map((r) => convertYouTubeMusicToPlayRecord(r, CLIENT_AGENT)).filter((x): x is PlayRecord => x !== null);
       onLog('success', `Loaded ${records.length.toLocaleString()} YouTube Music records`);
     } else if (mode === 'listenbrainz') {

@@ -58,7 +58,7 @@ export interface PublishResult {
   cancelled: boolean;
 }
 
-export type ImportMode = 'lastfm' | 'spotify' | 'apple' | 'youtube' | 'listenbrainz' | 'combined' | 'sync' | 'deduplicate' | 'polish';
+export type ImportMode = 'lastfm' | 'spotify' | 'apple' | 'youtube' | 'listenbrainz' | 'combined' | 'sync' | 'deduplicate' | 'polish' | 'cleanup';
 
 export interface SpotifyRecord {
   ts: string;

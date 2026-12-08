@@ -125,6 +125,20 @@ copy of each duplicate cluster (MusicBrainz IDs, ISRC, duration preferred) and
 marks the rest for deletion, then prompts for confirmation before deleting
 anything with `com.atproto.repo.deleteRecord`.
 
+The `cleanup` mode (`--mode cleanup`) repairs YouTube imports made before
+issue #205 was fixed. It fetches your repo via CAR, shows every
+`fm.teal.feed.play` record whose artist still says `<Artist> - Topic`, and
+rewrites those records in place after asking. Record keys are kept, so nothing
+is re-dated or duplicated, and the originals are saved to
+`malachite-cleanup-backup-<timestamp>.json` before anything is written (the web
+app downloads the same file). Imports themselves now strip that suffix and skip
+podcast episodes as they load.
+
+A YouTube import also takes `--songs-only` (or **Songs only** in the web app):
+that keeps just the tracks published through Google's auto-generated
+`<Artist> - Topic` channels, which drops podcasts and other videos on ordinary
+channels — and, unavoidably, music artists uploaded to their own channel.
+
 ## Cross-posting to Rocksky
 
 [Rocksky](https://rocksky.app) reads its own `app.rocksky.scrobble` records

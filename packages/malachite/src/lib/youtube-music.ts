@@ -6,7 +6,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import type { PlayRecord } from '../types.js';
-import type { YouTubeMusicRecord } from '@ewanc26/croft-click-core';
+import type { YouTubeMusicParseOptions, YouTubeMusicRecord } from '@ewanc26/croft-click-core';
 import { parseYouTubeMusicJsonContent, convertYouTubeMusicToPlayRecord as coreConvert } from '@ewanc26/croft-click-core';
 import { VERSION } from '../config.js';
 
@@ -19,7 +19,10 @@ const CLI_AGENT = `malachite/v${VERSION}`;
  * Read YouTube Music JSON export — Node CLI wrapper
  * Supports both single files and directories with multiple JSON files
  */
-export function parseYouTubeMusicJson(filePathOrDir: string): YouTubeMusicRecord[] {
+export function parseYouTubeMusicJson(
+  filePathOrDir: string,
+  opts: YouTubeMusicParseOptions = {}
+): YouTubeMusicRecord[] {
   console.log(`Reading YouTube Music export: ${filePathOrDir}`);
   
   const stats = fs.statSync(filePathOrDir);
@@ -49,8 +52,10 @@ export function parseYouTubeMusicJson(filePathOrDir: string): YouTubeMusicRecord
     allRecords = JSON.parse(fileContent) as YouTubeMusicRecord[];
   }
   
-  const records = parseYouTubeMusicJsonContent(allRecords);
-  console.log(`✓ Parsed ${records.length} track records (filtered non-music/video views)\n`);
+  const records = parseYouTubeMusicJsonContent(allRecords, opts);
+  console.log(
+    `✓ Parsed ${records.length} track records (filtered non-music/video views${opts.songsOnly ? ', kept songs only' : ''})\n`
+  );
   return records;
 }
 

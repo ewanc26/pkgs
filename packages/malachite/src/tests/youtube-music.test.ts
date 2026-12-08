@@ -84,6 +84,54 @@ describe('YouTube Music JSON Parsing', () => {
     assert.strictEqual(records.length, 1);
     assert.strictEqual(records[0].title, 'Watched Track One');
   });
+
+  it('should filter out podcast episodes', () => {
+    const youtubeData = [
+      {
+        header: 'YouTube Music',
+        title: 'Watched Track One',
+        subtitles: [{ name: 'Artist One - Topic' }],
+        time: '2021-06-15T20:00:00Z'
+      },
+      {
+        header: 'YouTube Music',
+        title: 'Watched Episode 12',
+        subtitles: [{ name: 'WVFRM Podcast' }],
+        time: '2021-06-15T20:05:00Z'
+      }
+    ];
+
+    const filePath = path.join(tempDir, 'watch-history.json');
+    fs.writeFileSync(filePath, JSON.stringify(youtubeData));
+
+    const records = parseYouTubeMusicJson(filePath);
+    assert.strictEqual(records.length, 1);
+    assert.strictEqual(records[0].title, 'Watched Track One');
+  });
+
+  it('should keep only Topic channels when songs-only is requested', () => {
+    const youtubeData = [
+      {
+        header: 'YouTube Music',
+        title: 'Watched Track One',
+        subtitles: [{ name: 'Artist One - Topic' }],
+        time: '2021-06-15T20:00:00Z'
+      },
+      {
+        header: 'YouTube Music',
+        title: 'Watched The News',
+        subtitles: [{ name: 'Telex.hu' }],
+        time: '2021-06-15T20:05:00Z'
+      }
+    ];
+
+    const filePath = path.join(tempDir, 'watch-history.json');
+    fs.writeFileSync(filePath, JSON.stringify(youtubeData));
+
+    const records = parseYouTubeMusicJson(filePath, { songsOnly: true });
+    assert.strictEqual(records.length, 1);
+    assert.strictEqual(records[0].subtitles![0].name, 'Artist One - Topic');
+  });
 });
 
 describe('YouTube Music Record Conversion', () => {
@@ -104,5 +152,29 @@ describe('YouTube Music Record Conversion', () => {
     assert.strictEqual(playRecord.playedTime, '2021-06-15T20:00:00.000Z');
     assert.strictEqual(playRecord.musicServiceUri, 'https://music.youtube.com/');
     assert.strictEqual(playRecord.originUri, 'https://music.youtube.com/watch?v=123');
+  });
+
+  it('should strip YouTube\'s "- Topic" channel suffix', () => {
+    const topicChannel = convertYouTubeMusicToPlayRecord(
+      {
+        header: 'YouTube Music',
+        title: 'Watched Half Alive',
+        subtitles: [{ name: 'mgk - Topic' }],
+        time: '2021-06-15T20:00:00Z'
+      },
+      mockConfig
+    );
+    assert.strictEqual(topicChannel?.artists?.[0]?.artistName, 'mgk');
+
+    const ownChannel = convertYouTubeMusicToPlayRecord(
+      {
+        header: 'YouTube Music',
+        title: 'Watched Their Song',
+        subtitles: [{ name: 'LeetStreet Boys' }],
+        time: '2021-06-15T20:00:00Z'
+      },
+      mockConfig
+    );
+    assert.strictEqual(ownChannel?.artists?.[0]?.artistName, 'LeetStreet Boys');
   });
 });

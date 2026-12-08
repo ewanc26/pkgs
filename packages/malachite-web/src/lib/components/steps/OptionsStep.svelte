@@ -11,6 +11,7 @@
     enrichFromMusicBrainz = $bindable(false),
     dangerZone = $bindable(false),
     rocksky = $bindable(false),
+    songsOnly = $bindable(false),
     onstartimport,
     onback,
   }: {
@@ -21,18 +22,19 @@
     enrichFromMusicBrainz: boolean;
     dangerZone: boolean;
     rocksky: boolean;
+    songsOnly: boolean;
     onstartimport: () => void;
     onback: () => void;
   } = $props();
 
   // Imports ask the same preview-or-publish question as every tool; the
   // maintenance modes change existing records, so they keep a dry-run switch.
-  const imports = $derived(mode !== 'deduplicate' && mode !== 'polish');
+  const imports = $derived(mode !== 'deduplicate' && mode !== 'polish' && mode !== 'cleanup');
 </script>
 
 <StepCard
   eyebrow="Options"
-  title={mode === 'deduplicate' ? 'Deduplication options' : mode === 'polish' ? 'Polish options' : 'Import options'}
+  title={mode === 'deduplicate' ? 'Deduplication options' : mode === 'polish' ? 'Polish options' : mode === 'cleanup' ? 'Cleanup options' : 'Import options'}
   {onback}
 >
 
@@ -40,6 +42,12 @@
     <div class="alert alert-info polish-note">
       Polish migrates legacy <code>fm.teal.alpha.feed.play</code> scrobbles into the production
       <code>fm.teal.feed.play</code> collection, then removes the legacy copies. No files needed.
+    </div>
+  {:else if mode === 'cleanup'}
+    <div class="alert alert-info polish-note">
+      Cleanup rewrites <code>fm.teal.feed.play</code> records whose artist still carries YouTube's
+      <code> - Topic</code> channel suffix, keeping each record's key. Your originals are downloaded
+      before anything is rewritten. No files needed.
     </div>
   {/if}
 
@@ -58,7 +66,7 @@
     <div class="option-row">
       <div class="option-info">
         <span class="option-name">Dry run</span>
-        <span class="option-desc">{mode === 'deduplicate' ? 'Preview duplicates that would be removed without making changes' : mode === 'polish' ? 'Preview the migration without making changes' : 'Preview what would be imported without making changes'}</span>
+        <span class="option-desc">{mode === 'deduplicate' ? 'Preview duplicates that would be removed without making changes' : mode === 'polish' ? 'Preview the migration without making changes' : mode === 'cleanup' ? 'Preview the artist names that would be fixed without changing anything' : 'Preview what would be imported without making changes'}</span>
       </div>
       <button
         class="toggle"
@@ -73,6 +81,7 @@
     </div>
     {/if}
 
+    {#if mode !== 'cleanup'}
     <div class="option-row">
       <div class="option-info">
         <span class="option-name">{mode === 'deduplicate' ? 'Include Rocksky scrobbles' : 'Cross-post to Rocksky'}</span>
@@ -96,8 +105,31 @@
         <span class="toggle-thumb"></span>
       </button>
     </div>
+    {/if}
 
-    {#if mode !== 'deduplicate' && mode !== 'polish'}
+    {#if imports}
+      {#if mode === 'youtube' || mode === 'combined'}
+        <div class="option-row">
+          <div class="option-info">
+            <span class="option-name">Songs only</span>
+            <span class="option-desc">
+              Keep only songs from YouTube's auto-generated <code>"- Topic"</code> channels. Drops
+              podcasts and other videos, but also music artists uploaded to their own channel.
+            </span>
+          </div>
+          <button
+            class="toggle"
+            class:on={songsOnly}
+            onclick={() => (songsOnly = !songsOnly)}
+            type="button"
+            aria-label="Toggle songs only"
+            aria-pressed={songsOnly}
+          >
+            <span class="toggle-thumb"></span>
+          </button>
+        </div>
+      {/if}
+
       <div class="option-row">
         <div class="option-info">
           <span class="option-name">Reverse order</span>
@@ -187,6 +219,8 @@
       {dryRun ? 'Preview duplicates' : 'Start deduplication'}
     {:else if mode === 'polish'}
       {dryRun ? 'Preview polish' : 'Start polish'}
+    {:else if mode === 'cleanup'}
+      {dryRun ? 'Preview cleanup' : 'Start cleanup'}
     {:else}
       {dryRun ? 'Preview import' : 'Start import'}
     {/if}

@@ -2,13 +2,16 @@
  * YouTube Music JSON — web layer.
  * Re-exports the shared core logic and adds a browser File API loader.
  */
-import type { YouTubeMusicRecord } from '@ewanc26/croft-click-core';
+import type { YouTubeMusicParseOptions, YouTubeMusicRecord } from '@ewanc26/croft-click-core';
 import { parseYouTubeMusicJsonContent, convertYouTubeMusicToPlayRecord } from '@ewanc26/croft-click-core';
 
 export { parseYouTubeMusicJsonContent, convertYouTubeMusicToPlayRecord };
 
 /** Read one or more browser File objects and parse them as YouTube Music JSON exports. */
-export async function parseYouTubeMusicFiles(files: File[]): Promise<YouTubeMusicRecord[]> {
+export async function parseYouTubeMusicFiles(
+  files: File[],
+  opts: YouTubeMusicParseOptions = {}
+): Promise<YouTubeMusicRecord[]> {
   let all: YouTubeMusicRecord[] = [];
   for (const file of files) {
     try {
@@ -18,5 +21,5 @@ export async function parseYouTubeMusicFiles(files: File[]): Promise<YouTubeMusi
       console.warn('Could not parse file as YouTube Music JSON:', file.name);
     }
   }
-  return parseYouTubeMusicJsonContent(all);
+  return parseYouTubeMusicJsonContent(all, opts);
 }

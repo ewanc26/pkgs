@@ -12,6 +12,9 @@ dist
 .svelte-kit
 target
 
+# Cleanup backups contain your listening history
+malachite-cleanup-backup-*.json
+
 # Env
 .env
 .env.*

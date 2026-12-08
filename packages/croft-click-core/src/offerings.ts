@@ -25,6 +25,7 @@ export const MALACHITE_MODES: readonly Offering<ImportMode>[] = [
   { value: 'sync', group: 'Import', label: 'Sync', hint: 'Import only records not already in Teal' },
   { value: 'deduplicate', group: 'Maintenance', label: 'Deduplicate', hint: 'Find and remove duplicate records, after showing the plan' },
   { value: 'polish', group: 'Maintenance', label: 'Polish', hint: 'Migrate legacy fm.teal.alpha scrobbles to fm.teal.feed.play' },
+  { value: 'cleanup', group: 'Maintenance', label: 'Clean up', hint: 'Fix artist names YouTube left with a "- Topic" suffix' },
 ];
 
 /** The files each mode reads. */
@@ -35,6 +36,6 @@ export function malachiteModeNeeds(mode: ImportMode | null) {
     apple: mode === 'apple' || mode === 'combined',
     youtube: mode === 'youtube' || mode === 'combined',
     listenbrainz: mode === 'listenbrainz' || mode === 'combined',
-    files: mode !== 'deduplicate' && mode !== 'polish',
+    files: mode !== 'deduplicate' && mode !== 'polish' && mode !== 'cleanup',
   };
 }

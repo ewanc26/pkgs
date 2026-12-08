@@ -33,11 +33,13 @@
 
   const isDedup = $derived(mode === 'deduplicate');
   const isPolish = $derived(mode === 'polish');
+  const isCleanup = $derived(mode === 'cleanup');
 
   // Human-readable verb for the current mode.
   const verb = $derived(
     mode === 'deduplicate' ? 'Deduplicating'
     : mode === 'polish'    ? 'Polishing'
+    : mode === 'cleanup'   ? 'Cleaning up'
     : mode === 'sync'      ? 'Syncing'
     : 'Importing'
   );
@@ -59,12 +61,14 @@
   const doneDetail = $derived(
     isDedup ? `${n} duplicate(s) ${dryRun ? 'would be removed' : 'removed'}.`
     : isPolish ? `${n} legacy scrobble(s) ${dryRun ? 'would be migrated' : 'migrated'}.`
+    : isCleanup ? `${n} artist name(s) ${dryRun ? 'would be fixed' : 'fixed'}.`
     : dryRun ? `${n} record(s) would be imported.`
     : `${n} record(s) published successfully.`,
   );
   const stoppedDetail = $derived(
     isDedup ? `${n} duplicate(s) removed before stopping.`
     : isPolish ? `${n} legacy scrobble(s) migrated before stopping.`
+    : isCleanup ? `${n} artist name(s) fixed before stopping.`
     : `${n} record(s) published before stopping.`,
   );
 </script>

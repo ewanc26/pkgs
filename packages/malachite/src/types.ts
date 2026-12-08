@@ -72,6 +72,8 @@ export interface CommandLineArgs {
   /** Publish even when MusicBrainz couldn't be asked about some artist names. */
   'allow-musicbrainz-gaps'?: boolean;
   'youtube-input'?: string;
+  /** YouTube-only: drop everything outside Google's auto-generated music channels. */
+  'songs-only'?: boolean;
   'listenbrainz-input'?: string;
 
   // Fetch Last.fm scrobbles directly from the API instead of --input.
