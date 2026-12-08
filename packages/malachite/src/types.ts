@@ -113,6 +113,7 @@ export interface CommandLineArgs {
   'tidy-fields'?: string;
   /** Tidy: also update records whose only change is an artist MBID. */
   'tidy-artist-mbids'?: boolean;
+  'fill-artists'?: boolean;
   /** Tracks per batched MusicBrainz recording search (default 5). */
   'musicbrainz-batch-size'?: number;
   'recording-lookup'?: string;

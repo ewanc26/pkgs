@@ -80,6 +80,12 @@ export interface TidyOptions {
    * site doesn't show. Artist MBIDs still ride along with any other change.
    */
   artistMbidOnly?: boolean;
+  /**
+   * Fill in artists for records that have none (`--fill-artists`). Runs before
+   * the spelling and MBID steps, so the names it adds are canonicalised and
+   * looked up like any other.
+   */
+  artistFiller?: (values: PlayRecord[]) => Promise<PlayRecord[]>;
   artistResolver?: MusicBrainzArtistResolver;
   recordingClient?: RecordingLookupClient;
   /** Each MusicBrainz step: artist batches and pass, then recording batches and pass. */
@@ -128,6 +134,10 @@ export async function buildTidyPlan(records: TidyRecord[], opts: TidyOptions): P
       const releaseName = stripReleaseSuffix(value.releaseName);
       return releaseName === value.releaseName ? value : { ...value, releaseName };
     });
+  }
+
+  if (opts.fields.has('artists') && opts.artistFiller) {
+    values = await opts.artistFiller(values);
   }
 
   if (opts.fields.has('artists') && opts.artistResolver) {
