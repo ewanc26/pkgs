@@ -120,6 +120,7 @@ export const spec: CliSpec = {
     { name: 'apple-artist-overrides', type: 'string', value: 'file', group: APPLE, description: 'JSON list of artists for Apple plays nothing else attributes: [{"title", "album"?, "artist"}]' },
     { name: 'tidy-fields', type: 'string', value: 'list', group: DELETE, description: 'Fixes tidy plans, comma-separated (default: artists,albums,mbids)' },
     { name: 'tidy-artist-mbids', type: 'boolean', group: DELETE, description: 'With tidy, also update records whose only change would be an added artist MBID (off by default: a write per record for a field sites rarely show)' },
+    { name: 'fill-artists', type: 'boolean', group: DELETE, description: 'With tidy, look up artists for records that have none (MusicBrainz, one request a second, as --enrich does on import)' },
     { name: 'musicbrainz-batch-size', type: 'string', value: 'n', group: APPLE, description: 'Tracks per batched MusicBrainz recording search for tidy and --enrich (default 5, max 25); bigger is faster unless many of your tracks have lots of versions' },
     { name: 'recording-lookup', type: 'string', value: 'service', group: APPLE, description: 'Where tidy and --enrich look up recordings: musicbrainz (default) or listenbrainz, the ListenBrainz MBID mapper (50 tracks a request; plays with no artist still go to MusicBrainz)' },
     { name: 'listenbrainz-token', type: 'string', value: 'token', group: APPLE, description: 'ListenBrainz user token for --recording-lookup listenbrainz (or LISTENBRAINZ_TOKEN); free at https://listenbrainz.org/settings/' },
@@ -227,6 +228,7 @@ export function toArgs(values: CliValues): CommandLineArgs {
     'match-primary-artist': bool('match-primary-artist'),
     'tidy-fields': str('tidy-fields'),
     'tidy-artist-mbids': bool('tidy-artist-mbids'),
+    'fill-artists': bool('fill-artists'),
     'unresolved-apple': unresolvedApple,
     'allow-unresolved-apple': unresolvedApple === 'allow',
     'youtube-input': str('youtube-input'),
@@ -472,6 +474,40 @@ let musicBrainzUnansweredNames = 0;
  * Rewrite artists to their MusicBrainz names, logging each lookup step.
  * `compareOnly`: the names are only used for comparison, not published.
  */
+/** `--fill-artists`: MusicBrainz lookups for records with no artist, as `--enrich` does on import. */
+async function fillMissingArtists(
+  values: PlayRecord[],
+  args: CommandLineArgs,
+  recordingClient: RecordingLookupClient,
+  reporter: ReturnType<typeof createMusicBrainzReporter>,
+): Promise<PlayRecord[]> {
+  const gaps = values.filter(value => !value.artists?.length).length;
+  if (gaps === 0) {
+    log.info('Every record already has an artist — nothing to look up.');
+    return values;
+  }
+  log.section('Filling Missing Artists');
+  log.info(
+    `Looking up ${formatLocaleNumber(gaps)} record(s) with no artist. ` +
+    `MusicBrainz allows one request per second, so this will take a while.`
+  );
+  const result = await enrichWithMusicBrainz(values, {
+    userAgent: `malachite/v${VERSION} ( https://github.com/ewanc26/pkgs )`,
+    matchCache: createMusicBrainzCache(getMalachiteCacheDir()),
+    recordingBatchSize: args['musicbrainz-batch-size'],
+    recordingClient,
+    // Records still without an artist are left as they are, not dropped.
+    allowUnresolvedApple: true,
+    onAttemptFailed: reporter.onAttemptFailed,
+    onMusicBrainzEvent: reporter.onEvent,
+    onAppleCatalogProgress: reporter.onAppleCatalog,
+    appleCatalogCache: createAppleCatalogCache(getMalachiteCacheDir()),
+    appleCatalogStorefronts: appleStorefronts(args),
+  });
+  log.success(`Filled in ${formatLocaleNumber(result.enriched)} artist name(s)`);
+  return result.records;
+}
+
 async function canonicalizeWithLog(
   records: PlayRecord[],
   resolver: MusicBrainzArtistResolver,
@@ -702,6 +738,9 @@ async function main({ values }: { values: CliValues }): Promise<void> {
       const plan = await buildTidyPlan(existing, {
         fields,
         artistMbidOnly: args['tidy-artist-mbids'] ?? false,
+        artistFiller: args['fill-artists']
+          ? (values) => fillMissingArtists(values, args, recordingClient, musicBrainzReporter)
+          : undefined,
         artistResolver: createArtistResolver(args),
         recordingClient,
         onEvent: musicBrainzReporter.onEvent,

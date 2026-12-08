@@ -123,6 +123,33 @@ describe('tidy plan', () => {
     assert.equal(plan.changes[0].after.artists?.[0].artistName, 'Чайковский');
   });
 
+  it('fills missing artists before the spelling step, and only when asked', async () => {
+    const gap = record({ artists: undefined }, 1);
+    const named = record({ artists: [{ artistName: 'Tchaikovsky' }] }, 2);
+    const seen: number[] = [];
+    const filler = async (values: PlayRecord[]) => {
+      seen.push(values.length);
+      return values.map((value) => (value.artists?.length ? value : { ...value, artists: [{ artistName: 'Filled Artist' }] }));
+    };
+
+    const plan = await buildTidyPlan([gap, named], {
+      fields: parseTidyFields('artists'),
+      artistFiller: filler,
+    });
+    assert.deepEqual(seen, [2]);
+    assert.equal(plan.changes.length, 1);
+    assert.equal(plan.changes[0].uri, gap.uri);
+    assert.equal(plan.changes[0].after.artists?.[0].artistName, 'Filled Artist');
+
+    // Without the artists field, the filler is not run at all.
+    const untouched = await buildTidyPlan([gap], {
+      fields: parseTidyFields('albums'),
+      artistFiller: filler,
+    });
+    assert.deepEqual(seen, [2]);
+    assert.equal(untouched.changes.length, 0);
+  });
+
   it('skips records whose only change is an artist MBID unless asked', async () => {
     const artistSearch = { artists: [{ id: '22222222-2222-2222-2222-222222222222', name: 'passmurny' }], count: 1 };
     const run = async (artistMbidOnly: boolean, releaseName?: string) => {
