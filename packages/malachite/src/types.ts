@@ -49,6 +49,8 @@ export interface CommandLineArgs {
   'apple-input'?: string;
   'apple-daily-tracks'?: string;
   'apple-library'?: string;
+  /** Keep every Apple Music playback segment instead of one play per listen. */
+  'apple-raw-plays'?: boolean;
   enrich?: boolean;
   /**
    * Publish Apple Music plays that still have no artist after enrichment.
@@ -56,6 +58,19 @@ export interface CommandLineArgs {
    * than filling your scrobbles with unattributed plays.
    */
   'allow-unresolved-apple'?: boolean;
+  /**
+   * Apple Music plays still without an artist: stop the import (default),
+   * skip them (saved to the logs directory), or allow them unattributed.
+   */
+  'unresolved-apple'?: UnresolvedAppleAction;
+  /** JSON file of hand-written artists for unattributed Apple Music plays. */
+  'apple-artist-overrides'?: string;
+  /** JSON file of artist spellings to keep, pin to an MBID or rename (tidy, --canonical-artists). */
+  'artist-overrides'?: string;
+  /** Rewrite artist names to their MusicBrainz names before comparing and publishing. */
+  'canonical-artists'?: boolean;
+  /** Publish even when MusicBrainz couldn't be asked about some artist names. */
+  'allow-musicbrainz-gaps'?: boolean;
   'youtube-input'?: string;
   /** YouTube-only: drop everything outside Google's auto-generated music channels. */
   'songs-only'?: boolean;
@@ -87,6 +102,21 @@ export interface CommandLineArgs {
   'dedup-window'?: number;
   /** Also write plays as rocksky scrobbles (import, polish), or dedupe them (deduplicate). */
   rocksky?: boolean;
+  /**
+   * Deduplicate and combined: match "A feat. B" with "A". Opt-in for now;
+   * probably the right default (the existing-record check already does it).
+   */
+  'match-primary-artist'?: boolean;
+  /** Apple catalogue storefronts to search with --enrich, comma-separated (e.g. "ru,am"). */
+  'apple-storefront'?: string;
+  /** Tidy: which fixes to plan, comma-separated (artists, albums, mbids). */
+  'tidy-fields'?: string;
+  /** Tidy: also update records whose only change is an artist MBID. */
+  'tidy-artist-mbids'?: boolean;
+  /** Tracks per batched MusicBrainz recording search (default 5). */
+  'musicbrainz-batch-size'?: number;
+  'recording-lookup'?: string;
+  'listenbrainz-token'?: string;
   'clear-cache'?: boolean;
   'clear-all-caches'?: boolean;
   'clear-credentials'?: boolean;
@@ -135,3 +165,5 @@ export interface Config {
 
   RECORD_TYPE: string;
 }
+
+export type UnresolvedAppleAction = 'stop' | 'skip' | 'allow';

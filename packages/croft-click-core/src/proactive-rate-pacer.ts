@@ -33,24 +33,27 @@ export interface RateWindow {
 }
 
 /**
- * Bluesky's standard per-DID repository write budgets. A CREATE costs three
- * points, so both windows apply to a history import at the same time.
+ * Bluesky's standard per-DID repository write budgets, shared by every write:
+ * a CREATE costs three points and an UPDATE two (a DELETE one), so both
+ * windows apply to a history import or a tidy run at the same time.
  *
  * Other PDS providers may use different limits. We therefore infer the paired
  * daily window only when the server-advertised policy exactly matches one of
  * these standard write windows and the caller's points-per-record cost is
- * consistent with a CREATE bucket.
+ * consistent with a CREATE or UPDATE bucket. A DELETE's single point can't be
+ * told apart from a request-counted bucket, so deletes are not inferred.
  */
 const STANDARD_REPO_WRITE_WINDOWS = [
   { limit: 5_000, windowSeconds: 3_600 },
   { limit: 35_000, windowSeconds: 86_400 },
 ] as const;
 
-const CREATE_POINTS_PER_RECORD = 3;
-const CREATE_COST_TOLERANCE = 0.25;
+/** CREATE and UPDATE costs in the standard write buckets. */
+const WRITE_POINTS_PER_RECORD = [3, 2] as const;
+const WRITE_COST_TOLERANCE = 0.25;
 
 /**
- * Return the tightest pacing window that applies to a repository CREATE.
+ * Return the tightest pacing window that applies to a repository CREATE or UPDATE.
  *
  * Rate-limit responses commonly expose only the currently relevant window.
  * For Bluesky's standard write policy that is not enough for a long import:
@@ -77,13 +80,14 @@ export function getEffectiveRepoWriteWindow(
     inferred: false,
   };
 
-  const looksLikeCreateBucket =
-    Math.abs(pointsPerRecord - CREATE_POINTS_PER_RECORD) <= CREATE_COST_TOLERANCE;
+  const looksLikeWriteBucket = WRITE_POINTS_PER_RECORD.some(
+    (cost) => Math.abs(pointsPerRecord - cost) <= WRITE_COST_TOLERANCE,
+  );
   const matchesStandardWriteWindow = STANDARD_REPO_WRITE_WINDOWS.some(
     (window) => window.limit === serverLimit && window.windowSeconds === windowSeconds,
   );
 
-  if (!looksLikeCreateBucket || !matchesStandardWriteWindow) return current;
+  if (!looksLikeWriteBucket || !matchesStandardWriteWindow) return current;
 
   let tightest = current;
   for (const window of STANDARD_REPO_WRITE_WINDOWS) {

@@ -44,7 +44,7 @@ export function normalizeMusicBrainzId(value: string | undefined | null): string
  * a caller forgets to run enrichment.
  *
  * `allowUnresolvedApple` is the explicit opt-out for callers whose user asked
- * for an incomplete import anyway (CLI `--allow-unresolved-apple`). It stays
+ * for an incomplete import anyway (CLI `--unresolved-apple allow`). It stays
  * opt-in so no other path can weaken the invariant by accident.
  */
 export function sanitizePlayRecordMusicBrainzIds(

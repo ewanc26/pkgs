@@ -48,12 +48,18 @@ function displayMergeStats(stats: MergeStats, merged: PlayRecord[]): void {
 /**
  * Parse and merge exports from any combination of supported sources.
  */
-export function parseCombinedExports(
-  paths: { lastfm?: string, spotify?: string, apple?: string, appleDailyTracks?: string, appleLibrary?: string, youtube?: string, listenbrainz?: string },
+export async function parseCombinedExports(
+  paths: { lastfm?: string, spotify?: string, apple?: string, appleDailyTracks?: string, appleLibrary?: string, appleRawPlays?: boolean, youtube?: string, listenbrainz?: string, matchPrimaryArtist?: boolean },
   config: Config,
   debug = false,
-  opts: { songsOnly?: boolean } = {}
-): PlayRecord[] {
+  opts: { songsOnly?: boolean } = {},
+  /**
+   * Rewrite artist names before merging (`--canonical-artists`), so the same
+   * listen spelled differently by two services ("Tchaikovsky" on Last.fm,
+   * "Чайковский" on Apple) is merged rather than imported twice.
+   */
+  canonicalize?: (records: PlayRecord[]) => Promise<PlayRecord[]>
+): Promise<PlayRecord[]> {
   log.section('Combined Import Mode');
   log.blank();
 
@@ -77,12 +83,13 @@ export function parseCombinedExports(
 
   if (paths.apple) {
     log.info('Parsing Apple Music export...');
-    const appleCsvRecords = paths.appleLibrary
-      ? applyAppleLibrary(parseAppleMusicCsv(paths.apple), paths.appleLibrary)
-      : parseAppleMusicCsv(paths.apple);
     const appleArtists = paths.appleDailyTracks
       ? parseAppleMusicDailyTracksCsv(paths.appleDailyTracks)
       : undefined;
+    const parsedApple = parseAppleMusicCsv(paths.apple, { rawPlays: paths.appleRawPlays });
+    const appleCsvRecords = paths.appleLibrary
+      ? applyAppleLibrary(parsedApple, paths.appleLibrary, appleArtists)
+      : parsedApple;
     appleRecords = convertAppleMusicRecords(appleCsvRecords, appleArtists);
   }
 
@@ -98,10 +105,24 @@ export function parseCombinedExports(
     listenbrainzRecords = listenbrainzJsonRecords.map(r => convertListenBrainzToPlayRecord(r, config, debug)).filter((r): r is PlayRecord => r !== null);
   }
 
+  if (canonicalize) {
+    const sources = [lastfmRecords, spotifyRecords, appleRecords, youtubeRecords, listenbrainzRecords];
+    const canonical = await canonicalize(sources.flat());
+    let offset = 0;
+    [lastfmRecords, spotifyRecords, appleRecords, youtubeRecords, listenbrainzRecords] = sources.map((source) => {
+      const slice = canonical.slice(offset, offset + source.length);
+      offset += source.length;
+      return slice;
+    });
+  }
+
   log.info('Merging all exports...');
   log.blank();
 
-  const { merged, stats } = mergePlayRecords(lastfmRecords, spotifyRecords, appleRecords, youtubeRecords, listenbrainzRecords);
+  const { merged, stats } = mergePlayRecords(
+    lastfmRecords, spotifyRecords, appleRecords, youtubeRecords, listenbrainzRecords, undefined,
+    { matchPrimaryArtist: paths.matchPrimaryArtist },
+  );
 
   displayMergeStats(stats, merged);
 

@@ -3,7 +3,7 @@
  */
 
 import type { PlayRecord } from './types.js';
-import { canonicalizeTimestamp, normalizeString, playRecordKey } from './normalize.js';
+import { canonicalizeTimestamp, normalizeString, playRecordKey, primaryArtistKey } from './normalize.js';
 
 // ─── internal helpers ─────────────────────────────────────────────────────────
 
@@ -67,11 +67,13 @@ function normOrRaw(value: string | undefined): string {
   return normalizeString(raw) || raw.trim().toLowerCase();
 }
 
-export function toNorm(r: PlayRecord, source: Source): NormalizedRecord {
+export function toNorm(r: PlayRecord, source: Source, matchPrimaryArtist = false): NormalizedRecord {
   return {
     original: r,
     normalizedTrack: normOrRaw(r.trackName),
-    normalizedArtist: normOrRaw(r.artists?.[0]?.artistName),
+    // With matchPrimaryArtist, "A feat. B" from one source meets "A" from
+    // another, as the import's existing-record checks already do.
+    normalizedArtist: (matchPrimaryArtist && primaryArtistKey(r)) || normOrRaw(r.artists?.[0]?.artistName),
     timestamp: new Date(canonicalizeTimestamp(r.playedTime)).getTime(),
     source,
   };
@@ -138,14 +140,26 @@ export function mergePlayRecords(
   appleRecords: PlayRecord[] = [],
   youtubeRecords: PlayRecord[] = [],
   listenbrainzRecords: PlayRecord[] = [],
-  windowMs: number = CROSS_SOURCE_WINDOW_MS
+  windowMs: number = CROSS_SOURCE_WINDOW_MS,
+  opts: {
+    /**
+     * Match sources by the primary artist ("A feat. B" ↔ "A").
+     *
+     * TODO: probably the right default. Off for now only so existing merges
+     * don't change under people; the import's existing-record checks
+     * (filterNewRecords) already match this way, so merging by the full credit
+     * is the odd one out. Make this the default and drop the option.
+     */
+    matchPrimaryArtist?: boolean;
+  } = {}
 ): { merged: PlayRecord[]; stats: MergeStats } {
+  const primary = opts.matchPrimaryArtist ?? false;
   const all = [
-    ...lastfmRecords.map((r) => toNorm(r, 'lastfm')),
-    ...spotifyRecords.map((r) => toNorm(r, 'spotify')),
-    ...appleRecords.map((r) => toNorm(r, 'apple')),
-    ...youtubeRecords.map((r) => toNorm(r, 'youtube')),
-    ...listenbrainzRecords.map((r) => toNorm(r, 'listenbrainz')),
+    ...lastfmRecords.map((r) => toNorm(r, 'lastfm', primary)),
+    ...spotifyRecords.map((r) => toNorm(r, 'spotify', primary)),
+    ...appleRecords.map((r) => toNorm(r, 'apple', primary)),
+    ...youtubeRecords.map((r) => toNorm(r, 'youtube', primary)),
+    ...listenbrainzRecords.map((r) => toNorm(r, 'listenbrainz', primary)),
   ].sort((a, b) => a.timestamp - b.timestamp);
 
   const entries: MergeEntry[] = [];

@@ -1,0 +1,257 @@
+import { describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+import { MusicBrainzArtistResolver, MusicBrainzClient, stripReleaseSuffix } from '@ewanc26/croft-click-core';
+import type { PlayRecord } from '@ewanc26/croft-click-core';
+import { applyTidyPlan, buildTidyPlan, parseTidyFields } from '../lib/tidy.js';
+
+const AGENT = 'malachite-test/0 ( https://example.invalid )';
+const FAST = { retryDelayMs: 0, requestIntervalMs: 0 };
+
+const record = (over: Partial<PlayRecord>, n = 1) => ({
+  uri: `at://did:plc:x/fm.teal.feed.play/${n}`,
+  cid: `c${n}`,
+  value: {
+    $type: 'fm.teal.feed.play',
+    trackName: 'Щелкунчик',
+    playedTime: '2024-03-10T12:00:00.000Z',
+    submissionClientAgent: 'test',
+    musicServiceUri: 'https://www.last.fm/',
+    artists: [{ artistName: 'passmurny' }],
+    ...over,
+  } as PlayRecord,
+});
+
+const recording = (releaseTitle: string) => ({
+  recordings: [{
+    id: '11111111-2222-3333-4444-555555555555',
+    score: 100,
+    title: 'Щелкунчик',
+    'artist-credit': [{ name: 'passmurny', artist: { id: 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee', name: 'passmurny' } }],
+    releases: [{ id: '99999999-8888-7777-6666-555555555555', title: releaseTitle }],
+  }],
+});
+
+function stub(body: unknown) {
+  const calls: string[] = [];
+  const impl = (async (url: string | URL) => {
+    calls.push(String(url));
+    return { ok: true, status: 200, json: async () => body } as unknown as Response;
+  }) as unknown as typeof fetch;
+  return { impl, calls };
+}
+
+describe('stripReleaseSuffix', () => {
+  it('drops Apple suffixes and keeps everything else', () => {
+    assert.equal(stripReleaseSuffix('Щелкунчик - Single'), 'Щелкунчик');
+    assert.equal(stripReleaseSuffix('Blame – EP'), 'Blame');
+    assert.equal(stripReleaseSuffix('Single'), 'Single');
+    assert.equal(stripReleaseSuffix('Singles - Live'), 'Singles - Live');
+  });
+});
+
+describe('tidy plan', () => {
+  it('strips album suffixes without any network access', async () => {
+    const plan = await buildTidyPlan(
+      [record({ releaseName: 'Щелкунчик - Single' }, 1), record({ releaseName: 'Щелкунчик' }, 2)],
+      { fields: parseTidyFields('albums') },
+    );
+    assert.equal(plan.changes.length, 1);
+    assert.deepEqual(plan.changes[0].fields, ['releaseName']);
+    assert.equal(plan.changes[0].after.releaseName, 'Щелкунчик');
+  });
+
+  it('adds MBIDs, but a release MBID only for the record\'s own album', async () => {
+    const own = stub(recording('Щелкунчик'));
+    const ownPlan = await buildTidyPlan([record({ releaseName: 'Щелкунчик - Single' })], {
+      fields: parseTidyFields('albums,mbids'),
+      recordingClient: new MusicBrainzClient({ userAgent: AGENT, fetchImpl: own.impl, ...FAST }),
+    });
+    assert.deepEqual(ownPlan.changes[0].fields, ['releaseName', 'recordingMbId', 'releaseMbId']);
+    assert.equal(own.calls.length, 1);
+
+    const other = stub(recording('Best Of Everything'));
+    const otherPlan = await buildTidyPlan([record({ releaseName: 'Щелкунчик' })], {
+      fields: parseTidyFields('mbids'),
+      recordingClient: new MusicBrainzClient({ userAgent: AGENT, fetchImpl: other.impl, ...FAST }),
+    });
+    assert.deepEqual(otherPlan.changes[0].fields, ['recordingMbId']);
+  });
+
+  it('looks each distinct track up once', async () => {
+    const { impl, calls } = stub(recording('Щелкунчик'));
+    const plan = await buildTidyPlan(
+      [record({ releaseName: 'Щелкунчик' }, 1), record({ releaseName: 'Щелкунчик', playedTime: '2024-03-11T00:00:00.000Z' }, 2)],
+      {
+        fields: parseTidyFields('mbids'),
+        recordingClient: new MusicBrainzClient({ userAgent: AGENT, fetchImpl: impl, ...FAST }),
+      },
+    );
+    assert.equal(calls.length, 1);
+    assert.equal(plan.changes.length, 2);
+  });
+
+  it('picks the release named like the record\'s album, not the first one', async () => {
+    const body = recording('Best Of Everything');
+    body.recordings[0].releases.push({ id: '12121212-3434-5656-7878-909090909090', title: 'Щелкунчик - Single' });
+    const { impl } = stub(body);
+    const plan = await buildTidyPlan([record({ releaseName: 'Щелкунчик' })], {
+      fields: parseTidyFields('mbids'),
+      recordingClient: new MusicBrainzClient({ userAgent: AGENT, fetchImpl: impl, ...FAST }),
+    });
+    assert.equal(plan.changes[0].after.releaseMbId, 'mbid:12121212-3434-5656-7878-909090909090');
+  });
+
+  it('does not take a same-titled recording by another artist', async () => {
+    const body = recording('Щелкунчик');
+    body.recordings[0]['artist-credit'] = [{ name: 'Someone Else', artist: { id: 'bbbbbbbb-bbbb-cccc-dddd-eeeeeeeeeeee', name: 'Someone Else' } }];
+    const { impl, calls } = stub({ ...body, count: 1 });
+    const plan = await buildTidyPlan([record({ releaseName: 'Щелкунчик' })], {
+      fields: parseTidyFields('mbids'),
+      recordingClient: new MusicBrainzClient({ userAgent: AGENT, fetchImpl: impl, ...FAST }),
+    });
+    assert.equal(plan.changes.length, 0);
+    assert.equal(calls.length, 1);
+  });
+
+  it('rewrites artist spellings through the resolver', async () => {
+    const { impl } = stub({ artists: [{ id: '11111111-1111-1111-1111-111111111111', name: 'Чайковский', aliases: [{ name: 'Tchaikovsky' }] }] });
+    const plan = await buildTidyPlan([record({ artists: [{ artistName: 'Tchaikovsky' }] })], {
+      fields: parseTidyFields('artists'),
+      artistResolver: new MusicBrainzArtistResolver({ userAgent: AGENT, fetchImpl: impl, ...FAST }),
+    });
+    assert.equal(plan.counts.artists, 1);
+    assert.equal(plan.changes[0].after.artists?.[0].artistName, 'Чайковский');
+  });
+
+  it('skips records whose only change is an artist MBID unless asked', async () => {
+    const artistSearch = { artists: [{ id: '22222222-2222-2222-2222-222222222222', name: 'passmurny' }], count: 1 };
+    const run = async (artistMbidOnly: boolean, releaseName?: string) => {
+      const { impl } = stub(artistSearch);
+      return buildTidyPlan([record(releaseName ? { releaseName } : {})], {
+        fields: parseTidyFields('artists,albums'),
+        artistMbidOnly,
+        artistResolver: new MusicBrainzArtistResolver({ userAgent: AGENT, fetchImpl: impl, ...FAST }),
+      });
+    };
+
+    const skipped = await run(false);
+    assert.equal(skipped.changes.length, 0);
+    assert.equal(skipped.artistMbidOnlySkipped, 1);
+
+    assert.equal((await run(true)).changes.length, 1);
+
+    // With another change in the same record, the artist MBID rides along.
+    const together = await run(false, 'Щелкунчик - Single');
+    assert.deepEqual(together.changes[0].fields, ['artists', 'releaseName']);
+    assert.equal(together.changes[0].after.artists?.[0].artistMbId, 'mbid:22222222-2222-2222-2222-222222222222');
+  });
+
+  it('honours the recording batch size', async () => {
+    const { impl, calls } = stub({ recordings: [], count: 0 });
+    const tracks = ['Один', 'Два', 'Три'].map((trackName, i) => record({ trackName, releaseName: 'Альбом' }, i));
+    const plan = await buildTidyPlan(tracks, {
+      fields: parseTidyFields('mbids'),
+      recordingClient: new MusicBrainzClient({ userAgent: AGENT, fetchImpl: impl, recordingBatchSize: 2, ...FAST }),
+    });
+    assert.equal(calls.length, 2);
+    assert.equal(plan.recordingIndividualLookups, 0);
+  });
+
+  it('rejects unknown fields', () => {
+    assert.throws(() => parseTidyFields('artists,covers'), /covers/);
+  });
+});
+
+describe('applyTidyPlan', () => {
+  const change = (n: number) => ({
+    uri: `at://did:plc:x/fm.teal.feed.play/${n}`,
+    cid: `c${n}`,
+    before: record({}, n).value,
+    after: { ...record({}, n).value, artists: [{ artistName: 'Рахманинов' }] },
+    fields: ['artists' as const],
+  });
+  const plan = (n: number) => ({ changes: Array.from({ length: n }, (_, i) => change(i + 1)) }) as any;
+
+  it('updates every record in place, in batches of 200', async () => {
+    const calls: any[] = [];
+    const client = {
+      assertDid: 'did:plc:x',
+      xrpc: async (_m: unknown, { body }: any) => { calls.push(body); return { body: { results: [] }, headers: new Headers() }; },
+    } as any;
+    const result = await applyTidyPlan(client, plan(250));
+    assert.deepEqual(result, { updated: 250, failed: 0, cancelled: false });
+    assert.equal(calls.length, 2);
+    assert.equal(calls[0].writes.length, 200);
+    const write = calls[0].writes[0];
+    assert.equal(write.$type, 'com.atproto.repo.applyWrites#update');
+    assert.equal(write.collection, 'fm.teal.feed.play');
+    assert.equal(write.rkey, '1');
+    assert.equal(write.value.artists[0].artistName, 'Рахманинов');
+    assert.equal(write.value.$type, 'fm.teal.feed.play');
+  });
+
+  it('falls back to putRecord guarded by the planned CID when a batch fails', async () => {
+    const puts: any[] = [];
+    const client = {
+      assertDid: 'did:plc:x',
+      xrpc: async (_m: unknown, { body: input }: any) => {
+        if (input.writes) throw new Error('InvalidRequest');
+        if (input.rkey === '2') throw new Error('InvalidSwap');
+        puts.push(input);
+        return { body: {}, headers: new Headers() };
+      },
+    } as any;
+    const result = await applyTidyPlan(client, plan(3));
+    assert.deepEqual(result, { updated: 2, failed: 1, cancelled: false });
+    assert.deepEqual(puts.map((p) => [p.rkey, p.swapRecord]), [['1', 'c1'], ['3', 'c3']]);
+  });
+
+  it('waits out a 429 until the reset the server names, then retries the batch', async () => {
+    let attempts = 0;
+    const waits: Date[] = [];
+    const client = {
+      assertDid: 'did:plc:x',
+      xrpc: async () => {
+        attempts++;
+        if (attempts === 1) {
+          const err: any = new Error('Rate Limit Exceeded');
+          err.status = 429;
+          err.headers = new Headers({ 'ratelimit-limit': '5000', 'ratelimit-remaining': '0', 'ratelimit-reset': '1', 'ratelimit-policy': '5000;w=3600' });
+          throw err;
+        }
+        return { body: { results: [] }, headers: new Headers({ 'ratelimit-limit': '5000', 'ratelimit-remaining': '4000', 'ratelimit-reset': '3600', 'ratelimit-policy': '5000;w=3600' }) };
+      },
+    } as any;
+    const started = Date.now();
+    const result = await applyTidyPlan(client, plan(3), { onWait: (until) => waits.push(until) });
+
+    assert.deepEqual(result, { updated: 3, failed: 0, cancelled: false });
+    assert.equal(attempts, 2);
+    assert.equal(waits.length, 1);
+    assert.ok(waits[0]!.getTime() - started < 5_000, 'waits for the named reset, not a fallback hour');
+  });
+
+  it('stops at once when cancelled while waiting for the rate limit, sending nothing more', async () => {
+    let attempts = 0;
+    const controller = new AbortController();
+    const client = {
+      assertDid: 'did:plc:x',
+      xrpc: async () => {
+        attempts++;
+        const err: any = new Error('Rate Limit Exceeded');
+        err.status = 429;
+        err.headers = new Headers({ 'ratelimit-limit': '5000', 'ratelimit-remaining': '0', 'ratelimit-reset': '3600', 'ratelimit-policy': '5000;w=3600' });
+        throw err;
+      },
+    } as any;
+    const started = Date.now();
+    const result = await applyTidyPlan(client, plan(3), {
+      signal: controller.signal,
+      onWait: () => setTimeout(() => controller.abort(), 50),
+    });
+
+    assert.deepEqual(result, { updated: 0, failed: 0, cancelled: true });
+    assert.equal(attempts, 1);
+    assert.ok(Date.now() - started < 2_000, 'did not wait out the hour');
+  });
+});

@@ -102,7 +102,11 @@ describe('pacing only what needs it', () => {
 
   it('still paces against the daily window for an import that exceeds it', () => {
     const pacing = pacer.calculateDelay(4, 5000, 3600, 5000, 3, 50_000);
-    assert.match(pacing.reason, /35,000 pts\/86400s write policy/);
+    // The reason formats the limit in the runtime's locale ("35,000", "35 000", …).
+    assert.ok(
+      pacing.reason.includes(`${(35_000).toLocaleString()} pts/86400s write policy`),
+      pacing.reason,
+    );
   });
 
   it('keeps the reserve: a spent window is not a burst', () => {

@@ -7,6 +7,10 @@ import {
   UnresolvedAppleArtistsError,
 } from '@ewanc26/croft-click-core';
 import type { AppleMusicRecord, PlayRecord } from '@ewanc26/croft-click-core';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { createAppleCatalogCache } from '../utils/musicbrainz-cache.js';
 
 const AGENT = 'malachite-test/0 ( https://example.invalid )';
 
@@ -122,6 +126,34 @@ describe('Apple catalogue matching', () => {
     assert.strictEqual(result.records[0].artists?.[0].artistName, 'Gardens of Gaia');
   });
 
+  it('should answer a later run from the disk cache, but not cache a failed request', async (t) => {
+    const cacheDir = mkdtempSync(join(tmpdir(), 'malachite-apple-'));
+    t.after(() => rmSync(cacheDir, { recursive: true, force: true }));
+    const record = convertAppleMusicToPlayRecord(appleSource(), AGENT);
+    assert.ok(record);
+    const run = (impl: typeof fetch) => enrichWithMusicBrainz([record], {
+      userAgent: AGENT,
+      fetchImpl: emptyMusicBrainz(),
+      appleCatalogFetchImpl: impl,
+      appleCatalogRequestIntervalMs: 0,
+      appleCatalogCache: createAppleCatalogCache(cacheDir),
+      allowUnresolvedApple: true,
+    });
+
+    const down = (async () => ({ ok: false, status: 503, json: async () => ({}) })) as unknown as typeof fetch;
+    assert.strictEqual((await run(down)).appleEnriched, 0);
+
+    const { impl, calls } = appleFetch([
+      { kind: 'song', artistName: 'Correct Ambient Artist', trackName: 'Canyon', collectionName: 'Canyon', trackTimeMillis: 163100, trackId: 2 },
+    ]);
+    assert.strictEqual((await run(impl)).appleEnriched, 1, 'the failure was not remembered');
+    assert.strictEqual(calls.length, 1);
+
+    const offline = (async () => { throw new Error('should not be asked'); }) as unknown as typeof fetch;
+    const cached = await run(offline);
+    assert.strictEqual(cached.records[0].artists?.[0].artistName, 'Correct Ambient Artist');
+  });
+
   it('should reuse one title search and rescore it for different durations', async () => {
     const { impl, calls } = appleFetch([
       {
@@ -141,12 +173,41 @@ describe('Apple catalogue matching', () => {
     ]);
     const client = new AppleCatalogClient({ fetchImpl: impl, requestIntervalMs: 0 });
 
-    const first = await client.lookup(play({ releaseName: 'First Album' }), { durationMs: 100100, country: 'GB' });
-    const second = await client.lookup(play({ releaseName: 'Second Album' }), { durationMs: 199900, country: 'GB' });
+    // Plays without an album share the title-only search.
+    const first = await client.lookup(play(), { durationMs: 100100, country: 'GB' });
+    const second = await client.lookup(play(), { durationMs: 199900, country: 'GB' });
 
     assert.strictEqual(calls.length, 1);
     assert.strictEqual(first?.artistName, 'Artist One');
     assert.strictEqual(second?.artistName, 'Artist Two');
+  });
+
+  it('should try title + album, then the title, in the play\'s own storefront and then the fallbacks', async () => {
+    const calls: string[] = [];
+    const impl = (async (input: string | URL) => {
+      const url = new URL(String(input));
+      calls.push(`${url.searchParams.get('country')}:${url.searchParams.get('attribute') ?? 'text'}:${url.searchParams.get('term')}`);
+      // Only the Russian storefront sells it, and only the album search finds it.
+      const found = url.searchParams.get('country') === 'ru' && !url.searchParams.get('attribute');
+      return response({
+        results: found
+          ? [{ kind: 'song', artistName: 'Рахманинов', trackName: 'Вальс', collectionName: 'Лебединое озеро', trackTimeMillis: 190124 }]
+          : [{ kind: 'song', artistName: 'Someone Popular', trackName: 'Вальс', collectionName: 'Hits', trackTimeMillis: 100000 }],
+      });
+    }) as unknown as typeof fetch;
+    const client = new AppleCatalogClient({ fetchImpl: impl, requestIntervalMs: 0, storefronts: ['ru', 'am'] });
+
+    const match = await client.lookup(
+      play({ trackName: 'Вальс', releaseName: 'Лебединое озеро - Single' }),
+      { durationMs: 190194, country: 'AM' },
+    );
+
+    assert.strictEqual(match?.artistName, 'Рахманинов');
+    assert.deepStrictEqual(calls, [
+      'am:text:Вальс Лебединое озеро',
+      'am:songTerm:Вальс',
+      'ru:text:Вальс Лебединое озеро',
+    ]);
   });
 
   it('should refuse tied candidates with different artists', async () => {

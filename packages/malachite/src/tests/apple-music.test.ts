@@ -6,8 +6,10 @@ import os from 'os';
 import {
   parseAppleMusicCsv,
   convertAppleMusicToPlayRecord,
+  detectAppleStorefronts,
 } from '../lib/apple-music.js';
-import { parseDailyTracksArtistMap } from '@ewanc26/croft-click-core';
+import { parseDailyTracksArtistMap, collapseAppleMusicPlays } from '@ewanc26/croft-click-core';
+import type { AppleMusicRecord } from '@ewanc26/croft-click-core';
 import type { Config } from '../types.js';
 
 const mockConfig: Config = {
@@ -187,5 +189,105 @@ describe('Apple Music Daily Tracks artist lookup', () => {
     ]);
 
     assert.strictEqual(map.size, 0);
+  });
+});
+
+describe('Apple Music playback segments', () => {
+  const segment = (
+    start: string,
+    end: string,
+    startPosition: number,
+    played: number,
+    extra: Partial<AppleMusicRecord> = {}
+  ): AppleMusicRecord => ({
+    'Song Name': 'Вальс',
+    'Album Name': 'Album',
+    'Event Type': 'PLAY_END',
+    'Event Start Timestamp': start,
+    'Event End Timestamp': end,
+    'Start Position In Milliseconds': String(startPosition),
+    'End Position In Milliseconds': String(startPosition + played),
+    'Play Duration Milliseconds': String(played),
+    'Media Duration In Milliseconds': '220000',
+    'Device Identifier': 'phone',
+    ...extra,
+  });
+
+  it('should merge a paused and resumed listen and skip non-playback events', () => {
+    const result = collapseAppleMusicPlays([
+      segment('2024-03-10T12:06:00Z', '', 0, 0, { 'Event Type': 'PLAY_START' }),
+      segment('2024-03-10T12:06:00Z', '2024-03-10T12:08:17Z', 0, 137208),
+      segment('2024-03-10T12:08:21Z', '', 137208, 0, { 'Event Type': 'PLAY_START' }),
+      segment('2024-03-10T12:08:22Z', '2024-03-10T12:09:45Z', 137208, 82792, {
+        'End Reason Type': 'NATURAL_END_OF_TRACK',
+      }),
+      segment('2024-03-10T12:09:44Z', '2024-03-10T12:09:45Z', 0, 1336, { 'Event Type': 'LYRIC_DISPLAY' }),
+    ]);
+
+    assert.strictEqual(result.records.length, 1);
+    assert.strictEqual(result.nonPlaybackEvents, 3);
+    assert.strictEqual(result.mergedSegments, 1);
+    const [listen] = result.records;
+    assert.strictEqual(listen['Event Start Timestamp'], '2024-03-10T12:06:00Z');
+    assert.strictEqual(listen['Event End Timestamp'], '2024-03-10T12:09:45Z');
+    assert.strictEqual(listen['Play Duration Milliseconds'], '220000');
+    assert.strictEqual(listen['End Reason Type'], 'NATURAL_END_OF_TRACK');
+  });
+
+  it('should treat a segment starting from zero as a new listen', () => {
+    const result = collapseAppleMusicPlays([
+      segment('2024-03-10T12:00:00Z', '2024-03-10T12:03:40Z', 0, 220000),
+      segment('2024-03-10T12:03:40Z', '2024-03-10T12:07:20Z', 0, 220000),
+    ]);
+
+    assert.strictEqual(result.records.length, 2);
+    assert.strictEqual(result.mergedSegments, 0);
+  });
+
+  it('should drop listens below the scrobble threshold unless asked not to', () => {
+    const rows = [
+      segment('2024-03-10T12:00:00Z', '2024-03-10T12:00:20Z', 0, 20000),
+      segment('2024-03-10T12:00:20Z', '2024-03-10T12:04:20Z', 0, 109999, { 'Song Name': 'Short' }),
+      segment('2024-03-10T12:05:00Z', '2024-03-10T12:09:00Z', 0, 240000, {
+        'Song Name': 'Long',
+        'Media Duration In Milliseconds': '900000',
+      }),
+    ];
+
+    const strict = collapseAppleMusicPlays(rows);
+    assert.deepStrictEqual(strict.records.map(r => r['Song Name']), ['Long']);
+    assert.strictEqual(strict.partialPlays, 2);
+
+    assert.strictEqual(collapseAppleMusicPlays(rows, { scrobbleRule: false }).records.length, 3);
+  });
+
+  it('should not merge across devices or past a long pause', () => {
+    const result = collapseAppleMusicPlays([
+      segment('2024-03-10T12:00:00Z', '2024-03-10T12:02:00Z', 0, 120000),
+      segment('2024-03-10T12:02:10Z', '2024-03-10T12:03:50Z', 120000, 100000, { 'Device Identifier': 'mac' }),
+      segment('2024-03-10T15:00:00Z', '2024-03-10T15:01:40Z', 120000, 100000),
+    ], { scrobbleRule: false });
+
+    assert.strictEqual(result.records.length, 3);
+    assert.strictEqual(result.mergedSegments, 0);
+  });
+
+  it('should keep rows from exports without play durations', () => {
+    const result = collapseAppleMusicPlays([
+      { 'Content Name': 'Old Track', 'Artist Name': 'Artist', 'Event End Timestamp': '2019-01-01T10:00:00Z' },
+    ]);
+
+    assert.strictEqual(result.records.length, 1);
+  });
+});
+
+describe('detectAppleStorefronts', () => {
+  it('lists the Daily Tracks countries as storefront codes, most-played first', (t) => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'malachite-storefronts-'));
+    t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+    const file = path.join(dir, 'daily.csv');
+    fs.writeFileSync(file, '﻿Country,"Track Description"\nRussia,"A - B"\nArmenia,"C - D"\nArmenia,"E - F"\nNowhere Land,"G - H"\n');
+
+    assert.deepStrictEqual(detectAppleStorefronts(file), ['AM', 'RU']);
   });
 });
