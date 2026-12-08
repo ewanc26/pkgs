@@ -5,6 +5,7 @@
 import ora, { type Ora } from 'ora';
 import chalk from 'chalk';
 import { getTui } from './session.js';
+import { reportWorking } from './status.js';
 
 let currentSpinner: Ora | null = null;
 /** The label on the terminal interface's spinner, when it is showing one. */
@@ -32,6 +33,7 @@ function endTuiStatus(mark?: string, text?: string): boolean {
 /** Start a spinner, replacing any that is already running. */
 export function startSpinner(text: string): void {
   stopSpinner();
+  reportWorking(text);
   const tui = getTui();
   if (tui) {
     tuiStatus = text;
@@ -43,6 +45,7 @@ export function startSpinner(text: string): void {
 
 /** Change the text of the running spinner. */
 export function updateSpinner(text: string): void {
+  if (tuiStatus !== null || currentSpinner) reportWorking(text);
   if (tuiStatus !== null) {
     tuiStatus = text;
     getTui()?.status(text);
