@@ -13,6 +13,7 @@ export {
 } from '@ewanc26/tui';
 import cliProgress from 'cli-progress';
 import chalk from 'chalk';
+import { percentOf, reportWorking } from '@ewanc26/tui/status';
 
 /**
  * Create a progress bar for batch processing
@@ -49,6 +50,11 @@ export function createProgressBar(total: number, title: string): ProgressBar {
   }, cliProgress.Presets.shades_classic);
 
   bar.start(total, 0, { speed: 0 });
+  const update = bar.update.bind(bar) as (value: number, payload?: object) => void;
+  (bar as { update: (value: number, payload?: object) => void }).update = (value, payload) => {
+    reportWorking(`${title}: ${value.toLocaleString()} / ${total.toLocaleString()}`, percentOf(value, total));
+    update(value, payload);
+  };
   return bar;
 }
 
