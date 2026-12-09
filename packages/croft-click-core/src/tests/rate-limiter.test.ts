@@ -254,6 +254,29 @@ describe('RateLimiter daily write budget', () => {
     assert.equal(rl.getDailySpent(), 80);
   });
 
+  it('takes a refund back from the grant, leaving no negative entry behind', async () => {
+    const store = memoryStore();
+    const rl = new RateLimiter({ dailyBudget: budget, store });
+    await rl.waitForPermit(30);
+    await rl.waitForPermit(50);
+    rl.refund(60);
+    assert.equal(rl.getDailySpent(), 20);
+    const entries = JSON.stringify(store.load());
+    assert.doesNotMatch(entries, /,-\d/, 'no negative points are saved');
+  });
+
+  it('offers no early retry while it waits for the daily budget', async () => {
+    const rl = new RateLimiter({ dailyBudget: budget });
+    await rl.waitForPermit(80);
+    let retryable: boolean | undefined;
+    let cancelled = false;
+    await rl.waitForPermit(10, () => cancelled, (info) => {
+      retryable = info.retryable;
+      cancelled = true;
+    }, () => true);
+    assert.equal(retryable, false);
+  });
+
   it('shares the spend across limiters through the store', async () => {
     const store = memoryStore();
     await new RateLimiter({ dailyBudget: budget, store }).waitForPermit(60);

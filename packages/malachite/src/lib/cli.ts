@@ -721,11 +721,11 @@ async function main({ values }: { values: CliValues }): Promise<void> {
 
       // 3. Execute the reviewed plan.
       if (plan.totalDuplicates > 0) {
-        const removed = await removeDuplicateRecords(client, plan, (n) => log.progress(`Removed ${n.toLocaleString()} / ${plan.totalDuplicates.toLocaleString()}…`), killswitchSignal(), { ...terminalWaitCallbacks(), limiter: createWriteLimiter() });
+        const removed = await removeDuplicateRecords(client, plan, (n) => log.progress(`Removed ${n.toLocaleString()} / ${plan.totalDuplicates.toLocaleString()}…`), killswitchSignal(), { ...terminalWaitCallbacks(), limiter: createWriteLimiter(client.assertDid) });
         log.success(`Removed ${removed.toLocaleString()} duplicate records from Teal.`);
       }
       if (rockskyPlan && rockskyDuplicates > 0) {
-        const removed = await removeDuplicateRecords(client, rockskyPlan, (n) => log.progress(`Removed ${n.toLocaleString()} / ${rockskyDuplicates.toLocaleString()}…`), killswitchSignal(), { ...terminalWaitCallbacks(), limiter: createWriteLimiter() });
+        const removed = await removeDuplicateRecords(client, rockskyPlan, (n) => log.progress(`Removed ${n.toLocaleString()} / ${rockskyDuplicates.toLocaleString()}…`), killswitchSignal(), { ...terminalWaitCallbacks(), limiter: createWriteLimiter(client.assertDid) });
         log.success(`Removed ${removed.toLocaleString()} duplicate Rocksky scrobbles.`);
       }
       return;
@@ -792,7 +792,7 @@ async function main({ values }: { values: CliValues }): Promise<void> {
       const result = await applyTidyPlan(client, plan, {
         onProgress: (done, total) => log.progress(`Updated ${done.toLocaleString()} / ${total.toLocaleString()}…`),
         ...terminalWaitCallbacks(),
-        limiter: createWriteLimiter(),
+        limiter: createWriteLimiter(client.assertDid),
         signal: cancelSignal(),
       });
       if (result.cancelled) {

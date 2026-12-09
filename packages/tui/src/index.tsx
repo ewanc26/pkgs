@@ -37,8 +37,11 @@ export interface Tui {
   status(text: string | null): void;
   /** A progress bar with time left; null removes it. */
   progress(progress: Progress | null): void;
-  /** Show a countdown until `resumeAt`, ending early on Enter or cancellation. */
-  countdown(wait: { reason: string; resumeAt: number; isCancelled?: () => boolean }): Promise<void>;
+  /**
+   * Show a countdown until `resumeAt`, ending early on cancellation, or on
+   * Enter unless `retryable` is false.
+   */
+  countdown(wait: { reason: string; resumeAt: number; isCancelled?: () => boolean; retryable?: boolean }): Promise<void>;
   /** Restore the terminal. The process cannot end while the interface is open. */
   close(): Promise<void>;
 }
@@ -116,7 +119,7 @@ export function createTui(options: TuiOptions = {}): Tui {
         },
       });
     },
-    countdown({ reason, resumeAt, isCancelled }) {
+    countdown({ reason, resumeAt, isCancelled, retryable = true }) {
       return new Promise((resolve) => {
         const finish = () => {
           clearInterval(timer);
@@ -126,7 +129,7 @@ export function createTui(options: TuiOptions = {}): Tui {
         const timer = setInterval(() => {
           if (isCancelled?.() || Date.now() >= resumeAt) finish();
         }, 100);
-        store.set({ wait: { reason, resumeAt, retry: finish } });
+        store.set({ wait: { reason, resumeAt, ...(retryable ? { retry: finish } : {}) } });
       });
     },
     async close() {

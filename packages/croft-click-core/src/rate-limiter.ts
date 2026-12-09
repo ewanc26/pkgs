@@ -93,6 +93,11 @@ export interface PermitWaitInfo {
   resumeAt: number;
   /** True when the server refused a request; false for a local headroom pause. */
   serverConfirmed: boolean;
+  /**
+   * Whether the user may end the wait early (absent means yes). False for the
+   * daily budget, whose spent points stay spent until they leave the window.
+   */
+  retryable?: boolean;
 }
 
 /** Seconds a client should back off for the `strikes`-th unexplained 429 in a row (0-based). */
@@ -187,15 +192,31 @@ export class RateLimiter {
   }
 
   /**
+   * Take refunded points back from the newest grants. A negative entry dated
+   * now would outlive the grant it cancels and push the total below zero.
+   */
+  private takeBackSpent(points: number): void {
+    if (!this.dailyBudget || points <= 0) return;
+    let left = points;
+    for (let i = this.spent.length - 1; i >= 0 && left > 0; i--) {
+      const [at, granted] = this.spent[i]!;
+      const taken = Math.min(granted, left);
+      left -= taken;
+      if (taken === granted) this.spent.splice(i, 1);
+      else this.spent[i] = [at, granted - taken];
+    }
+  }
+
+  /**
    * Sleep until `pointsNeeded` fits in the daily allowance, as the oldest
    * grants leave the window. These are our own writes, not a guess from
-   * headers, so the wait is not capped.
+   * headers, so the wait is not capped. Nor can Enter end it early: the
+   * points spent stay spent until they leave the window.
    */
   private async waitForDailyBudget(
     pointsNeeded: number,
     isCancelled?: () => boolean,
     onWait?: (info: PermitWaitInfo) => void,
-    retryNow?: () => boolean,
   ): Promise<void> {
     const budget = this.dailyBudget;
     if (!budget) return;
@@ -220,7 +241,6 @@ export class RateLimiter {
         false,
         isCancelled,
         onWait,
-        retryNow,
       );
     }
   }
@@ -446,7 +466,7 @@ export class RateLimiter {
   ): Promise<void> {
     const end = Date.now() + waitSeconds * 1000;
     const report = (remainingSeconds: number) =>
-      onWait?.({ reason, totalWaitSeconds: waitSeconds, remainingSeconds, resumeAt: end, serverConfirmed });
+      onWait?.({ reason, totalWaitSeconds: waitSeconds, remainingSeconds, resumeAt: end, serverConfirmed, retryable: Boolean(retryNow) });
     report(waitSeconds);
 
     return new Promise<void>((resolve) => {
@@ -502,7 +522,7 @@ export class RateLimiter {
   ): Promise<void> {
     await this.waitOutBlock(isCancelled, onWait, retryNow);
     if (isCancelled?.()) return;
-    await this.waitForDailyBudget(pointsNeeded, isCancelled, onWait, retryNow);
+    await this.waitForDailyBudget(pointsNeeded, isCancelled, onWait);
     if (isCancelled?.()) return;
     if (!this.state) return; // no info yet — let first request probe
 
@@ -552,7 +572,7 @@ export class RateLimiter {
    * block on phantom rate limiting.
    */
   refund(points: number): void {
-    this.noteSpent(-points);
+    this.takeBackSpent(points);
     if (this.state) this.state.remaining = Math.min(this.state.limit, this.state.remaining + points);
     this.persist();
   }

@@ -149,7 +149,7 @@ export async function migrateLegacyRecords(
     dryRun,
     signal: killswitchSignal(),
     ...terminalWaitCallbacks(),
-    limiter: createWriteLimiter(),
+    limiter: createWriteLimiter(client.assertDid),
     onProgress: (phase, done, total: number) => {
       if (phase === 'backfill') {
         bars.backfill?.update(done, {});

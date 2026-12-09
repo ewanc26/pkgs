@@ -131,7 +131,7 @@ export async function publishRecordsWithApplyWrites(
   }
 
   // Initialize systems
-  const rl = createWriteLimiter({ dangerZone });
+  const rl = createWriteLimiter(client.assertDid, { dangerZone });
   const waits = terminalWaitCallbacks();
   const calculator = new DynamicBatchCalculator(); // For performance metrics
   const pacer = new ProactiveRatePacer(); // NEW: Proactive pacing

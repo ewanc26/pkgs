@@ -44,7 +44,8 @@ export interface Wait {
   reason: string;
   /** Unix time in milliseconds at which the wait ends. */
   resumeAt: number;
-  retry: () => void;
+  /** Ends the wait early on Enter; absent when the wait cannot be cut short. */
+  retry?: () => void;
 }
 
 export interface State {
