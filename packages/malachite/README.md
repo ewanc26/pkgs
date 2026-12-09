@@ -42,8 +42,8 @@ Rex restarts only commands a trust rule allows. Add this rule to `init.lua`
 
 ```lua
 rex.set("resume.trust.malachite", {
-  -- "malachite" for an npm install, "malachite.mjs" for the single-file build.
-  command = { { "malachite", "malachite.mjs" } },
+  -- The absolute path malachite runs from: the npm bin link, or the single-file build.
+  command = { "/home/you/malachite/dist/malachite.mjs" },
   flags = {
     ["--mode"] = { "keep", values = 1 }, ["-m"] = { "keep", values = 1 },
     ["--input"] = { "keep", values = 1 }, ["--file"] = { "keep", values = 1 }, ["-i"] = { "keep", values = 1 },
@@ -89,6 +89,15 @@ Malachite reports itself by the absolute path it was started from: the script,
 when it is executable, or else `node` followed by the script. Make the
 single-file build executable (`chmod +x malachite.mjs`) so the rule above
 matches it.
+
+Put that absolute path in `command`. Rex 1.0.2 doesn't match a rule that names
+the program, such as `"malachite.mjs"`, to a script that reports its path, even
+when the script is on `PATH`. To see the path and whether the rule trusts it,
+list the records of the pane malachite runs in, from another pane:
+
+```sh
+rex block call -b BLOCK program_resume_records
+```
 
 ## Enrichment, Apple Music and artist names
 
