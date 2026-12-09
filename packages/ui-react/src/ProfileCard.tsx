@@ -100,7 +100,7 @@ export function ProfileCard({ profile = null, locale }: ProfileCardProps) {
 						))}
 					</div>
 					<div className="mt-4">
-						<LinkCard url={`https://bsky.app/profile/${profile.did}`} title="View on Bluesky" variant="button" />
+						<LinkCard url={`https://mu.social/profile/${profile.did}`} title="View on Bluesky" variant="button" />
 					</div>
 				</div>
 			</Card>

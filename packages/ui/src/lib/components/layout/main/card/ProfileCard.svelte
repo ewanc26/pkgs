@@ -61,7 +61,7 @@
 						<div class="flex items-center gap-1" role="listitem"><span class="font-bold text-ink-900 dark:text-ink-50">{formatCompactNumber(p.followsCount, locale)}</span><span class="text-ink-700 dark:text-ink-200">Following</span></div>
 					</div>
 					<div class="mt-4">
-						<LinkCard url="https://bsky.app/profile/{p.did}" title="View on Bluesky" variant="button" />
+						<LinkCard url="https://mu.social/profile/{p.did}" title="View on Bluesky" variant="button" />
 					</div>
 				</div>
 			{/snippet}
