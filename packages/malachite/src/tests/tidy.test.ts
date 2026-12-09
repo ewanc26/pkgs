@@ -2,7 +2,7 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { MusicBrainzArtistResolver, MusicBrainzClient, stripReleaseSuffix } from '@ewanc26/croft-click-core';
 import type { PlayRecord } from '@ewanc26/croft-click-core';
-import { applyTidyPlan, buildTidyPlan, parseTidyFields } from '../lib/tidy.js';
+import { applyTidyPlan, buildTidyPlan, copyFilledArtists, parseTidyFields } from '../lib/tidy.js';
 
 const AGENT = 'malachite-test/0 ( https://example.invalid )';
 const FAST = { retryDelayMs: 0, requestIntervalMs: 0 };
@@ -129,7 +129,10 @@ describe('tidy plan', () => {
     const seen: number[] = [];
     const filler = async (values: PlayRecord[]) => {
       seen.push(values.length);
-      return values.map((value) => (value.artists?.length ? value : { ...value, artists: [{ artistName: 'Filled Artist' }] }));
+      return {
+        records: values.map((value) => (value.artists?.length ? value : { ...value, artists: [{ artistName: 'Filled Artist' }] })),
+        unavailable: 0,
+      };
     };
 
     const plan = await buildTidyPlan([gap, named], {
@@ -148,6 +151,52 @@ describe('tidy plan', () => {
     });
     assert.deepEqual(seen, [2]);
     assert.equal(untouched.changes.length, 0);
+  });
+
+  it('copies only the artists from a fill, never the release or recording fields', () => {
+    const value = record({ artists: undefined, trackName: 'Song', releaseName: 'Album X' }, 3).value;
+    const enriched: PlayRecord = {
+      ...value,
+      artists: [{ artistName: 'Real Artist' }],
+      releaseName: 'Now That’s Music 50',
+      releaseMbId: 'compilation-mbid',
+      recordingMbId: 'recording-mbid',
+      isrc: 'GBXXX0000001',
+      duration: 210,
+    };
+    const filled = copyFilledArtists(value, enriched);
+    assert.deepEqual(filled.artists, [{ artistName: 'Real Artist' }]);
+    assert.equal(filled.releaseName, 'Album X');
+    assert.equal(filled.releaseMbId, undefined);
+    assert.equal(filled.recordingMbId, undefined);
+    assert.equal(filled.isrc, undefined);
+    assert.equal(filled.duration, undefined);
+
+    // Records that already have an artist, or got no match, are returned as they were.
+    const named = record({ artists: [{ artistName: 'Kept' }] }, 4).value;
+    assert.equal(copyFilledArtists(named, enriched), named);
+    assert.equal(copyFilledArtists(value, undefined), value);
+  });
+
+  it('does not attach a compilation release to a filled play, and reports outages', async () => {
+    const gap = record({ artists: undefined, releaseName: 'Album X' }, 5);
+    const plan = await buildTidyPlan([gap], {
+      fields: parseTidyFields('artists,albums,mbids'),
+      artistFiller: async (values) => ({
+        records: values.map((value) => copyFilledArtists(value, {
+          ...value,
+          artists: [{ artistName: 'Filled Artist' }],
+          releaseName: 'Now That’s Music 50',
+          releaseMbId: 'compilation-mbid',
+        })),
+        unavailable: 2,
+      }),
+    });
+    assert.equal(plan.unavailable, 2);
+    const change = plan.changes[0];
+    assert.equal(change.after.artists?.[0].artistName, 'Filled Artist');
+    assert.equal(change.after.releaseMbId, undefined);
+    assert.equal(change.after.releaseName, 'Album X');
   });
 
   it('skips records whose only change is an artist MBID unless asked', async () => {

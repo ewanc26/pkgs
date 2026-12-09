@@ -83,9 +83,10 @@ export interface TidyOptions {
   /**
    * Fill in artists for records that have none (`--fill-artists`). Runs before
    * the spelling and MBID steps, so the names it adds are canonicalised and
-   * looked up like any other.
+   * looked up like any other. It returns the records and how many lookups
+   * MusicBrainz could not answer.
    */
-  artistFiller?: (values: PlayRecord[]) => Promise<PlayRecord[]>;
+  artistFiller?: (values: PlayRecord[]) => Promise<{ records: PlayRecord[]; unavailable: number }>;
   artistResolver?: MusicBrainzArtistResolver;
   recordingClient?: RecordingLookupClient;
   /** Each MusicBrainz step: artist batches and pass, then recording batches and pass. */
@@ -121,6 +122,17 @@ const sameArtistNames = (a: PlayRecord, b: PlayRecord) =>
   JSON.stringify((a.artists ?? []).map((artist) => artist.artistName)) ===
   JSON.stringify((b.artists ?? []).map((artist) => artist.artistName));
 
+/**
+ * Copy the artists from a MusicBrainz lookup onto a record that has none.
+ * Nothing else is taken: the release and recording MBIDs, ISRC and duration
+ * are left to the tidy steps, so a match on a compilation can't set cover art
+ * or other fields the user did not ask to change.
+ */
+export function copyFilledArtists(value: PlayRecord, enriched: PlayRecord | undefined): PlayRecord {
+  if (value.artists?.length || !enriched?.artists?.length) return value;
+  return { ...value, artists: enriched.artists };
+}
+
 /** Work out every change tidy would make, without writing anything. */
 export async function buildTidyPlan(records: TidyRecord[], opts: TidyOptions): Promise<TidyPlan> {
   let values = records.map((record) => record.value);
@@ -137,7 +149,9 @@ export async function buildTidyPlan(records: TidyRecord[], opts: TidyOptions): P
   }
 
   if (opts.fields.has('artists') && opts.artistFiller) {
-    values = await opts.artistFiller(values);
+    const filled = await opts.artistFiller(values);
+    values = filled.records;
+    unavailable += filled.unavailable;
   }
 
   if (opts.fields.has('artists') && opts.artistResolver) {
