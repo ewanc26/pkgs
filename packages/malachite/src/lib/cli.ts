@@ -42,7 +42,7 @@ import { terminalWaitCallbacks } from '../utils/wait-display.js';
 import { startTui, stopTui, exit } from '../utils/tui.js';
 import { fetchExistingRecords, fetchAllRecords, filterNewRecords, displaySyncStats, deduplicateInputRecords, analyzeDuplicates, displayDedupPlan, writeDedupPlan, removeDuplicateRecords, createRecordKey } from './sync.js';
 import { analyzeLegacyRecords, displayPolishPlan, migrateLegacyRecords, writePolishPlan } from './polish.js';
-import { applyTidyPlan, buildTidyPlan, copyFilledArtists, displayTidyPlan, parseTidyFields, writeTidyPlan } from './tidy.js';
+import { applyTidyPlan, buildTidyPlan, displayTidyPlan, fillMissingArtistsWith, parseTidyFields, writeTidyPlan } from './tidy.js';
 import { analyzeArtistNames, displayCleanupPlan, applyArtistCleanup, writeCleanupBackup } from './cleanup.js';
 import { ensureRockskyAccess, crossPostToRocksky, analyzeRockskyDuplicates } from './rocksky.js';
 import { LogLevel, log } from '../utils/logger.js';
@@ -487,23 +487,24 @@ async function fillMissingArtists(
     `Looking up ${formatLocaleNumber(gaps)} record(s) with no artist. ` +
     `MusicBrainz allows one request per second, so this will take a while.`
   );
-  const result = await enrichWithMusicBrainz(values, {
-    userAgent: `malachite/v${VERSION} ( https://github.com/ewanc26/pkgs )`,
-    recordingClient,
-    // Records still without an artist are left as they are, not dropped.
-    allowUnresolvedApple: true,
-    onAttemptFailed: reporter.onAttemptFailed,
-    onMusicBrainzEvent: reporter.onEvent,
-    onAppleCatalogProgress: reporter.onAppleCatalog,
-    appleCatalogCache: createAppleCatalogCache(getMalachiteCacheDir()),
-    appleCatalogStorefronts: appleStorefronts(args),
-  });
-  // Take only the artists from the lookup. Release, recording, ISRC and
+  // Only the artists come back from the lookup: release, recording, ISRC and
   // duration stay with the tidy steps, which check the release title first.
-  const records = values.map((value, index) => copyFilledArtists(value, result.records[index]));
-  const filled = records.filter((record, index) => record !== values[index]).length;
-  log.success(`Filled in ${formatLocaleNumber(filled)} artist name(s)`);
-  return { records, unavailable: result.musicBrainzUnavailable };
+  const result = await fillMissingArtistsWith(values, async (records) => {
+    const enriched = await enrichWithMusicBrainz(records, {
+      userAgent: `malachite/v${VERSION} ( https://github.com/ewanc26/pkgs )`,
+      recordingClient,
+      // Records still without an artist are left as they are, not dropped.
+      allowUnresolvedApple: true,
+      onAttemptFailed: reporter.onAttemptFailed,
+      onMusicBrainzEvent: reporter.onEvent,
+      onAppleCatalogProgress: reporter.onAppleCatalog,
+      appleCatalogCache: createAppleCatalogCache(getMalachiteCacheDir()),
+      appleCatalogStorefronts: appleStorefronts(args),
+    });
+    return { records: enriched.records, unavailable: enriched.musicBrainzUnavailable };
+  });
+  log.success(`Filled in ${formatLocaleNumber(result.filled)} artist name(s)`);
+  return { records: result.records, unavailable: result.unavailable };
 }
 
 /**
@@ -734,6 +735,9 @@ async function main({ values }: { values: CliValues }): Promise<void> {
 
       log.section('Tidy Existing Records');
       log.info(`Planning: ${[...fields].join(', ')}`);
+      if (args['fill-artists'] && !fields.has('artists')) {
+        log.warn('--fill-artists does nothing unless artists is in --tidy-fields.');
+      }
       // Legacy fm.teal.alpha records are polish's job; tidy only fixes current ones.
       const existing = (await fetchAllRecords(client, cfg))
         .filter(record => record.uri.includes(`/${RECORD_TYPE}/`));
