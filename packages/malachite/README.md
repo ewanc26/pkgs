@@ -16,7 +16,9 @@ again to force quit. Pipes, CI and `--non-interactive` get plain text output, as
 does `--no-tui`. The interface needs Node 22 or later.
 
 In a terminal, malachite also tells the terminal what it is doing, with escape
-sequences that terminals which don't know them ignore:
+sequences that terminals which don't know them ignore. This holds with
+`--non-interactive` and `--no-tui` too, so an unattended run still shows its
+progress; output to a pipe or in CI gets none of it:
 
 - **Status** ([OSC 7501](https://www.superlogical.com/rex/docs/build/program-status)):
   working with a percentage, waiting for an answer (a question, a sign-in or a
@@ -28,9 +30,12 @@ sequences that terminals which don't know them ignore:
 - **Links** (OSC 8): plan files, backups and logs can be opened with a click.
 - **Restart** ([OSC 7577](https://www.superlogical.com/rex/docs/build/program-resume)):
   when the terminal restarts, it can run the same command again. The command is
-  the one you started, with the answers you gave in the menus. It includes `--yes`
-  only after you confirmed; otherwise the restarted run asks again. It never
-  includes `--fresh`, so an import carries on where it stopped. A run that took a
+  the one you started, with the answers you gave in the menus. For an import or
+  tidy it includes `--yes` only after you confirmed; otherwise the restarted run
+  asks again. Deduplicate, polish, cleanup and the Danger Zone always ask again,
+  since the plan they work out after a restart may differ from the one you saw.
+  It never includes `--fresh`, so an import carries on where it stopped, and
+  after a Last.fm fetch it fetches again rather than reading the old download. A run that took a
   Last.fm API key or ListenBrainz token from a flag or a prompt doesn't report,
   because the terminal would store the key in plain text. Keys from
   `LASTFM_API_KEY` or `LISTENBRAINZ_TOKEN` come back with your shell.

@@ -284,6 +284,9 @@ export function resumeCommand(
   for (const [name, value] of Object.entries(args)) {
     if (NOT_RESUMED.has(name) || value === undefined || value === false) continue;
     if (name === 'unresolved-apple' && value === 'stop') continue; // the default, filled in by toArgs
+    // With --lastfm-user, --input is the temporary file of this run's fetch: a
+    // restart fetches again instead.
+    if (name === 'input' && args['lastfm-user']) continue;
     flags.push(`--${name}`);
     if (value !== true) flags.push(String(value));
   }
@@ -297,6 +300,8 @@ export function resumeCommand(
 function selfCommand(): string[] {
   const script = process.argv[1] && path.resolve(process.argv[1]);
   if (!script) return [];
+  // Windows has no execute bit (X_OK means F_OK there) and can't run a .js file.
+  if (process.platform === 'win32') return [process.execPath, script];
   try {
     fs.accessSync(script, fs.constants.X_OK);
     return [script];
@@ -310,8 +315,14 @@ function reportResumeCommand(args: CommandLineArgs): void {
   if (argv) reportResume(argv);
 }
 
-/** The person said yes: a restart goes ahead without asking again. */
+/**
+ * The person said yes: a restart goes ahead without asking again. Only for
+ * import and tidy, whose plan a restart can safely work out again; commands
+ * that delete records (deduplicate, polish, cleanup) and the Danger Zone ask
+ * again after a restart, since the plan may differ from the one reviewed.
+ */
 function confirmedForResume(args: CommandLineArgs): void {
+  if (args['danger-zone']) return;
   reportResumeCommand({ ...args, yes: true });
 }
 
@@ -622,7 +633,8 @@ async function main({ values }: { values: CliValues }): Promise<void> {
     if (args.dev) {
       log.setLevel(LogLevel.DEBUG);
       log.enableFileLogging(getMalachiteLogsDir(), 'malachite');
-      log.info(`Development mode: debug output, also written to ${fileLink(log.getLogFile()!)}`);
+      const logFile = log.getLogFile();
+      log.info(logFile ? `Development mode: debug output, also written to ${fileLink(logFile)}` : 'Development mode: debug output (the log file could not be created)');
       log.blank();
     }
 
@@ -783,17 +795,26 @@ async function main({ values }: { values: CliValues }): Promise<void> {
           log.info('Duplicate removal cancelled by user.');
           await exit(0);
         }
-        confirmedForResume(args);
       }
 
       // 3. Execute the reviewed plan.
       if (plan.totalDuplicates > 0) {
         const removed = await removeDuplicateRecords(client, plan, (n) => { log.progress(`Removed ${n.toLocaleString()} / ${plan.totalDuplicates.toLocaleString()}…`); reportWorking(`Removing duplicates: ${n.toLocaleString()} / ${plan.totalDuplicates.toLocaleString()}`, percentOf(n, plan.totalDuplicates)); }, killswitchSignal(), { ...terminalWaitCallbacks(), limiter: createWriteLimiter(client.assertDid) });
+        if (isImportCancelled()) {
+          log.warn(`Duplicate removal stopped by user: ${removed.toLocaleString()} of ${plan.totalDuplicates.toLocaleString()} removed.`);
+          reportCancelled(`Stopped: ${removed.toLocaleString()} of ${plan.totalDuplicates.toLocaleString()} duplicates removed`);
+          return;
+        }
         log.success(`Removed ${removed.toLocaleString()} duplicate records from Teal.`);
         reportOutcome(`Removed ${removed.toLocaleString()} duplicate record(s)`);
       }
       if (rockskyPlan && rockskyDuplicates > 0) {
         const removed = await removeDuplicateRecords(client, rockskyPlan, (n) => { log.progress(`Removed ${n.toLocaleString()} / ${rockskyDuplicates.toLocaleString()}…`); reportWorking(`Removing Rocksky duplicates: ${n.toLocaleString()} / ${rockskyDuplicates.toLocaleString()}`, percentOf(n, rockskyDuplicates)); }, killswitchSignal(), { ...terminalWaitCallbacks(), limiter: createWriteLimiter(client.assertDid) });
+        if (isImportCancelled()) {
+          log.warn(`Rocksky duplicate removal stopped by user: ${removed.toLocaleString()} of ${rockskyDuplicates.toLocaleString()} removed.`);
+          reportCancelled(`Stopped: ${removed.toLocaleString()} of ${rockskyDuplicates.toLocaleString()} Rocksky duplicates removed`);
+          return;
+        }
         log.success(`Removed ${removed.toLocaleString()} duplicate Rocksky scrobbles.`);
       }
       return;
@@ -951,11 +972,15 @@ async function main({ values }: { values: CliValues }): Promise<void> {
           log.info('Migration cancelled by user.');
           await exit(0);
         }
-        confirmedForResume(args);
         log.blank();
       }
 
       await migrateLegacyRecords(client, plan, false);
+      if (isImportCancelled()) {
+        log.warn('Migration stopped by user. Run polish again to continue.');
+        reportCancelled('Polish stopped');
+        return;
+      }
       log.success('Migration complete!');
       reportOutcome('Polish complete');
 
@@ -1012,7 +1037,6 @@ async function main({ values }: { values: CliValues }): Promise<void> {
           log.info('Cleanup cancelled by user.');
           await exit(0);
         }
-        confirmedForResume(args);
         log.blank();
       }
 
@@ -1035,6 +1059,11 @@ async function main({ values }: { values: CliValues }): Promise<void> {
         signal: killswitchSignal(),
       });
 
+      if (isImportCancelled()) {
+        log.warn(`Cleanup stopped by user: ${result.updated.toLocaleString()} of ${plan.changes.length.toLocaleString()} artist name(s) cleaned. Run -m cleanup again to continue.`);
+        reportCancelled(`Stopped: ${result.updated.toLocaleString()} of ${plan.changes.length.toLocaleString()} artist names cleaned`);
+        return;
+      }
       log.success(`Cleaned ${result.updated.toLocaleString()} artist name(s).`);
       reportOutcome(`Cleaned ${result.updated.toLocaleString()} artist name(s)`);
       if (result.failed > 0) {
@@ -1357,7 +1386,6 @@ async function main({ values }: { values: CliValues }): Promise<void> {
           log.info('Danger Zone cancelled.');
           await exit(0);
         }
-        confirmedForResume(args);
       }
     }
     // Passed through to publishRecordsWithApplyWrites for its (ignored) legacy

@@ -28,4 +28,11 @@ describe('resume command for a terminal restart', () => {
       'the key comes back with the environment',
     );
   });
+
+  it('fetches from Last.fm again rather than reading the old download', () => {
+    assert.deepEqual(
+      resumeCommand({ 'lastfm-user': 'me', input: '/tmp/malachite-lastfm-123.csv' }, self, { LASTFM_API_KEY: 'k' }),
+      [...self, '--lastfm-user', 'me'],
+    );
+  });
 });

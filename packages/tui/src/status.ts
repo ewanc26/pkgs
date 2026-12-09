@@ -102,18 +102,32 @@ export function startStatus(
   // Lines are printed to stdout: link them only when that is the terminal.
   linkLines: boolean = target === 1,
 ): void {
+  // This program reports for itself, or not at all; whatever it starts must
+  // not report as it, so the token goes even when nothing is reported.
+  const token = tokenFrom(env.OSC7577_TOKEN);
+  delete env.OSC7577_TOKEN;
   if (fd !== null || target === null) return;
   fd = target;
   app = name.replace(/[^A-Za-z0-9_.+-]/g, '').slice(0, 32) || 'cli';
   progressBar = progressBarSupported(env);
   links = linkLines;
-  resumeToken = tokenFrom(env.OSC7577_TOKEN);
-  // This program reports for itself; whatever it starts must not.
-  delete env.OSC7577_TOKEN;
+  resumeToken = token;
   // Save the title to restore on exit (xterm title stack; ignored elsewhere).
   write('\x1b[22;2t');
   setTitle(app);
   process.once('exit', finishStatus);
+  process.once('SIGTERM', onSigterm);
+}
+
+/**
+ * SIGTERM ends Node without 'exit'. The tab is cleared and the title restored,
+ * but the restart report stays: a terminal or server shutting down sends it,
+ * and is the one that brings the program back. The signal is then raised
+ * again, unless the program handles SIGTERM itself.
+ */
+function onSigterm(): void {
+  finishStatus(143, { keepResume: true });
+  if (process.listenerCount('SIGTERM') === 0) process.kill(process.pid, 'SIGTERM');
 }
 
 /** Running, with an optional percentage. */
@@ -190,11 +204,12 @@ function flush(): void {
 }
 
 /** On exit: the outcome stays behind for the person to find; the title is restored. */
-export function finishStatus(code: number): void {
+export function finishStatus(code: number, opts: { keepResume?: boolean } = {}): void {
   if (fd === null) return;
+  process.off('SIGTERM', onSigterm);
   if (timer) clearTimeout(timer);
   timer = null;
-  const last = code !== 0
+  const last = opts.keepResume ? null : code !== 0
     ? { state: 'error' as const, msg: outcome?.state === 'error' ? outcome.msg : `Exited with code ${code}` }
     : outcome;
   write(last ? encodeReport(app, last) : `\x1b]7501;state=clear\x1b\\`);
@@ -202,8 +217,8 @@ export function finishStatus(code: number): void {
   if (progressBar) write('\x1b]9;4;0\x1b\\');
   // An exit is the person ending the program, or the program ending on its own:
   // nothing to bring back. A restarting terminal ends it with SIGHUP, which
-  // skips 'exit', so the report stays for it.
-  clearResume();
+  // skips 'exit', or SIGTERM, so the report stays for it.
+  if (!opts.keepResume) clearResume();
   write('\x1b[23;2t');
   fd = null;
 }
@@ -294,7 +309,9 @@ function plain(text: string, max: number): string {
     .replace(/[\u0000-\u001f\u007f-\u009f]+/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
-  return line.length > max ? `${line.slice(0, max - 1)}…` : line;
+  // By code points, so a cut never splits a surrogate pair.
+  const chars = Array.from(line);
+  return chars.length > max ? `${chars.slice(0, max - 1).join('')}…` : line;
 }
 
 function write(sequence: string): void {

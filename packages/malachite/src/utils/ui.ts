@@ -52,7 +52,10 @@ export function createProgressBar(total: number, title: string): ProgressBar {
   bar.start(total, 0, { speed: 0 });
   const update = bar.update.bind(bar) as (value: number, payload?: object) => void;
   (bar as { update: (value: number, payload?: object) => void }).update = (value, payload) => {
-    reportWorking(`${title}: ${value.toLocaleString()} / ${total.toLocaleString()}`, percentOf(value, total));
+    // cli-progress also takes update(payload) or update() with no value.
+    if (typeof value === 'number') {
+      reportWorking(`${title}: ${value.toLocaleString()} / ${total.toLocaleString()}`, percentOf(value, total));
+    }
     update(value, payload);
   };
   return bar;

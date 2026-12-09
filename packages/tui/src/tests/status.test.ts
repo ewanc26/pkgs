@@ -180,4 +180,32 @@ describe('program status', () => {
     finishStatus(0);
     assert.match(resumes(read().raw).at(-1)!, /clear=1$/, 'an exit leaves nothing to resume');
   });
+
+  it('drops the token even when nothing is reported', () => {
+    const env: NodeJS.ProcessEnv = { OSC7577_TOKEN: 'abcdefghijklmnopqrstuvwxyz012345' };
+    startStatus('malachite', null, env);
+    assert.equal(env.OSC7577_TOKEN, undefined);
+  });
+
+  it('on SIGTERM clears the tab and restores the title, but keeps the restart', () => {
+    const env: NodeJS.ProcessEnv = { OSC7577_TOKEN: 'abcdefghijklmnopqrstuvwxyz012345', TERM_PROGRAM: 'ghostty' };
+    const read = capture(env);
+    reportWorking('Tidy: 5 / 10', 50);
+    reportResume(['/usr/bin/malachite', '-m', 'tidy']);
+    finishStatus(143, { keepResume: true });
+    const { raw, reports } = read();
+    assert.equal(reports.at(-1)!.state, 'clear');
+    assert.ok(raw.includes('\x1b]9;4;0\x1b\\'), 'the progress bar goes');
+    assert.ok(raw.endsWith('\x1b[23;2t'), 'the title is restored');
+    assert.doesNotMatch(raw, /\x1b\]7577;[^\x1b]*clear=1/, 'the restart report stays');
+  });
+
+  it('shortens a long title without splitting a character', () => {
+    const read = capture();
+    reportWorking('😀'.repeat(200));
+    finishStatus(0);
+    const title = read().titles.at(-1)!;
+    assert.match(title, /😀…$/, 'the title was cut');
+    assert.doesNotMatch(title, /[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/);
+  });
 });
