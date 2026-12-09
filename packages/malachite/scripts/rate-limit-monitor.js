@@ -40,185 +40,163 @@ function getMalachiteStateDir() {
   return target;
 }
 
-const stateDir = path.join(getMalachiteStateDir(), 'state');
-const rateLimitFile = path.join(stateDir, 'rate-limit.json');
-const importStateFile = path.join(stateDir, 'import-state.json');
+const malachiteDir = getMalachiteStateDir();
+const importDir = path.join(malachiteDir, 'state');
+
+/** The CREATE/UPDATE/DELETE budget a PDS enforces per account and does not advertise. */
+const DAILY_POINTS = 35_000;
+const DAILY_WINDOW_SECONDS = 86_400;
+/** Share of it malachite leaves for other apps (STANDARD_DAILY_WRITE_BUDGET.reserve). */
+const DAILY_RESERVE = 0.15;
+
+const now = Math.floor(Date.now() / 1000);
+
+function readJson(file) {
+  try {
+    return JSON.parse(fs.readFileSync(file, 'utf8'));
+  } catch (error) {
+    console.log(`❌ Could not read ${path.basename(file)}: ${error.message}`);
+    return null;
+  }
+}
+
+function listFiles(dir, pattern) {
+  if (!fs.existsSync(dir)) return [];
+  return fs.readdirSync(dir).filter((name) => pattern.test(name)).sort().map((name) => path.join(dir, name));
+}
+
+function duration(seconds) {
+  const s = Math.max(0, Math.round(seconds));
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  if (h > 0) return `${h}h ${m}m`;
+  if (m > 0) return `${m}m`;
+  return `${s}s`;
+}
+
+function bar(fraction) {
+  const width = 40;
+  const used = Math.min(width, Math.max(0, Math.round(fraction * width)));
+  return '█'.repeat(used) + '░'.repeat(width - used);
+}
+
+function percent(fraction) {
+  return `${(fraction * 100).toFixed(1)}%`;
+}
+
+/**
+ * `rate-limit-v2.json` is the shared ledger of older versions; newer ones keep
+ * `rate-limit-v2.<account>.json` per account, the DID's `:` replaced by `_`.
+ */
+function accountLabel(file) {
+  const match = /^rate-limit-v2\.(.+)\.json$/.exec(path.basename(file));
+  return match ? match[1].replace(/^did_(plc|web)_/, 'did:$1:') : 'shared (older versions)';
+}
+
+const rateLimitFiles = listFiles(malachiteDir, /^rate-limit-v2(\..+)?\.json$/);
+const importFiles = listFiles(importDir, /^import-.+\.json$/);
+let lowestDailyLeft = null;
 
 console.log('═══════════════════════════════════════════════');
 console.log('  Malachite Rate Limit Monitor');
 console.log('═══════════════════════════════════════════════\n');
 
-// Check rate limit state
 console.log('📊 Rate Limit Status');
 console.log('─────────────────────────────────────────────');
 
-if (!fs.existsSync(rateLimitFile)) {
+if (rateLimitFiles.length === 0) {
   console.log('Status: No rate limit data available yet');
-  console.log('        (Will be created after first API call)\n');
-} else {
-  try {
-    const rateLimitData = JSON.parse(fs.readFileSync(rateLimitFile, 'utf8'));
-    const { limit, remaining, windowSeconds, updatedAt } = rateLimitData;
-    
-    const now = Math.floor(Date.now() / 1000);
-    const age = now - (updatedAt || 0);
-    const ageMinutes = Math.floor(age / 60);
-    const ageHours = Math.floor(ageMinutes / 60);
-    
-    console.log(`Limit:     ${limit?.toLocaleString() || 'Unknown'} points per window`);
-    console.log(`Remaining: ${remaining?.toLocaleString() || 'Unknown'} points`);
-    console.log(`Window:    ${windowSeconds || 'Unknown'}s (${Math.floor((windowSeconds || 0) / 60)}m)`);
-    
-    if (limit && remaining !== undefined) {
-      const usedPercent = ((limit - remaining) / limit * 100).toFixed(1);
-      const remainingPercent = (remaining / limit * 100).toFixed(1);
-      console.log(`Used:      ${usedPercent}% of quota`);
-      console.log(`Available: ${remainingPercent}% remaining`);
-      
-      // Visual bar
-      const barLength = 40;
-      const usedBars = Math.floor((limit - remaining) / limit * barLength);
-      const remainingBars = barLength - usedBars;
-      const bar = '█'.repeat(usedBars) + '░'.repeat(remainingBars);
-      console.log(`Progress:  [${bar}]`);
-      
-      // Warning if low
-      if (remaining < limit * 0.1) {
-        console.log('\n⚠️  WARNING: Low quota remaining!');
-        console.log('   Consider waiting for quota reset before continuing.');
-      } else if (remaining < limit * 0.25) {
-        console.log('\n⚡ NOTICE: Quota below 25%');
-        console.log('   Import will slow down or pause if needed.');
-      }
-    }
-    
-    console.log(`\nLast Updated: ${ageHours > 0 ? `${ageHours}h` : `${ageMinutes}m`} ago`);
-    
-    if (windowSeconds && remaining !== undefined && remaining < 100) {
-      const resetTime = updatedAt + windowSeconds;
-      const resetIn = resetTime - now;
-      if (resetIn > 0) {
-        const resetMinutes = Math.floor(resetIn / 60);
-        const resetHours = Math.floor(resetMinutes / 60);
-        console.log(`Resets in:    ${resetHours > 0 ? `${resetHours}h ${resetMinutes % 60}m` : `${resetMinutes}m`}`);
-      }
-    }
-    
-  } catch (error) {
-    console.log(`❌ Error reading rate limit file: ${error.message}`);
-  }
+  console.log('        (Will be created after the first write)\n');
 }
 
-console.log('');
+for (const file of rateLimitFiles) {
+  const data = readJson(file);
+  if (!data) continue;
+  console.log(`Account:   ${accountLabel(file)}`);
 
-// Check import state
+  if (data.blockedUntil && data.blockedUntil > now) {
+    console.log(`⛔ Blocked by the server for ${duration(data.blockedUntil - now)} more`);
+  }
+
+  // The hourly window the server advertises in its rate-limit headers.
+  const state = data.state;
+  if (state && state.limit > 0) {
+    const expired = state.resetAt <= now;
+    const remaining = expired ? state.limit : state.remaining;
+    console.log(`Window:    ${remaining.toLocaleString()} of ${state.limit.toLocaleString()} points left (${duration(state.windowSeconds)} window)`);
+    console.log(`           [${bar((state.limit - remaining) / state.limit)}] ${percent((state.limit - remaining) / state.limit)} used`);
+    console.log(expired ? '           Window has reset since the last write' : `           Resets in ${duration(state.resetAt - now)}`);
+  } else {
+    console.log('Window:    Not learned yet (no rate-limit headers seen)');
+  }
+
+  // The daily budget, counted from the points malachite itself spent.
+  if (Array.isArray(data.spent)) {
+    const since = now - DAILY_WINDOW_SECONDS;
+    const live = data.spent.filter(([at]) => at > since);
+    const spent = Math.max(0, live.reduce((sum, [, points]) => sum + points, 0));
+    const allowance = Math.floor(DAILY_POINTS * (1 - DAILY_RESERVE));
+    const left = Math.max(0, allowance - spent);
+    lowestDailyLeft = lowestDailyLeft === null ? left / allowance : Math.min(lowestDailyLeft, left / allowance);
+    console.log(`Daily:     ${spent.toLocaleString()} of ${allowance.toLocaleString()} points spent in the last 24h`);
+    console.log(`           [${bar(spent / allowance)}] ${percent(spent / allowance)} of malachite's share`);
+    console.log(`           (${percent(DAILY_RESERVE)} of the ${DAILY_POINTS.toLocaleString()}-point budget is left for other apps)`);
+    if (left === 0 && live.length > 0) {
+      const oldest = Math.min(...live.map(([at]) => at));
+      console.log(`           Points start coming back in ${duration(oldest + DAILY_WINDOW_SECONDS - now)}`);
+    }
+  } else {
+    console.log('Daily:     Not tracked by this version of malachite');
+  }
+
+  const mtime = fs.statSync(file).mtimeMs / 1000;
+  console.log(`Updated:   ${duration(now - mtime)} ago\n`);
+}
+
 console.log('📦 Import Status');
 console.log('─────────────────────────────────────────────');
 
-if (!fs.existsSync(importStateFile)) {
-  console.log('Status: No import in progress\n');
-} else {
-  try {
-    const importData = JSON.parse(fs.readFileSync(importStateFile, 'utf8'));
-    const { totalRecords, processedRecords, successCount, errorCount, completed, startedAt, completedAt } = importData;
-    
-    if (completed) {
-      console.log('Status: ✅ Import completed');
-      console.log(`Total:  ${totalRecords?.toLocaleString() || 'Unknown'} records`);
-      console.log(`Success: ${successCount?.toLocaleString() || 'Unknown'} records`);
-      if (errorCount > 0) {
-        console.log(`Errors:  ${errorCount.toLocaleString()} records`);
-      }
-      
-      if (startedAt && completedAt) {
-        const duration = new Date(completedAt).getTime() - new Date(startedAt).getTime();
-        const hours = Math.floor(duration / (1000 * 60 * 60));
-        const minutes = Math.floor((duration % (1000 * 60 * 60)) / (1000 * 60));
-        console.log(`Duration: ${hours}h ${minutes}m`);
-      }
-      
-      console.log(`\nCompleted: ${new Date(completedAt).toLocaleString()}`);
-    } else {
-      console.log('Status: 🔄 Import in progress');
-      console.log(`Total:     ${totalRecords?.toLocaleString() || 'Unknown'} records`);
-      console.log(`Processed: ${processedRecords?.toLocaleString() || 'Unknown'} records`);
-      console.log(`Success:   ${successCount?.toLocaleString() || 'Unknown'} records`);
-      if (errorCount > 0) {
-        console.log(`Errors:    ${errorCount.toLocaleString()} records`);
-      }
-      
-      if (totalRecords && processedRecords !== undefined) {
-        const progress = (processedRecords / totalRecords * 100).toFixed(1);
-        console.log(`Progress:  ${progress}%`);
-        
-        // Visual bar
-        const barLength = 40;
-        const progressBars = Math.floor(processedRecords / totalRecords * barLength);
-        const remainingBars = barLength - progressBars;
-        const bar = '█'.repeat(progressBars) + '░'.repeat(remainingBars);
-        console.log(`           [${bar}]`);
-        
-        const remaining = totalRecords - processedRecords;
-        console.log(`Remaining: ${remaining.toLocaleString()} records`);
-      }
-      
-      if (startedAt) {
-        const elapsed = Date.now() - new Date(startedAt).getTime();
-        const hours = Math.floor(elapsed / (1000 * 60 * 60));
-        const minutes = Math.floor((elapsed % (1000 * 60 * 60)) / (1000 * 60));
-        console.log(`\nElapsed: ${hours}h ${minutes}m`);
-        console.log(`Started: ${new Date(startedAt).toLocaleString()}`);
-      }
-    }
-    
-  } catch (error) {
-    console.log(`❌ Error reading import state: ${error.message}`);
-  }
+if (importFiles.length === 0) {
+  console.log('Status: No saved imports\n');
 }
 
-console.log('');
+for (const file of importFiles) {
+  const data = readJson(file);
+  if (!data) continue;
+  const { mode, inputFile, totalRecords, processedRecords, successfulRecords, failedRecords, completed, startedAt, lastUpdatedAt } = data;
+  console.log(`Import:    ${mode ?? 'unknown'}${inputFile ? ` — ${inputFile}` : ''}`);
+  console.log(`Status:    ${completed ? '✅ Completed' : '⏸  Unfinished (resume with the same command)'}`);
+  if (totalRecords) {
+    const done = processedRecords ?? 0;
+    console.log(`Progress:  ${done.toLocaleString()} of ${totalRecords.toLocaleString()} records`);
+    console.log(`           [${bar(done / totalRecords)}] ${percent(done / totalRecords)}`);
+  }
+  console.log(`Written:   ${(successfulRecords ?? 0).toLocaleString()}${failedRecords ? `, failed: ${failedRecords.toLocaleString()}` : ''}`);
+  if (startedAt) console.log(`Started:   ${new Date(startedAt).toLocaleString()}`);
+  if (lastUpdatedAt) console.log(`Updated:   ${new Date(lastUpdatedAt).toLocaleString()}`);
+  console.log('');
+}
 
-// Configuration info
 console.log('⚙️  Configuration');
 console.log('─────────────────────────────────────────────');
-console.log(`State Directory: ${stateDir}`);
-console.log(`Rate Limit File: ${fs.existsSync(rateLimitFile) ? '✅ Present' : '⚠️  Not found'}`);
-console.log(`Import State:    ${fs.existsSync(importStateFile) ? '✅ Present' : '⚠️  Not found'}`);
+console.log(`State Directory: ${malachiteDir}`);
+console.log(`Rate limit:      ${rateLimitFiles.length} file(s)`);
+console.log(`Saved imports:   ${importFiles.length} file(s)`);
 
 console.log('\n═══════════════════════════════════════════════\n');
 
-// Recommendations
-if (fs.existsSync(rateLimitFile)) {
-  try {
-    const rateLimitData = JSON.parse(fs.readFileSync(rateLimitFile, 'utf8'));
-    const { limit, remaining } = rateLimitData;
-    
-    if (limit && remaining !== undefined) {
-      console.log('💡 Recommendations:');
-      console.log('─────────────────────────────────────────────');
-      
-      if (remaining < limit * 0.1) {
-        console.log('• WAIT for quota reset before importing more');
-        console.log('• Current quota very low (<10%)');
-      } else if (remaining < limit * 0.25) {
-        console.log('• Consider using default safety margin (75%)');
-        console.log('• Avoid --aggressive mode for now');
-      } else if (remaining > limit * 0.75) {
-        console.log('• ✅ Good quota available');
-        console.log('• Safe to import with default or aggressive settings');
-      } else {
-        console.log('• ✅ Adequate quota available');
-        console.log('• Safe to import with default settings');
-      }
-      
-      console.log('• Always run with --dry-run first to preview');
-      console.log('• System will auto-pause if quota is low');
-      console.log('');
-    }
-  } catch (error) {
-    // Silent - already reported above
+if (lowestDailyLeft !== null) {
+  console.log('💡 Recommendations:');
+  console.log('─────────────────────────────────────────────');
+  if (lowestDailyLeft === 0) {
+    console.log('• Daily share used up: malachite will wait until points come back');
+  } else if (lowestDailyLeft < 0.25) {
+    console.log('• Less than 25% of the daily share left: a large import will pause');
+  } else {
+    console.log('• ✅ Daily share available');
   }
+  console.log('• Run with --dry-run first to preview');
+  console.log('');
 }
 
-// Exit successfully
 process.exit(0);
