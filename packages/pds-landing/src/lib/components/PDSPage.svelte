@@ -85,9 +85,9 @@
 		showLinks = true,
 		showContact = true,
 		showFooter = true,
-		staticLinks = [{ href: 'https://witchsky.app', label: 'Witchsky Web Client' }],
+		staticLinks = [{ href: 'https://bsky.app', label: 'Bluesky Web Client' }],
 		blueskyHandle = 'ewancroft.uk',
-		blueskyClientUrl = 'https://witchsky.app',
+		blueskyClientUrl = 'https://bsky.app',
 		showNixpkg = false,
 		showAtproto = true
 	}: Props = $props();
