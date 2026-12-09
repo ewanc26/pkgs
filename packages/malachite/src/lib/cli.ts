@@ -42,7 +42,7 @@ import { terminalWaitCallbacks } from '../utils/wait-display.js';
 import { startTui, stopTui, exit } from '../utils/tui.js';
 import { fetchExistingRecords, fetchAllRecords, filterNewRecords, displaySyncStats, deduplicateInputRecords, analyzeDuplicates, displayDedupPlan, writeDedupPlan, removeDuplicateRecords, createRecordKey } from './sync.js';
 import { analyzeLegacyRecords, displayPolishPlan, migrateLegacyRecords, writePolishPlan } from './polish.js';
-import { applyTidyPlan, buildTidyPlan, displayTidyPlan, parseTidyFields, writeTidyPlan } from './tidy.js';
+import { applyTidyPlan, buildTidyPlan, copyFilledArtists, displayTidyPlan, parseTidyFields, writeTidyPlan } from './tidy.js';
 import { analyzeArtistNames, displayCleanupPlan, applyArtistCleanup, writeCleanupBackup } from './cleanup.js';
 import { ensureRockskyAccess, crossPostToRocksky, analyzeRockskyDuplicates } from './rocksky.js';
 import { LogLevel, log } from '../utils/logger.js';
@@ -476,11 +476,11 @@ async function fillMissingArtists(
   args: CommandLineArgs,
   recordingClient: RecordingLookupClient,
   reporter: ReturnType<typeof createMusicBrainzReporter>,
-): Promise<PlayRecord[]> {
+): Promise<{ records: PlayRecord[]; unavailable: number }> {
   const gaps = values.filter(value => !value.artists?.length).length;
   if (gaps === 0) {
     log.info('Every record already has an artist — nothing to look up.');
-    return values;
+    return { records: values, unavailable: 0 };
   }
   log.section('Filling Missing Artists');
   log.info(
@@ -489,8 +489,6 @@ async function fillMissingArtists(
   );
   const result = await enrichWithMusicBrainz(values, {
     userAgent: `malachite/v${VERSION} ( https://github.com/ewanc26/pkgs )`,
-    matchCache: createMusicBrainzCache(getMalachiteCacheDir()),
-    recordingBatchSize: args['musicbrainz-batch-size'],
     recordingClient,
     // Records still without an artist are left as they are, not dropped.
     allowUnresolvedApple: true,
@@ -500,8 +498,12 @@ async function fillMissingArtists(
     appleCatalogCache: createAppleCatalogCache(getMalachiteCacheDir()),
     appleCatalogStorefronts: appleStorefronts(args),
   });
-  log.success(`Filled in ${formatLocaleNumber(result.enriched)} artist name(s)`);
-  return result.records;
+  // Take only the artists from the lookup. Release, recording, ISRC and
+  // duration stay with the tidy steps, which check the release title first.
+  const records = values.map((value, index) => copyFilledArtists(value, result.records[index]));
+  const filled = records.filter((record, index) => record !== values[index]).length;
+  log.success(`Filled in ${formatLocaleNumber(filled)} artist name(s)`);
+  return { records, unavailable: result.musicBrainzUnavailable };
 }
 
 /**
