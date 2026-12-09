@@ -64,6 +64,13 @@ the run; a real import with `--canonical-artists` then stops before publishing
 (pass `--allow-musicbrainz-gaps` to publish those names as they are), while a
 dry run only reports them.
 
+Plays that are already in Teal with no artist can be filled in once with
+`-m tidy --fill-artists`. It looks each one up in MusicBrainz with the same
+lookup `--enrich` uses on import, and the names it finds then go through the
+artist spelling and MBID steps like any other. It is opt-in because it makes
+one MusicBrainz request a second, so a large library takes a while. Records
+still without an artist after the lookup are left as they are.
+
 ## Publication rate limiting
 
 Malachite automatically learns the PDS write quota from response headers and

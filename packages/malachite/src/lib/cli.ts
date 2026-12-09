@@ -470,10 +470,6 @@ function createRecordingClient(args: CommandLineArgs): RecordingLookupClient {
 /** Artist names MusicBrainz couldn't be asked about this run. */
 let musicBrainzUnansweredNames = 0;
 
-/**
- * Rewrite artists to their MusicBrainz names, logging each lookup step.
- * `compareOnly`: the names are only used for comparison, not published.
- */
 /** `--fill-artists`: MusicBrainz lookups for records with no artist, as `--enrich` does on import. */
 async function fillMissingArtists(
   values: PlayRecord[],
@@ -508,6 +504,10 @@ async function fillMissingArtists(
   return result.records;
 }
 
+/**
+ * Rewrite artists to their MusicBrainz names, logging each lookup step.
+ * `compareOnly`: the names are only used for comparison, not published.
+ */
 async function canonicalizeWithLog(
   records: PlayRecord[],
   resolver: MusicBrainzArtistResolver,
