@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -164,5 +164,26 @@ test('no notice or check in CI, when opted out, or without a terminal', async ()
     const c = context([], '/nowhere');
     await handleSelfUpdate({ packageName: NAME, from }, { ...c.overrides, ...patch });
     assert.deepEqual([c.out, c.refreshed], [[], []]);
+  }
+});
+
+test('keeps the update check under XDG_STATE_HOME and drops the old ~/.ewanc26 copy', () => {
+  const home = join(temp, 'xdg-home');
+  const legacy = join(home, '.ewanc26', 'self-update');
+  mkdirSync(legacy, { recursive: true });
+  writeFileSync(join(legacy, 'ewanc26-opal.json'), '{}');
+  const realHome = process.env.HOME;
+  process.env.HOME = home;
+  try {
+    const env = { XDG_STATE_HOME: join(home, '.local', 'state') };
+    assert.equal(writeState(NAME, { latest: '0.4.0' }, env), true);
+    assert.equal(readState(NAME, env).latest, '0.4.0');
+    assert.equal(existsSync(join(home, '.local', 'state', 'ewanc26', 'self-update', 'ewanc26-opal.json')), true);
+    assert.equal(existsSync(join(home, '.ewanc26')), false);
+    // Without XDG_STATE_HOME, the state stays in ~/.ewanc26.
+    assert.equal(writeState(NAME, { latest: '0.5.0' }, {}), true);
+    assert.equal(existsSync(join(legacy, 'ewanc26-opal.json')), true);
+  } finally {
+    process.env.HOME = realHome;
   }
 });

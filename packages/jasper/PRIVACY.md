@@ -42,7 +42,9 @@ Your Instagram export files are never modified. They remain exactly as downloade
 ## Data Storage
 
 Jasper stores the following on your local machine, alongside the other pkgs
-tools' state under the shared `~/.ewanc26` directory:
+tools' state under the shared `~/.ewanc26` directory. When `XDG_STATE_HOME` is
+set, that directory is `$XDG_STATE_HOME/ewanc26` instead, and an existing
+`~/.ewanc26/jasper/` is moved there the next time Jasper runs:
 
 | Location                          | Content              | Purpose                    |
 | ---------------------------------- | -------------------- | -------------------------- |

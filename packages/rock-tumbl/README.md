@@ -136,7 +136,8 @@ rock-tumbl \
 
 Signing in uses AT Protocol OAuth: rock-tumbl opens your PDS's sign-in page in
 your browser and never sees your password. The sign-in is saved at
-`~/.ewanc26/rock-tumbl/oauth.json` (readable only by you) and refreshes itself,
+`~/.ewanc26/rock-tumbl/oauth.json`, or under `$XDG_STATE_HOME/ewanc26/` when
+that is set (readable only by you), and refreshes itself,
 so later runs, including non-interactive ones, need nothing more. App passwords
 are no longer accepted.
 
