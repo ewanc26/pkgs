@@ -59,15 +59,39 @@ export function getToolStateDir(tool: string, env: NodeJS.ProcessEnv = process.e
   return target;
 }
 
+/**
+ * Move `from` to `to` so that `to` only ever appears complete. Across file
+ * systems the copy goes to a temporary folder beside `to` first: a run that
+ * is killed or runs out of space mid-copy leaves no half-filled `to` that a
+ * later run would take as done. If another run moved it first, its result
+ * is used.
+ */
 function moveDir(from: string, to: string): void {
   try {
     fs.renameSync(from, to);
+    return;
   } catch (error) {
+    if (movedByAnotherRun(error, to)) return;
     // XDG_STATE_HOME can be on another file system than the home directory.
     if ((error as NodeJS.ErrnoException).code !== 'EXDEV') throw error;
-    fs.cpSync(from, to, { recursive: true, preserveTimestamps: true });
-    fs.rmSync(from, { recursive: true, force: true });
   }
+  const temp = path.join(path.dirname(to), `.${path.basename(to)}.tmp-${process.pid}`);
+  try {
+    fs.rmSync(temp, { recursive: true, force: true });
+    fs.cpSync(from, temp, { recursive: true, preserveTimestamps: true });
+    fs.renameSync(temp, to);
+  } catch (error) {
+    fs.rmSync(temp, { recursive: true, force: true });
+    if (movedByAnotherRun(error, to)) return;
+    throw error;
+  }
+  fs.rmSync(from, { recursive: true, force: true });
+}
+
+/** Two runs started together both try the move; the second finds it done. */
+function movedByAnotherRun(error: unknown, to: string): boolean {
+  const code = (error as NodeJS.ErrnoException).code;
+  return (code === 'ENOENT' || code === 'ENOTEMPTY' || code === 'EEXIST') && fs.existsSync(to);
 }
 
 function removeIfEmpty(dir: string, home: string): void {

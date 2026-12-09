@@ -93,4 +93,69 @@ describe('getToolStateDir', () => {
     assert.equal(fs.existsSync(dir), true);
     assert.equal(fs.existsSync(path.join(home, '.jasper')), false);
   });
+
+  describe('across file systems', () => {
+    const realRename = fs.renameSync;
+    const realCopy = fs.cpSync;
+    afterEach(() => {
+      fs.renameSync = realRename;
+      fs.cpSync = realCopy;
+    });
+    // The first rename, from the home folder, fails as it would across devices.
+    const crossDevice = (from: string) => {
+      fs.renameSync = ((a: fs.PathLike, b: fs.PathLike) => {
+        if (String(a) === from) throw Object.assign(new Error('EXDEV'), { code: 'EXDEV' });
+        return realRename(a, b);
+      }) as typeof fs.renameSync;
+    };
+
+    it('copies through a temporary folder and leaves nothing behind', () => {
+      const legacy = path.join(home, '.ewanc26', 'malachite');
+      fs.mkdirSync(legacy, { recursive: true });
+      fs.writeFileSync(path.join(legacy, 'oauth.json'), '{}');
+      const xdg = path.join(home, '.local', 'state');
+      crossDevice(legacy);
+
+      const dir = getToolStateDir('malachite', { XDG_STATE_HOME: xdg });
+
+      assert.equal(fs.readFileSync(path.join(dir, 'oauth.json'), 'utf8'), '{}');
+      assert.deepEqual(fs.readdirSync(path.dirname(dir)), ['malachite']);
+      assert.equal(fs.existsSync(path.join(home, '.ewanc26')), false);
+    });
+
+    it('leaves no half-copied folder when the copy fails, so the next run tries again', () => {
+      const legacy = path.join(home, '.ewanc26', 'malachite');
+      fs.mkdirSync(legacy, { recursive: true });
+      fs.writeFileSync(path.join(legacy, 'oauth.json'), '{}');
+      const xdg = path.join(home, '.local', 'state');
+      crossDevice(legacy);
+      fs.cpSync = ((source: string, destination: string) => {
+        fs.mkdirSync(destination, { recursive: true });
+        throw Object.assign(new Error('ENOSPC'), { code: 'ENOSPC' });
+      }) as typeof fs.cpSync;
+
+      assert.throws(() => getToolStateDir('malachite', { XDG_STATE_HOME: xdg }), /ENOSPC/);
+      assert.deepEqual(fs.readdirSync(path.join(xdg, 'ewanc26')), []);
+      assert.equal(fs.existsSync(path.join(legacy, 'oauth.json')), true);
+
+      fs.cpSync = realCopy;
+      const dir = getToolStateDir('malachite', { XDG_STATE_HOME: xdg });
+      assert.equal(fs.readFileSync(path.join(dir, 'oauth.json'), 'utf8'), '{}');
+    });
+
+    it('uses the folder another run moved first', () => {
+      const legacy = path.join(home, '.ewanc26', 'malachite');
+      fs.mkdirSync(legacy, { recursive: true });
+      const xdg = path.join(home, '.local', 'state');
+      const target = path.join(xdg, 'ewanc26', 'malachite');
+      // The other run wins between this run's check and its rename.
+      fs.renameSync = ((a: fs.PathLike, b: fs.PathLike) => {
+        realRename(a, b);
+        throw Object.assign(new Error('ENOENT'), { code: 'ENOENT' });
+      }) as typeof fs.renameSync;
+
+      assert.equal(getToolStateDir('malachite', { XDG_STATE_HOME: xdg }), target);
+      assert.equal(fs.existsSync(target), true);
+    });
+  });
 });

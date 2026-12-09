@@ -58,9 +58,13 @@ export function writeState(name: string, state: State, env: NodeJS.ProcessEnv = 
     const path = statePath(name, env);
     mkdirSync(dirname(path), { recursive: true });
     writeFileSync(path, JSON.stringify(state));
-    removeLegacyState(name, env);
-    return true;
   } catch {
     return false;
   }
+  try {
+    removeLegacyState(name, env);
+  } catch {
+    // The new state is written; an old copy left behind is harmless.
+  }
+  return true;
 }
