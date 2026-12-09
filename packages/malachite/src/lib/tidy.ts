@@ -115,6 +115,11 @@ export interface TidyOptions {
   recordingClient?: RecordingLookupClient;
   releaseResolver?: MusicBrainzReleaseResolver;
   recordingReleases?: MusicBrainzRecordingReleases;
+  /**
+   * Ctrl+C: stops the recording lookups. The MusicBrainz resolvers take the
+   * same signal in their constructors.
+   */
+  signal?: AbortSignal;
   /** Each MusicBrainz step: artists, recordings, then release titles. */
   onEvent?: (event: ArtistLookupEvent | RecordingLookupEvent | ReleaseTitleEvent | RecordingReleasesEvent) => void;
 }
@@ -358,8 +363,10 @@ function sessionContext(values: PlayRecord[]) {
   const artistOf = (value: PlayRecord) => normalizeString(value.artists?.[0]?.artistName ?? '');
   return {
     /**
-     * The album the same artist's plays right before and after this one share,
-     * if they all agree, with the nearer of them.
+     * The album of the same artist's plays right before and after this one,
+     * with the nearer of them. One side is enough, but when both are there
+     * they must agree; `sides` says how many were found, so a caller can ask
+     * for both, as {@link fixAlbumsFromSessions} does.
      */
     albumAround(index: number, opts: { otherTracks?: boolean } = {}): { key: string; neighbour: PlayRecord; sides: number } | undefined {
       const value = values[index]!;
@@ -451,7 +458,7 @@ export async function buildTidyPlan(records: TidyRecord[], opts: TidyOptions): P
       release: hasAlbum(value) ? value.releaseName : undefined,
       isrc: value.isrc,
     });
-    await client.prefetch([...queries.values()].map(toQuery), opts.onEvent);
+    await client.prefetch([...queries.values()].map(toQuery), opts.onEvent, opts.signal);
 
     const matches = new Map<string, Awaited<ReturnType<RecordingLookupClient['lookup']>>>();
     const individualBefore = client.individualLookupCount;
@@ -470,7 +477,8 @@ export async function buildTidyPlan(records: TidyRecord[], opts: TidyOptions): P
     });
     let processed = 0;
     for (const [key, value] of queries) {
-      const match = await client.lookup(toQuery(value));
+      opts.signal?.throwIfAborted();
+      const match = await client.lookup(toQuery(value), opts.signal);
       if (match) {
         matches.set(key, match);
         recordingsMatched++;

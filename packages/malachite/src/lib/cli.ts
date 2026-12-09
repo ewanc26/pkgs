@@ -437,6 +437,7 @@ function createArtistResolver(args: CommandLineArgs): MusicBrainzArtistResolver 
     cache: createMusicBrainzArtistCache(getMalachiteCacheDir()),
     ...(overrides ? { overrides } : {}),
     onAttemptFailed: musicBrainzReporter.onAttemptFailed,
+    signal: cancelSignal(),
   });
 }
 
@@ -759,12 +760,15 @@ async function main({ values }: { values: CliValues }): Promise<void> {
           userAgent: `malachite/v${VERSION} ( https://github.com/ewanc26/pkgs )`,
           cache: createReleaseTitleCache(getMalachiteCacheDir()),
           onAttemptFailed: musicBrainzReporter.onAttemptFailed,
+          signal: cancelSignal(),
         }),
         recordingReleases: new MusicBrainzRecordingReleases({
           userAgent: `malachite/v${VERSION} ( https://github.com/ewanc26/pkgs )`,
           cache: createRecordingReleasesCache(getMalachiteCacheDir()),
           onAttemptFailed: musicBrainzReporter.onAttemptFailed,
+          signal: cancelSignal(),
         }),
+        signal: cancelSignal(),
         onEvent: musicBrainzReporter.onEvent,
       });
       displayTidyPlan(plan, dryRun);

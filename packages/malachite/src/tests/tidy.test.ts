@@ -387,6 +387,29 @@ describe('tidy plan', () => {
     assert.deepEqual(plan.changes.map((c) => [c.uri.split('/').pop(), c.after.releaseName]), [['1', 'Лірика']]);
   });
 
+  it('counts a release batch MusicBrainz rejects as unavailable and caches nothing', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'malachite-tidy-rejected-'));
+    try {
+      const impl = (async () => ({
+        ok: false, status: 400, json: async () => ({}), text: async () => 'bad query',
+      }) as unknown as Response) as unknown as typeof fetch;
+      const cache = createReleaseTitleCache(dir);
+      const plan = await buildTidyPlan([
+        record({ releaseName: 'Лiрика', releaseMbId: 'mbid:cbc40449-e74c-4c14-85a6-ae5e2183aa52' }, 1),
+      ], {
+        fields: parseTidyFields('album-names'),
+        releaseResolver: new MusicBrainzReleaseResolver({
+          userAgent: AGENT, fetchImpl: impl, ...FAST, batchRetryPauseMs: 0, cache,
+        }),
+      });
+      assert.equal(plan.albumTitlesRenamed, 0);
+      assert.equal(plan.unavailable, 1);
+      assert.equal(cache.get('cbc40449-e74c-4c14-85a6-ae5e2183aa52'), undefined);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   it('keeps album titles and recording releases on disk, so the next run asks nothing', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'malachite-tidy-cache-'));
     try {

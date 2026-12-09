@@ -119,7 +119,10 @@ export class MusicBrainzReleaseResolver {
           if (this.opts.signal?.aborted) throw err;
           return (err as { reason?: string }).reason ?? (err as Error)?.message ?? String(err);
         }
-        const found = new Map((body?.releases ?? []).map((release) => [release.id?.toLowerCase(), release.title]));
+        // A 4xx: MusicBrainz rejected the query, which says nothing about the
+        // releases in it, so the batch counts as unavailable and isn't cached.
+        if (!body) return 'request rejected by MusicBrainz';
+        const found = new Map((body.releases ?? []).map((release) => [release.id?.toLowerCase(), release.title]));
         for (const id of batch) {
           const title = found.get(id) ?? null;
           this.titles.set(id, title);
@@ -255,8 +258,9 @@ export class MusicBrainzRecordingReleases {
           if (this.opts.signal?.aborted) throw err;
           return (err as { reason?: string }).reason ?? (err as Error)?.message ?? String(err);
         }
+        if (!body) return 'request rejected by MusicBrainz';
         const byId = new Map<string, RecordingRelease[]>();
-        for (const recording of body?.recordings ?? []) {
+        for (const recording of body.recordings ?? []) {
           const id = recording.id?.toLowerCase();
           if (!id) continue;
           const releases = (recording.releases ?? []).flatMap((release) => {
