@@ -8,7 +8,6 @@ import { formatLocaleNumber } from '../utils/platform.js';
 import type { PlayRecord, Config, PublishResult } from '../types.js';
 import { log } from '../utils/logger.js';
 import { getTui } from '../utils/tui.js';
-import { percentOf, reportWorking } from '@ewanc26/tui/status';
 import { POINTS_PER_RECORD, MAX_BATCH_SIZE as MAX_PDS_BATCH_SIZE } from '../config.js';
 import {
   ImportState,
@@ -309,7 +308,6 @@ export async function publishRecordsWithApplyWrites(
     log.progress(
       `[${progress}%] Batch ${batchCounter} (${i + 1}-${Math.min(i + currentBatchSize, totalRecords)}) [${currentBatchSize} records]`
     );
-    reportWorking(`Publishing: ${i.toLocaleString()} / ${totalRecords.toLocaleString()}`, percentOf(i, totalRecords));
 
     const batchStartTime = Date.now();
 

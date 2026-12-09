@@ -40,7 +40,6 @@ import config, { VERSION, RECORD_TYPE, LEGACY_RECORD_TYPE } from '../config.js';
 import { DEFAULT_DEDUP_WINDOW_MS } from '@ewanc26/croft-click-core';
 import { terminalWaitCallbacks } from '../utils/wait-display.js';
 import { startTui, stopTui, exit } from '../utils/tui.js';
-import { fileLink, percentOf, reportCancelled, reportOutcome, reportResume, reportWorking } from '@ewanc26/tui/status';
 import { fetchExistingRecords, fetchAllRecords, filterNewRecords, displaySyncStats, deduplicateInputRecords, analyzeDuplicates, displayDedupPlan, writeDedupPlan, removeDuplicateRecords, createRecordKey } from './sync.js';
 import { analyzeLegacyRecords, displayPolishPlan, migrateLegacyRecords, writePolishPlan } from './polish.js';
 import { applyTidyPlan, buildTidyPlan, displayTidyPlan, parseTidyFields, writeTidyPlan } from './tidy.js';
@@ -253,63 +252,6 @@ export function toArgs(values: CliValues): CommandLineArgs {
   };
 }
 
-/** Flags a restart leaves out: one-off actions, starting over, and secrets Rex would store in plain text. */
-const NOT_RESUMED = new Set<string>([
-  'fresh', 'clear-cache', 'clear-all-caches', 'clear-credentials', 'lastfm-api-key', 'listenbrainz-token',
-  // Derived from --unresolved-apple, which is passed on.
-  'allow-unresolved-apple',
-]);
-
-/**
- * The command that does this run again after the terminal restarts (OSC 7577,
- * which Rex reads), or null when it can't be done safely. Only what was
- * already confirmed skips its question: --yes is added once the person said yes.
- */
-export function resumeCommand(
-  args: CommandLineArgs,
-  self: readonly string[] = selfCommand(),
-  env: NodeJS.ProcessEnv = process.env,
-): string[] | null {
-  if (self.length === 0 || args['clear-cache'] || args['clear-all-caches'] || args['clear-credentials']) return null;
-  // A key typed in or passed as a flag would have to be stored; one from the
-  // environment comes back with the shell.
-  if (args['lastfm-api-key'] && !env.LASTFM_API_KEY) return null;
-  if (args['listenbrainz-token'] && !env.LISTENBRAINZ_TOKEN) return null;
-  const flags: string[] = [];
-  for (const [name, value] of Object.entries(args)) {
-    if (NOT_RESUMED.has(name) || value === undefined || value === false) continue;
-    if (name === 'unresolved-apple' && value === 'stop') continue; // the default, filled in by toArgs
-    flags.push(`--${name}`);
-    if (value !== true) flags.push(String(value));
-  }
-  return [...self, ...flags];
-}
-
-/**
- * This program by absolute path, as it was started (a link such as an npm
- * bin keeps its name): the script itself when it can run, else node and the script.
- */
-function selfCommand(): string[] {
-  const script = process.argv[1] && path.resolve(process.argv[1]);
-  if (!script) return [];
-  try {
-    fs.accessSync(script, fs.constants.X_OK);
-    return [script];
-  } catch {
-    return [process.execPath, script];
-  }
-}
-
-function reportResumeCommand(args: CommandLineArgs): void {
-  const argv = resumeCommand(args);
-  if (argv) reportResume(argv);
-}
-
-/** The person said yes: a restart goes ahead without asking again. */
-function confirmedForResume(args: CommandLineArgs): void {
-  reportResumeCommand({ ...args, yes: true });
-}
-
 /** Whether the flags say what to do, rather than only how. */
 function hasTask(args: CommandLineArgs): boolean {
   return Boolean(
@@ -484,7 +426,7 @@ function appleStorefronts(args: CommandLineArgs): string[] | undefined {
 function createArtistResolver(args: CommandLineArgs): MusicBrainzArtistResolver {
   const overridesFile = args['artist-overrides'];
   const overrides = overridesFile ? readArtistOverrides(overridesFile) : undefined;
-  if (overrides && overridesFile) log.info(`Artist overrides: ${formatLocaleNumber(overrides.size)} spelling(s) from ${fileLink(overridesFile)}`);
+  if (overrides) log.info(`Artist overrides: ${formatLocaleNumber(overrides.size)} spelling(s) from ${overridesFile}`);
   return new MusicBrainzArtistResolver({
     userAgent: `malachite/v${VERSION} ( https://github.com/ewanc26/pkgs )`,
     cache: createMusicBrainzArtistCache(getMalachiteCacheDir()),
@@ -568,7 +510,6 @@ async function main({ values }: { values: CliValues }): Promise<void> {
       // Flags such as -v still apply to what was chosen.
       args = { ...args, ...chosen };
     }
-    reportResumeCommand(args);
 
     const cfg = config as Config;
     let client: Client | null = null;
@@ -576,7 +517,7 @@ async function main({ values }: { values: CliValues }): Promise<void> {
     if (args.dev) {
       log.setLevel(LogLevel.DEBUG);
       log.enableFileLogging(getMalachiteLogsDir(), 'malachite');
-      log.info(`Development mode: debug output, also written to ${fileLink(log.getLogFile()!)}`);
+      log.info(`Development mode: debug output, also written to ${log.getLogFile()}`);
       log.blank();
     }
 
@@ -637,10 +578,7 @@ async function main({ values }: { values: CliValues }): Promise<void> {
       log.section('Fetching from Last.fm');
       log.progress(`Fetching scrobbles for ${args['lastfm-user']}…`);
       lastfmTempFile = await fetchLastFmToTempFile(args['lastfm-user'], args['lastfm-api-key'], {
-        onProgress: (p) => {
-          log.progress(`  Page ${p.page}/${p.totalPages} — ${formatLocaleNumber(p.fetched)} scrobble(s) so far…`);
-          reportWorking(`Last.fm: page ${p.page} / ${p.totalPages}`, percentOf(p.page, p.totalPages));
-        },
+        onProgress: (p) => log.progress(`  Page ${p.page}/${p.totalPages} — ${formatLocaleNumber(p.fetched)} scrobble(s) so far…`),
       });
       args.input = lastfmTempFile;
       log.success('Fetched scrobbles from Last.fm');
@@ -709,11 +647,10 @@ async function main({ values }: { values: CliValues }): Promise<void> {
 
       if (plan.totalDuplicates === 0 && rockskyDuplicates === 0) {
         log.success('No duplicates found — your records are clean.');
-        reportOutcome('No duplicates found');
         return;
       }
       const dedupPlanFile = writeDedupPlan(plan, getMalachiteLogsDir());
-      log.info(`Full plan (one JSON line per group: the copy kept, the copies removed): ${fileLink(dedupPlanFile)}`);
+      log.info(`Full plan (one JSON line per group: the copy kept, the copies removed): ${dedupPlanFile}`);
       log.blank();
 
       if (dryRun) {
@@ -737,17 +674,15 @@ async function main({ values }: { values: CliValues }): Promise<void> {
           log.info('Duplicate removal cancelled by user.');
           await exit(0);
         }
-        confirmedForResume(args);
       }
 
       // 3. Execute the reviewed plan.
       if (plan.totalDuplicates > 0) {
-        const removed = await removeDuplicateRecords(client, plan, (n) => { log.progress(`Removed ${n.toLocaleString()} / ${plan.totalDuplicates.toLocaleString()}…`); reportWorking(`Removing duplicates: ${n.toLocaleString()} / ${plan.totalDuplicates.toLocaleString()}`, percentOf(n, plan.totalDuplicates)); }, killswitchSignal(), terminalWaitCallbacks());
+        const removed = await removeDuplicateRecords(client, plan, (n) => log.progress(`Removed ${n.toLocaleString()} / ${plan.totalDuplicates.toLocaleString()}…`), killswitchSignal(), terminalWaitCallbacks());
         log.success(`Removed ${removed.toLocaleString()} duplicate records from Teal.`);
-        reportOutcome(`Removed ${removed.toLocaleString()} duplicate record(s)`);
       }
       if (rockskyPlan && rockskyDuplicates > 0) {
-        const removed = await removeDuplicateRecords(client, rockskyPlan, (n) => { log.progress(`Removed ${n.toLocaleString()} / ${rockskyDuplicates.toLocaleString()}…`); reportWorking(`Removing Rocksky duplicates: ${n.toLocaleString()} / ${rockskyDuplicates.toLocaleString()}`, percentOf(n, rockskyDuplicates)); }, killswitchSignal(), terminalWaitCallbacks());
+        const removed = await removeDuplicateRecords(client, rockskyPlan, (n) => log.progress(`Removed ${n.toLocaleString()} / ${rockskyDuplicates.toLocaleString()}…`), killswitchSignal(), terminalWaitCallbacks());
         log.success(`Removed ${removed.toLocaleString()} duplicate Rocksky scrobbles.`);
       }
       return;
@@ -774,32 +709,28 @@ async function main({ values }: { values: CliValues }): Promise<void> {
       displayTidyPlan(plan, dryRun);
       if (plan.changes.length === 0) {
         log.success('Nothing to tidy — your records are already clean.');
-        reportOutcome('Nothing to tidy');
         return;
       }
       const planFile = writeTidyPlan(plan, getMalachiteLogsDir());
-      log.info(`Full plan (one JSON line per record, before/after): ${fileLink(planFile)}`);
+      log.info(`Full plan (one JSON line per record, before/after): ${planFile}`);
 
       if (dryRun) {
         log.info('DRY RUN: nothing was written to Teal.');
         log.info('Remove --dry-run to apply the plan.');
-        reportOutcome(`Tidy preview: ${plan.changes.length.toLocaleString()} record(s) would change`);
         return;
       }
 
       if (!args.yes) {
         log.warn(`This will update ${plan.changes.length.toLocaleString()} record(s) in Teal in place (same rkeys).`);
-        log.info(`Review the plan first: ${fileLink(planFile)}`);
+        log.info(`Review the plan first: ${planFile}`);
         log.blank();
         if (isNonInteractive()) {
           throw new Error('Tidy mode requires confirmation. Pass -y/--yes to proceed, or run interactively.');
         }
         if (!(await confirm('Are you sure you want to continue?', false))) {
           log.info('Tidy cancelled by user.');
-          reportCancelled('Tidy cancelled');
           await exit(0);
         }
-        confirmedForResume(args);
       }
 
       // An UPDATE costs 2 points: Bluesky's PDS allows 5,000 an hour and
@@ -810,21 +741,15 @@ async function main({ values }: { values: CliValues }): Promise<void> {
         log.info(`Paced to the daily write budget this takes about ${days.toFixed(1)} days (~14,000 updates a day); leave it running.`);
       }
       const result = await applyTidyPlan(client, plan, {
-        onProgress: (done, total) => {
-          log.progress(`Updated ${done.toLocaleString()} / ${total.toLocaleString()}…`);
-          reportWorking(`Tidy: ${done.toLocaleString()} / ${total.toLocaleString()} updated`, percentOf(done, total));
-        },
+        onProgress: (done, total) => log.progress(`Updated ${done.toLocaleString()} / ${total.toLocaleString()}…`),
         onWait: (until) => log.warn(`Rate limit reached: waiting until ${until.toLocaleString()} for the window to reset…`),
         signal: cancelSignal(),
       });
       if (result.cancelled) {
         const left = plan.changes.length - result.updated - result.failed;
         log.warn(`Tidy stopped by user: ${result.updated.toLocaleString()} updated, ${left.toLocaleString()} left. Run tidy again to continue.`);
-        reportCancelled(`Tidy stopped: ${result.updated.toLocaleString()} updated, ${left.toLocaleString()} left`);
       } else {
         log.success(`Updated ${result.updated.toLocaleString()} record(s) in Teal.`);
-        reportOutcome(`Tidy: ${result.updated.toLocaleString()} record(s) updated` +
-          (result.failed > 0 ? `, ${result.failed.toLocaleString()} failed` : ''));
       }
       if (result.failed > 0) {
         log.warn(`${result.failed.toLocaleString()} update(s) failed (changed since the plan, or rejected); run tidy again to retry them.`);
@@ -859,13 +784,12 @@ async function main({ values }: { values: CliValues }): Promise<void> {
 
       if (plan.legacyTotal === 0) {
         log.success(args.rocksky ? 'No legacy records to migrate.' : 'No legacy records to migrate — nothing to do!');
-        reportOutcome('No legacy records to migrate');
         await crossPostTealPlays();
         return;
       }
 
       const polishPlanFile = writePolishPlan(plan, getMalachiteLogsDir());
-      log.info(`Full plan (one JSON line per legacy record: backfill or delete): ${fileLink(polishPlanFile)}`);
+      log.info(`Full plan (one JSON line per legacy record: backfill or delete): ${polishPlanFile}`);
       log.blank();
 
       if (dryRun) {
@@ -885,13 +809,11 @@ async function main({ values }: { values: CliValues }): Promise<void> {
           log.info('Migration cancelled by user.');
           await exit(0);
         }
-        confirmedForResume(args);
         log.blank();
       }
 
       await migrateLegacyRecords(client, plan, false);
       log.success('Migration complete!');
-      reportOutcome('Polish complete');
 
       try {
         await client.call(com.atproto.repo.createRecord.main as any, {
@@ -927,7 +849,6 @@ async function main({ values }: { values: CliValues }): Promise<void> {
 
       if (plan.changes.length === 0) {
         log.success('Nothing to clean up — no artist names carry a YouTube channel suffix.');
-        reportOutcome('Nothing to clean up');
         return;
       }
 
@@ -946,7 +867,6 @@ async function main({ values }: { values: CliValues }): Promise<void> {
           log.info('Cleanup cancelled by user.');
           await exit(0);
         }
-        confirmedForResume(args);
         log.blank();
       }
 
@@ -957,20 +877,16 @@ async function main({ values }: { values: CliValues }): Promise<void> {
       } catch (err) {
         throw new Error(`Could not save a backup before rewriting: ${(err as Error).message}`);
       }
-      log.info(`Originals of ${plan.changes.length.toLocaleString()} record(s) saved to ${fileLink(backupPath)}`);
+      log.info(`Originals of ${plan.changes.length.toLocaleString()} record(s) saved to ${backupPath}`);
       log.blank();
 
       const result = await applyArtistCleanup(client, plan, {
-        onProgress: (done, total) => {
-          log.progress(`  Cleaned ${done.toLocaleString()} / ${total.toLocaleString()}…`);
-          reportWorking(`Cleaning artist names: ${done.toLocaleString()} / ${total.toLocaleString()}`, percentOf(done, total));
-        },
+        onProgress: (done, total) => log.progress(`  Cleaned ${done.toLocaleString()} / ${total.toLocaleString()}…`),
         ...terminalWaitCallbacks(),
         signal: killswitchSignal(),
       });
 
       log.success(`Cleaned ${result.updated.toLocaleString()} artist name(s).`);
-      reportOutcome(`Cleaned ${result.updated.toLocaleString()} artist name(s)`);
       if (result.failed > 0) {
         log.warn(`${result.failed.toLocaleString()} record(s) failed — run -m cleanup again to retry them.`);
       }
@@ -1124,7 +1040,6 @@ async function main({ values }: { values: CliValues }): Promise<void> {
 
       if (records.length === 0 && carSyncOk) {
         log.success('All records already exist in Teal. Nothing to import!');
-        reportOutcome('Nothing to import: all records already exist');
         if (args.rocksky) await crossPostToRocksky(client, alreadyInTeal, crossPostOptions);
         await exit(0);
       }
@@ -1263,7 +1178,7 @@ async function main({ values }: { values: CliValues }): Promise<void> {
         );
         for (const title of titles.slice(0, 5)) log.warn(`  • ${title}`);
         if (titles.length > 5) log.warn(`  …and ${formatLocaleNumber(titles.length - 5)} more`);
-        log.info(`Saved for review: ${fileLink(file)}`);
+        log.info(`Saved for review: ${file}`);
         log.blank();
       }
     }
@@ -1291,7 +1206,6 @@ async function main({ values }: { values: CliValues }): Promise<void> {
           log.info('Danger Zone cancelled.');
           await exit(0);
         }
-        confirmedForResume(args);
       }
     }
     // Passed through to publishRecordsWithApplyWrites for its (ignored) legacy
@@ -1366,7 +1280,6 @@ async function main({ values }: { values: CliValues }): Promise<void> {
         log.info('Cancelled by user.');
         await exit(0);
       }
-      confirmedForResume(args);
       log.blank();
     }
 
@@ -1400,18 +1313,14 @@ async function main({ values }: { values: CliValues }): Promise<void> {
     log.blank();
     if (result.cancelled) {
       log.warn(`Stopped: ${result.successCount.toLocaleString()} processed`);
-      reportCancelled(`Import stopped: ${result.successCount.toLocaleString()} processed`);
       if (importState) log.info('Progress saved. Run the same command again to resume where you left off.');
     } else if (dryRun) {
       const modeLabel = mode === 'combined' ? 'COMBINED' : mode === 'sync' ? 'SYNC' : '';
       log.success(`Dry run complete${modeLabel ? ` (${modeLabel})` : ''}`);
-      reportOutcome(`Dry run complete: ${totalRecords.toLocaleString()} record(s)`);
     } else {
       const modeLabel = mode === 'combined' ? 'Combined' : mode === 'sync' ? 'Sync' : 'Import';
       log.success(`${modeLabel} complete!`);
       log.info(`Processed: ${result.successCount.toLocaleString()} (${result.errorCount.toLocaleString()} failed)`);
-      reportOutcome(`${modeLabel} complete: ${result.successCount.toLocaleString()} published` +
-        (result.errorCount > 0 ? `, ${result.errorCount.toLocaleString()} failed` : ''));
       if (mode === 'sync' || mode === 'combined') {
         const skipped = rawRecordCount - totalRecords;
         if (skipped > 0) {
@@ -1455,7 +1364,6 @@ async function main({ values }: { values: CliValues }): Promise<void> {
     if (err.message === 'Operation cancelled by user' || isImportCancelled()) {
       log.blank();
       log.warn('Operation cancelled by user');
-      reportCancelled();
       await exit(0);
     }
     throw error;
