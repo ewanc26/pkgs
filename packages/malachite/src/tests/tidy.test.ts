@@ -2,7 +2,7 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { MusicBrainzArtistResolver, MusicBrainzClient, stripReleaseSuffix } from '@ewanc26/croft-click-core';
 import type { PlayRecord } from '@ewanc26/croft-click-core';
-import { applyTidyPlan, buildTidyPlan, copyFilledArtists, parseTidyFields } from '../lib/tidy.js';
+import { applyTidyPlan, buildTidyPlan, copyFilledArtists, fillMissingArtistsWith, parseTidyFields } from '../lib/tidy.js';
 
 const AGENT = 'malachite-test/0 ( https://example.invalid )';
 const FAST = { retryDelayMs: 0, requestIntervalMs: 0 };
@@ -176,6 +176,31 @@ describe('tidy plan', () => {
     const named = record({ artists: [{ artistName: 'Kept' }] }, 4).value;
     assert.equal(copyFilledArtists(named, enriched), named);
     assert.equal(copyFilledArtists(value, undefined), value);
+  });
+
+  it('looks up only the gap records, tolerates a missing musicServiceUri, and maps results by index', async () => {
+    const named = record({ artists: [{ artistName: 'Kept' }] }, 6).value;
+    const noUri = record({ artists: undefined, musicServiceUri: undefined }, 7).value;
+    const withUri = record({ artists: undefined, musicServiceUri: 'https://music.apple.com/x' }, 8).value;
+    const sent: PlayRecord[] = [];
+    const result = await fillMissingArtistsWith([named, noUri, withUri], async (records) => {
+      sent.push(...records);
+      return {
+        records: records.map((value) => ({ ...value, artists: [{ artistName: `Found ${value.trackName}` }] })),
+        unavailable: 1,
+      };
+    });
+    // Only the two gaps are looked up, and the lookup never sees an undefined URI.
+    assert.equal(sent.length, 2);
+    assert.ok(sent.every((value) => typeof value.musicServiceUri === 'string'));
+    assert.equal(sent[0].musicServiceUri, '');
+    // The named record is returned untouched, and each gap gets its own match.
+    assert.equal(result.records[0], named);
+    assert.equal(result.records[1].musicServiceUri, undefined);
+    assert.equal(result.records[1].artists?.[0].artistName, `Found ${noUri.trackName}`);
+    assert.equal(result.records[2].artists?.[0].artistName, `Found ${withUri.trackName}`);
+    assert.equal(result.filled, 2);
+    assert.equal(result.unavailable, 1);
   });
 
   it('does not attach a compilation release to a filled play, and reports outages', async () => {

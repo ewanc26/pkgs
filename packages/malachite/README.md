@@ -65,11 +65,15 @@ the run; a real import with `--canonical-artists` then stops before publishing
 dry run only reports them.
 
 Plays that are already in Teal with no artist can be filled in once with
-`-m tidy --fill-artists`. It looks each one up in MusicBrainz with the same
-lookup `--enrich` uses on import, and the names it finds then go through the
-artist spelling and MBID steps like any other. It is opt-in because it makes
-one MusicBrainz request a second, so a large library takes a while. Records
-still without an artist after the lookup are left as they are.
+`-m tidy --fill-artists` (with `artists` in `--tidy-fields`). It looks each one
+up with the same lookup `--enrich` uses on import: MusicBrainz, or ListenBrainz
+with `--recording-lookup listenbrainz`. Plays from Apple Music are also tried in
+Apple's catalogue first, as `--enrich` does. Only the artist is taken from the
+match. Release, recording and ISRC are left to the other tidy steps, which check
+the release title before using a release MBID. It is opt-in because the
+lookups are paced (about one request a second for MusicBrainz), so a large
+library takes a while. Records still without an artist after the lookup are
+left as they are.
 
 ## Publication rate limiting
 

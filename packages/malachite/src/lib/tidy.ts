@@ -133,6 +133,33 @@ export function copyFilledArtists(value: PlayRecord, enriched: PlayRecord | unde
   return { ...value, artists: enriched.artists };
 }
 
+/**
+ * `--fill-artists`: look up only the records that have no artist, and copy
+ * back only their artists. The lookup gets an empty `musicServiceUri` for a
+ * record that has none, because the enrichment code reads that field without a
+ * check; the record written back is always the original.
+ */
+export async function fillMissingArtistsWith(
+  values: PlayRecord[],
+  enrich: (records: PlayRecord[]) => Promise<{ records: PlayRecord[]; unavailable: number }>,
+): Promise<{ records: PlayRecord[]; unavailable: number; filled: number }> {
+  const gapIndexes = values.flatMap((value, index) => (value.artists?.length ? [] : [index]));
+  if (gapIndexes.length === 0) return { records: values, unavailable: 0, filled: 0 };
+  const lookups = gapIndexes.map((index) => ({
+    ...values[index],
+    musicServiceUri: values[index].musicServiceUri ?? '',
+  }));
+  const result = await enrich(lookups);
+  const records = [...values];
+  let filled = 0;
+  gapIndexes.forEach((index, n) => {
+    const next = copyFilledArtists(values[index], result.records[n]);
+    if (next !== values[index]) filled++;
+    records[index] = next;
+  });
+  return { records, unavailable: result.unavailable, filled };
+}
+
 /** Work out every change tidy would make, without writing anything. */
 export async function buildTidyPlan(records: TidyRecord[], opts: TidyOptions): Promise<TidyPlan> {
   let values = records.map((record) => record.value);
