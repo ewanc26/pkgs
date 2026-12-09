@@ -123,7 +123,7 @@ describe('tidy plan', () => {
     assert.equal(plan.changes[0].after.artists?.[0].artistName, 'Чайковский');
   });
 
-  it('fills missing artists before the spelling step, and only when asked', async () => {
+  it('fills missing artists, and only when asked', async () => {
     const gap = record({ artists: undefined }, 1);
     const named = record({ artists: [{ artistName: 'Tchaikovsky' }] }, 2);
     const seen: number[] = [];

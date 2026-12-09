@@ -490,9 +490,12 @@ async function fillMissingArtists(
   // Only the artists come back from the lookup: release, recording, ISRC and
   // duration stay with the tidy steps, which check the release title first.
   const result = await fillMissingArtistsWith(values, async (records) => {
+    // Ctrl+C stops the pass; the plan then covers what was looked up so far.
+    const failuresBefore = recordingClient.unavailableCount;
     const enriched = await enrichWithMusicBrainz(records, {
       userAgent: `malachite/v${VERSION} ( https://github.com/ewanc26/pkgs )`,
       recordingClient,
+      signal: cancelSignal(),
       // Records still without an artist are left as they are, not dropped.
       allowUnresolvedApple: true,
       onAttemptFailed: reporter.onAttemptFailed,
@@ -501,9 +504,9 @@ async function fillMissingArtists(
       appleCatalogCache: createAppleCatalogCache(getMalachiteCacheDir()),
       appleCatalogStorefronts: appleStorefronts(args),
     });
-    return { records: enriched.records, unavailable: enriched.musicBrainzUnavailable };
+    return { records: enriched.records, unavailable: recordingClient.unavailableCount - failuresBefore };
   });
-  log.success(`Filled in ${formatLocaleNumber(result.filled)} artist name(s)`);
+  log.success(`Filled in artists for ${formatLocaleNumber(result.filled)} record(s)`);
   return { records: result.records, unavailable: result.unavailable };
 }
 
