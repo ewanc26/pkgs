@@ -12,7 +12,6 @@ import chalk from 'chalk';
 import { levelFromFlags, log, Logger, setGlobalLogger } from './log.js';
 import { NonInteractiveError, setProgramName } from './prompt.js';
 import { stopTui } from './session.js';
-import { reportFailure, startStatus } from './status.js';
 
 /** One thing a tool offers (a source, mode or target), shown in menus, help and web pages. */
 export interface Offering<T extends string = string> {
@@ -263,7 +262,6 @@ export async function runCli(
   if (cli.values.version) return void console.log(spec.version ?? 'unknown');
 
   setGlobalLogger(new Logger(levelFromFlags({ verbose: cli.values.verbose === true, quiet: cli.values.quiet === true })));
-  startStatus(spec.name);
   for (const notice of cli.notices) log.warn(notice);
 
   try {
@@ -272,9 +270,7 @@ export async function runCli(
     if (error instanceof CliUsageError) {
       reportUsageError(spec.name, error);
     } else {
-      const message = error instanceof NonInteractiveError ? error.message : (error as Error)?.message ?? String(error);
-      log.fatal(message);
-      reportFailure(message);
+      log.fatal(error instanceof NonInteractiveError ? error.message : (error as Error)?.message ?? String(error));
       if (cli.values.verbose && error instanceof Error && error.stack) log.debug(error.stack);
       process.exitCode = 1;
     }

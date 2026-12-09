@@ -16,7 +16,6 @@ import type {
 } from '@ewanc26/croft-click-core';
 import { formatDuration } from './helpers.js';
 import { log } from './logger.js';
-import { percentOf, reportWorking } from '@ewanc26/tui/status';
 import { formatLocaleNumber as n } from './platform.js';
 
 type Event = ArtistLookupEvent | RecordingLookupEvent;
@@ -111,7 +110,6 @@ export function createMusicBrainzReporter(): MusicBrainzReporter {
         failedBatches = 0;
         quiet = event.items === 0 && event.cached === 0;
         if (quiet) return;
-        reportWorking(`${service}: ${step.title}`);
         log.info(`${service} · ${step.title}`);
         const oneByOne = event.stage === 'resolve' || event.stage === 'recording-pass';
         if (oneByOne) {
@@ -134,7 +132,6 @@ export function createMusicBrainzReporter(): MusicBrainzReporter {
       }
       case 'progress': {
         if (quiet) return;
-        reportWorking(`${service}: ${step.title} ${n(event.processed)} / ${n(event.total)}`, percentOf(event.processed, event.total));
         const now = Date.now();
         const done = event.processed === event.total;
         // A one-by-one pass with nothing to ask runs in a blink: only its end matters.
@@ -216,7 +213,6 @@ export function createMusicBrainzReporter(): MusicBrainzReporter {
         `title + album first, then the title alone, until one matches; one request every 3 s, cached answers are instant`
       );
     }
-    reportWorking(`Apple catalogue: ${n(progress.processed)} / ${n(progress.total)}`, percentOf(progress.processed, progress.total));
     const done = progress.processed === progress.total;
     if (!done && progress.processed - appleLoggedItems < PROGRESS_EVERY_ITEMS && now - appleLoggedAt < PROGRESS_INTERVAL_MS) return;
     appleLoggedAt = now;

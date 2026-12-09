@@ -6,7 +6,6 @@
 import { formatClock } from './format.js';
 import { log } from './log.js';
 import { getTui, waitCallbacks } from './session.js';
-import { percentOf, reportWorking } from './status.js';
 
 let current: { cancelled: boolean } | null = null;
 
@@ -62,7 +61,6 @@ export function reportProgress(label: string, isCancelled: () => boolean = () =>
   let lastWait = 0;
   return {
     update(done, total) {
-      reportWorking(`${label}: ${done.toLocaleString()} / ${total.toLocaleString()}`, percentOf(done, total));
       if (tui) return tui.progress({ label, done, total });
       const decile = total > 0 ? Math.floor((done / total) * 10) : 10;
       if (decile === lastDecile) return;
@@ -70,7 +68,6 @@ export function reportProgress(label: string, isCancelled: () => boolean = () =>
       log.info(`  ${label}: ${done.toLocaleString()}/${total.toLocaleString()} (${Math.min(100, decile * 10)}%)`);
     },
     onWait(wait) {
-      reportWorking(`${wait.reason}; resuming at ${formatClock(wait.resumeAt)}`);
       if (tui) return waits.onWait(wait);
       if (wait.resumeAt === lastWait) return;
       lastWait = wait.resumeAt;

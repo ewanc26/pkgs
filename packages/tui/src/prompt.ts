@@ -7,7 +7,6 @@ import readline from 'node:readline';
 import chalk from 'chalk';
 import { cleanPathInput } from './path.js';
 import { getTui } from './session.js';
-import { whileBlocked } from './status.js';
 import type { SelectOption } from './store.js';
 
 let programName = 'this tool';
@@ -76,10 +75,6 @@ export interface InputOptions {
 export async function input(message: string, options: InputOptions = {}): Promise<string> {
   const flagHint = options.flag ? `Pass ${options.flag}.` : undefined;
   refuseIfNonInteractive(message, flagHint);
-  return whileBlocked(options.mask ? 'auth' : 'question', message, () => ask(message, options));
-}
-
-async function ask(message: string, options: InputOptions): Promise<string> {
   const tui = getTui();
   if (tui) return tui.input(message, options);
   for (;;) {
@@ -104,10 +99,6 @@ export async function inputPath(
 /** Ask yes or no. Defaults to No unless told otherwise. */
 export async function confirm(message: string, defaultYes = false, flag?: string): Promise<boolean> {
   refuseIfNonInteractive(message, flag ? `Pass ${flag}.` : undefined);
-  return whileBlocked('permission', message, () => askYesNo(message, defaultYes));
-}
-
-async function askYesNo(message: string, defaultYes: boolean): Promise<boolean> {
   const tui = getTui();
   if (tui) return tui.confirm(message, defaultYes);
   const answer = (await readLine(`${chalk.bold('?')} ${message} ${defaultYes ? '(Y/n)' : '(y/N)'} `, false))
@@ -125,10 +116,6 @@ export async function select<T>(
   { initial = 0, flag }: { initial?: number; flag?: string } = {},
 ): Promise<T> {
   refuseIfNonInteractive(message, flag ? `Pass ${flag}.` : undefined);
-  return whileBlocked('question', message, () => choose(message, options, initial));
-}
-
-async function choose<T>(message: string, options: SelectOption<T>[], initial: number): Promise<T> {
   const tui = getTui();
   if (tui) return tui.select(message, options, initial);
 
