@@ -46,11 +46,11 @@
 
 	function getPostUrl(uri: string): string {
 		const parts = uri.split('/');
-		return `https://witchsky.app/profile/${parts[2]}/post/${parts[4]}`;
+		return `https://mu.social/profile/${parts[2]}/post/${parts[4]}`;
 	}
 
 	function getProfileUrl(handle: string): string {
-		return `https://witchsky.app/profile/${handle}`;
+		return `https://mu.social/profile/${handle}`;
 	}
 
 	function openLightbox(url: string, alt: string) {
@@ -86,9 +86,9 @@
 				if (feature.$type === 'app.bsky.richtext.facet#link') {
 					result += `<a href="${escapeHtml(feature.uri)}" target="_blank" rel="noopener noreferrer" class="text-primary-600 hover:text-primary-700 dark:text-primary-400 dark:hover:text-primary-300 underline">${escapeHtml(facetText)}</a>`;
 				} else if (feature.$type === 'app.bsky.richtext.facet#mention') {
-					result += `<a href="https://witchsky.app/profile/${escapeHtml(feature.did)}" target="_blank" rel="noopener noreferrer" class="text-primary-600 hover:text-primary-700 dark:text-primary-400 dark:hover:text-primary-300 font-medium">${escapeHtml(facetText)}</a>`;
+					result += `<a href="https://mu.social/profile/${escapeHtml(feature.did)}" target="_blank" rel="noopener noreferrer" class="text-primary-600 hover:text-primary-700 dark:text-primary-400 dark:hover:text-primary-300 font-medium">${escapeHtml(facetText)}</a>`;
 				} else if (feature.$type === 'app.bsky.richtext.facet#tag') {
-					result += `<a href="https://witchsky.app/hashtag/${escapeHtml(feature.tag)}" target="_blank" rel="noopener noreferrer" class="text-primary-600 hover:text-primary-700 dark:text-primary-400 dark:hover:text-primary-300 font-medium">${escapeHtml(facetText)}</a>`;
+					result += `<a href="https://bsky.app/hashtag/${escapeHtml(feature.tag)}" target="_blank" rel="noopener noreferrer" class="text-primary-600 hover:text-primary-700 dark:text-primary-400 dark:hover:text-primary-300 font-medium">${escapeHtml(facetText)}</a>`;
 				} else { result += escapeHtml(facetText); }
 			} else { result += escapeHtml(facetText); }
 			lastByteIndex = byteEnd;
