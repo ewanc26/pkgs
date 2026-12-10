@@ -1,6 +1,6 @@
 {
 	"name": "@ewanc26/ui-react",
-	"version": "0.1.0",
+	"version": "0.2.0",
 	"description": "React port of the generic primitives in @ewanc26/ui: cards, tabs, pagination, search, dropdown, noise image",
 	"author": "Ewan Croft",
 	"license": "AGPL-3.0-only",
