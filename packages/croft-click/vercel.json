@@ -12,6 +12,14 @@
 			"destination": "https://pkgs-bismuth-web.vercel.app/bismuth/:path*"
 		},
 		{
+			"source": "/geode",
+			"destination": "https://pkgs-geode-web.vercel.app/geode"
+		},
+		{
+			"source": "/geode/:path*",
+			"destination": "https://pkgs-geode-web.vercel.app/geode/:path*"
+		},
+		{
 			"source": "/jasper",
 			"destination": "https://pkgs-pied.vercel.app/jasper"
 		},
