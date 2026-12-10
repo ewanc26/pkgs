@@ -8,6 +8,15 @@
  *            art is found by. A release MBID is only taken when MusicBrainz's
  *            release has the record's own album title, so a play never gets a
  *            compilation's cover.
+ * - album-fill:  give plays with no album one: the album most other plays of
+ *            the same recording (or artist and title) have, else the album
+ *            MusicBrainz lists the recording on, preferring an official
+ *            album over an EP or single, and never a compilation if it can.
+ * - album-context: move plays heard in the middle of an album, but saved
+ *            with the single or another release of the song, onto that album.
+ * - album-names: retitle albums to MusicBrainz's title for their release MBID
+ *            ("Лiрика" with a Latin "i" → "Лірика"), so one album isn't split
+ *            across spellings. Only spellings of the same title are changed.
  *
  * The plan is built read-only; {@link applyTidyPlan} then writes it back.
  */
@@ -28,7 +37,13 @@ import {
   retryWithBackoff,
   MusicBrainzArtistResolver,
   canonicalizeArtists,
+  canonicalizeReleaseTitles,
+  MusicBrainzReleaseResolver,
+  type MusicBrainzRecordingReleases,
   normalizeString,
+  releaseTitleSkeleton,
+  type RecordingReleasesEvent,
+  type ReleaseTitleEvent,
   type RecordingLookupClient,
   type RecordingLookupEvent,
   stripReleaseSuffix,
@@ -38,7 +53,7 @@ import { log } from '../utils/logger.js';
 import { formatLocaleNumber } from '../utils/platform.js';
 import { writePlanFile } from './plan-file.js';
 
-export const TIDY_FIELDS = ['artists', 'albums', 'mbids'] as const;
+export const TIDY_FIELDS = ['artists', 'albums', 'mbids', 'album-fill', 'album-context', 'album-names'] as const;
 export type TidyField = (typeof TIDY_FIELDS)[number];
 
 type ChangedField = 'artists' | 'releaseName' | 'recordingMbId' | 'releaseMbId';
@@ -70,6 +85,14 @@ export interface TidyPlan {
   recordingIndividualLookups: number;
   /** Records skipped because only their artist MBIDs would change. */
   artistMbidOnlySkipped: number;
+  /** Plays given an album by other plays of the same track. */
+  albumsFilledFromPlays: number;
+  /** Plays given an album by MusicBrainz. */
+  albumsFilledFromMusicBrainz: number;
+  /** Plays moved onto the album their listening session was playing. */
+  albumsFixedFromSessions: number;
+  /** Plays retitled to MusicBrainz's album title. */
+  albumTitlesRenamed: number;
   unavailable: number;
 }
 
@@ -90,8 +113,15 @@ export interface TidyOptions {
   artistFiller?: (values: PlayRecord[]) => Promise<{ records: PlayRecord[]; unavailable: number }>;
   artistResolver?: MusicBrainzArtistResolver;
   recordingClient?: RecordingLookupClient;
-  /** Each MusicBrainz step: artist batches and pass, then recording batches and pass. */
-  onEvent?: (event: ArtistLookupEvent | RecordingLookupEvent) => void;
+  releaseResolver?: MusicBrainzReleaseResolver;
+  recordingReleases?: MusicBrainzRecordingReleases;
+  /**
+   * Ctrl+C: stops the recording lookups. The MusicBrainz resolvers take the
+   * same signal in their constructors.
+   */
+  signal?: AbortSignal;
+  /** Each MusicBrainz step: artists, recordings, then release titles. */
+  onEvent?: (event: ArtistLookupEvent | RecordingLookupEvent | ReleaseTitleEvent | RecordingReleasesEvent) => void;
 }
 
 /** Parse `--tidy-fields artists,albums` (default: every field). */
@@ -108,7 +138,8 @@ export function parseTidyFields(value: string | undefined): Set<TidyField> {
   return fields;
 }
 
-const releaseTitleKey = (name: string | undefined) => normalizeString(stripReleaseSuffix(name ?? ''));
+/** Spellings of one album title compare equal: case, punctuation, suffixes and look-alike letters aside. */
+const releaseTitleKey = (name: string | undefined) => releaseTitleSkeleton(name ?? '');
 
 function changedFields(before: PlayRecord, after: PlayRecord): ChangedField[] {
   const fields: ChangedField[] = [];
@@ -161,6 +192,205 @@ export async function fillMissingArtistsWith(
   return { records, unavailable: result.unavailable, filled };
 }
 
+const trackKey = (value: PlayRecord) =>
+  JSON.stringify([normalizeString(value.artists?.[0]?.artistName ?? ''), normalizeString(value.trackName)]);
+
+/** Album names scrobblers write when they don't know the album. */
+const PLACEHOLDER_ALBUMS = new Set(['<unknown>', '[unknown]', 'unknown album']);
+const hasAlbum = (value: PlayRecord) =>
+  Boolean(value.releaseName) && !PLACEHOLDER_ALBUMS.has(value.releaseName!.trim().toLowerCase());
+
+/** Plays further apart than this aren't one listening session. */
+const SESSION_GAP_MS = 30 * 60_000;
+
+/**
+ * Give plays with no album (or a placeholder like "<Unknown>") an album.
+ *
+ * First from context: when the plays of the same artist right before and
+ * after it come from one album, and other plays show this track on that
+ * album, it is that album: someone playing an album through hears it from
+ * that album, not from the single or compilation it was also released on.
+ *
+ * Otherwise the album most other plays of the same track have: plays of the
+ * same recording MBID first, else of the same artist and title. The album
+ * must account for more than half of those plays, so a song heard both as a
+ * single and on its album isn't guessed at. Its most common spelling is
+ * taken, with a release MBID when any play has one.
+ */
+export function fillAlbumsFromPlays(values: PlayRecord[]): { records: PlayRecord[]; filled: number } {
+  const index = albumIndex(values);
+  const session = sessionContext(values);
+  let filled = 0;
+  const records = values.map((value, i) => {
+    if (hasAlbum(value)) return value;
+    const albums = index.albumsOf(value);
+    const around = albums && session.albumAround(i);
+    const album = around && albums.has(around.key) ? spellingOf(albums.get(around.key)!) : albums && index.majority(albums);
+    if (!album) return value;
+    filled++;
+    return withAlbum(value, album);
+  });
+  return { records, filled };
+}
+
+/**
+ * Put plays heard in the middle of an album back on that album: when the
+ * same artist's plays right before and after it (within half an hour) all
+ * come from album A, the play has another album, and the track is on A
+ * (other plays show it there, or MusicBrainz lists its recording on A), it
+ * takes A's title and release MBID from those neighbours. A song released as
+ * a single and then on its album otherwise lands on the single.
+ */
+export async function fixAlbumsFromSessions(
+  values: PlayRecord[],
+  recordingReleases?: MusicBrainzRecordingReleases,
+  onEvent?: (event: RecordingReleasesEvent) => void,
+): Promise<{ records: PlayRecord[]; fixed: number; unavailable: number }> {
+  const index = albumIndex(values);
+  const session = sessionContext(values);
+  // Only plays the album surrounds on both sides move: where two albums meet,
+  // each side would otherwise be pulled onto the other. A play that names its
+  // recording is only matched to plays of that recording, so a remix isn't
+  // taken for the original.
+  const candidates = new Map<number, { neighbour: PlayRecord; askMusicBrainz: boolean }>();
+  const needMusicBrainz = new Set<string>();
+  values.forEach((value, i) => {
+    if (!hasAlbum(value)) return;
+    // The same song on repeat says nothing about which album was playing.
+    const around = session.albumAround(i, { otherTracks: true });
+    const own = releaseTitleKey(value.releaseName);
+    // "The Black Parade" and "The Black Parade (Deluxe Edition)" are one album.
+    if (!around || own.startsWith(around.key) || around.key.startsWith(own)) return;
+    if (around.sides < 2) return;
+    const known = index.albumsOf(value, { strict: true })?.has(around.key) ?? false;
+    const askMusicBrainz = !known && Boolean(value.recordingMbId);
+    if (!known && !askMusicBrainz) return;
+    candidates.set(i, { neighbour: around.neighbour, askMusicBrainz });
+    if (askMusicBrainz) needMusicBrainz.add(value.recordingMbId!);
+  });
+
+  const unavailableBefore = recordingReleases?.unavailableCount ?? 0;
+  if (recordingReleases && needMusicBrainz.size > 0) await recordingReleases.prefetch(needMusicBrainz, onEvent);
+
+  let fixed = 0;
+  const records = values.map((value, i) => {
+    const candidate = candidates.get(i);
+    if (!candidate) return value;
+    const { neighbour } = candidate;
+    const key = releaseTitleKey(neighbour.releaseName);
+    const onAlbum = (recordingReleases?.releases(value.recordingMbId) ?? [])
+      .filter((release) => releaseTitleKey(release.title) === key);
+    if (candidate.askMusicBrainz && onAlbum.length === 0) return value;
+    // The neighbours' release when the recording is on it (or MusicBrainz
+    // wasn't asked), else the release MusicBrainz lists it on.
+    const releaseMbId = !onAlbum.length || onAlbum.some((release) => release.releaseMbId === neighbour.releaseMbId)
+      ? neighbour.releaseMbId
+      : onAlbum[0]!.releaseMbId;
+    fixed++;
+    return withAlbum(value, releaseMbId
+      ? { releaseName: neighbour.releaseName!, releaseMbId }
+      : { releaseName: neighbour.releaseName! });
+  });
+  return { records, fixed, unavailable: (recordingReleases?.unavailableCount ?? 0) - unavailableBefore };
+}
+
+type Album = { releaseName: string; releaseMbId?: string };
+/** Title key → spelling ([name, MBID] as JSON) → plays. */
+type AlbumTally = Map<string, Map<string, number>>;
+
+function withAlbum(value: PlayRecord, album: Album): PlayRecord {
+  const next = { ...value, ...album };
+  if (!album.releaseMbId) delete next.releaseMbId;
+  return next;
+}
+
+/** The most played spelling of an album, a release MBID breaking ties; MBID borrowed from another spelling if needed. */
+function spellingOf(spellingCounts: Map<string, number>): Album {
+  const spellings = [...spellingCounts].map(([key, count]) => {
+    const [releaseName, releaseMbId] = JSON.parse(key) as [string, string];
+    return { releaseName, releaseMbId, count };
+  });
+  spellings.sort((a, b) => b.count - a.count || Number(Boolean(b.releaseMbId)) - Number(Boolean(a.releaseMbId)));
+  const top = spellings[0]!;
+  const releaseMbId = top.releaseMbId || spellings.find((s) => s.releaseMbId)?.releaseMbId;
+  return releaseMbId ? { releaseName: top.releaseName, releaseMbId } : { releaseName: top.releaseName };
+}
+
+/** Which albums each track was heard on, by recording MBID and by artist + title. */
+function albumIndex(values: PlayRecord[]) {
+  const tally = (map: Map<string, AlbumTally>, key: string, album: Album) => {
+    const albums = map.get(key) ?? new Map<string, Map<string, number>>();
+    map.set(key, albums);
+    const titleKey = releaseTitleKey(album.releaseName);
+    const spellings = albums.get(titleKey) ?? new Map<string, number>();
+    albums.set(titleKey, spellings);
+    const spelling = JSON.stringify([album.releaseName, album.releaseMbId ?? '']);
+    spellings.set(spelling, (spellings.get(spelling) ?? 0) + 1);
+  };
+  const byRecording = new Map<string, AlbumTally>();
+  const byTrack = new Map<string, AlbumTally>();
+  for (const value of values) {
+    if (!hasAlbum(value)) continue;
+    const album = { releaseName: value.releaseName!, releaseMbId: value.releaseMbId };
+    if (value.recordingMbId) tally(byRecording, value.recordingMbId, album);
+    if (value.artists?.length) tally(byTrack, trackKey(value), album);
+  }
+  const chosen = new Map<AlbumTally, Album | null>();
+  return {
+    /** With `strict`, a play that names its recording looks only at plays of that recording. */
+    albumsOf: (value: PlayRecord, opts: { strict?: boolean } = {}): AlbumTally | undefined =>
+      value.recordingMbId && (opts.strict || byRecording.has(value.recordingMbId))
+        ? byRecording.get(value.recordingMbId)
+        : value.artists?.length ? byTrack.get(trackKey(value)) : undefined,
+    /** The album with more than half of the plays, if there is one. */
+    majority(albums: AlbumTally): Album | null {
+      if (chosen.has(albums)) return chosen.get(albums)!;
+      const totals = [...albums.values()].map((spellings) => [...spellings.values()].reduce((a, b) => a + b, 0));
+      const all = totals.reduce((a, b) => a + b, 0);
+      const best = totals.indexOf(Math.max(...totals));
+      const album = totals[best]! * 2 > all ? spellingOf([...albums.values()][best]!) : null;
+      chosen.set(albums, album);
+      return album;
+    },
+  };
+}
+
+/** Each play's neighbours in time, for telling which album a session was playing. */
+function sessionContext(values: PlayRecord[]) {
+  const time = (value: PlayRecord) => Date.parse(value.playedTime) || 0;
+  const order = values.map((_, i) => i).sort((a, b) => time(values[a]!) - time(values[b]!));
+  const position = new Map(order.map((index, pos) => [index, pos]));
+  const artistOf = (value: PlayRecord) => normalizeString(value.artists?.[0]?.artistName ?? '');
+  return {
+    /**
+     * The album of the same artist's plays right before and after this one,
+     * with the nearer of them. One side is enough, but when both are there
+     * they must agree; `sides` says how many were found, so a caller can ask
+     * for both, as {@link fixAlbumsFromSessions} does.
+     */
+    albumAround(index: number, opts: { otherTracks?: boolean } = {}): { key: string; neighbour: PlayRecord; sides: number } | undefined {
+      const value = values[index]!;
+      const artist = artistOf(value);
+      if (!artist) return undefined;
+      const pos = position.get(index)!;
+      const found: PlayRecord[] = [];
+      for (const step of [-1, 1]) {
+        const neighbour = values[order[pos + step]!];
+        if (!neighbour || Math.abs(time(neighbour) - time(value)) > SESSION_GAP_MS) continue;
+        if (artistOf(neighbour) !== artist || !hasAlbum(neighbour)) continue;
+        if (opts.otherTracks && normalizeString(neighbour.trackName) === normalizeString(value.trackName)) continue;
+        found.push(neighbour);
+      }
+      if (!found.length) return undefined;
+      const key = releaseTitleKey(found[0]!.releaseName);
+      if (!found.every((neighbour) => releaseTitleKey(neighbour.releaseName) === key)) return undefined;
+      const nearest = found.reduce((a, b) =>
+        Math.abs(time(a) - time(value)) <= Math.abs(time(b) - time(value)) ? a : b);
+      return { key, neighbour: nearest, sides: found.length };
+    },
+  };
+}
+
 /** Work out every change tidy would make, without writing anything. */
 export async function buildTidyPlan(records: TidyRecord[], opts: TidyOptions): Promise<TidyPlan> {
   let values = records.map((record) => record.value);
@@ -182,6 +412,21 @@ export async function buildTidyPlan(records: TidyRecord[], opts: TidyOptions): P
     unavailable += filled.unavailable;
   }
 
+  let albumsFilledFromPlays = 0;
+  if (opts.fields.has('album-fill')) {
+    const result = fillAlbumsFromPlays(values);
+    values = result.records;
+    albumsFilledFromPlays = result.filled;
+  }
+
+  let albumsFixedFromSessions = 0;
+  if (opts.fields.has('album-context')) {
+    const result = await fixAlbumsFromSessions(values, opts.recordingReleases, opts.onEvent);
+    values = result.records;
+    albumsFixedFromSessions = result.fixed;
+    unavailable += result.unavailable;
+  }
+
   if (opts.fields.has('artists') && opts.artistResolver) {
     const result = await canonicalizeArtists(values, opts.artistResolver, opts.onEvent);
     values = result.records;
@@ -193,23 +438,27 @@ export async function buildTidyPlan(records: TidyRecord[], opts: TidyOptions): P
   let recordingQueries = 0;
   let recordingsMatched = 0;
   let recordingIndividualLookups = 0;
-  if (opts.fields.has('mbids') && opts.recordingClient) {
+  let albumsFilledFromMusicBrainz = 0;
+  const addIds = opts.fields.has('mbids');
+  const fillAlbums = opts.fields.has('album-fill');
+  if ((addIds || fillAlbums) && opts.recordingClient) {
     const client = opts.recordingClient;
     const unavailableBefore = client.unavailableCount;
     const queryKey = (value: PlayRecord) =>
-      JSON.stringify([value.artists?.[0]?.artistName ?? '', value.trackName, value.releaseName ?? '']);
-    const needing = values.filter((value) =>
-      value.artists?.length && (!value.recordingMbId || (value.releaseName && !value.releaseMbId)));
+      JSON.stringify([value.artists?.[0]?.artistName ?? '', value.trackName, hasAlbum(value) ? value.releaseName : '']);
+    const needing = values.filter((value) => value.artists?.length && (
+      (addIds && (!value.recordingMbId || (value.releaseName && !value.releaseMbId))) ||
+      (fillAlbums && !hasAlbum(value))));
     const queries = new Map<string, PlayRecord>();
     for (const value of needing) queries.set(queryKey(value), value);
     recordingQueries = queries.size;
     const toQuery = (value: PlayRecord) => ({
       track: value.trackName,
       artist: value.artists?.[0]?.artistName,
-      release: value.releaseName,
+      release: hasAlbum(value) ? value.releaseName : undefined,
       isrc: value.isrc,
     });
-    await client.prefetch([...queries.values()].map(toQuery), opts.onEvent);
+    await client.prefetch([...queries.values()].map(toQuery), opts.onEvent, opts.signal);
 
     const matches = new Map<string, Awaited<ReturnType<RecordingLookupClient['lookup']>>>();
     const individualBefore = client.individualLookupCount;
@@ -228,7 +477,8 @@ export async function buildTidyPlan(records: TidyRecord[], opts: TidyOptions): P
     });
     let processed = 0;
     for (const [key, value] of queries) {
-      const match = await client.lookup(toQuery(value));
+      opts.signal?.throwIfAborted();
+      const match = await client.lookup(toQuery(value), opts.signal);
       if (match) {
         matches.set(key, match);
         recordingsMatched++;
@@ -258,8 +508,18 @@ export async function buildTidyPlan(records: TidyRecord[], opts: TidyOptions): P
       const match = matches.get(queryKey(value));
       if (!match) return value;
       const next = { ...value };
-      if (!next.recordingMbId && match.recordingMbId) next.recordingMbId = match.recordingMbId;
+      // A play that names its recording only takes an album from that recording.
       if (
+        fillAlbums && !hasAlbum(next) && match.releaseName &&
+        (!value.recordingMbId || value.recordingMbId === match.recordingMbId)
+      ) {
+        next.releaseName = match.releaseName;
+        if (match.releaseMbId) next.releaseMbId = match.releaseMbId;
+        albumsFilledFromMusicBrainz++;
+      }
+      if (addIds && !next.recordingMbId && match.recordingMbId) next.recordingMbId = match.recordingMbId;
+      if (
+        addIds &&
         next.releaseName && !next.releaseMbId && match.releaseMbId &&
         releaseTitleKey(match.releaseName) === releaseTitleKey(next.releaseName)
       ) {
@@ -267,6 +527,14 @@ export async function buildTidyPlan(records: TidyRecord[], opts: TidyOptions): P
       }
       return changedFields(value, next).length ? next : value;
     });
+  }
+
+  let albumTitlesRenamed = 0;
+  if (opts.fields.has('album-names') && opts.releaseResolver) {
+    const result = await canonicalizeReleaseTitles(values, opts.releaseResolver, opts.onEvent);
+    values = result.records;
+    albumTitlesRenamed = result.renamed;
+    unavailable += result.unavailable;
   }
 
   const counts: Record<ChangedField, number> = { artists: 0, releaseName: 0, recordingMbId: 0, releaseMbId: 0 };
@@ -295,6 +563,10 @@ export async function buildTidyPlan(records: TidyRecord[], opts: TidyOptions): P
     recordingsMatched,
     recordingIndividualLookups,
     artistMbidOnlySkipped,
+    albumsFilledFromPlays,
+    albumsFilledFromMusicBrainz,
+    albumsFixedFromSessions,
+    albumTitlesRenamed,
     unavailable,
   };
 }
@@ -308,7 +580,17 @@ export function displayTidyPlan(plan: TidyPlan, dryRun = true): void {
   log.info(`Records in Teal: ${formatLocaleNumber(plan.total)}`);
   log.info(`Records that would be updated: ${formatLocaleNumber(plan.changes.length)}`);
   log.info(`  artist names:        ${formatLocaleNumber(plan.counts.artists)}`);
-  log.info(`  album suffixes:      ${formatLocaleNumber(plan.counts.releaseName)}`);
+  log.info(`  album titles:        ${formatLocaleNumber(plan.counts.releaseName)}`);
+  if (plan.albumsFilledFromPlays || plan.albumsFilledFromMusicBrainz) {
+    log.info(`    missing albums filled from other plays: ${formatLocaleNumber(plan.albumsFilledFromPlays)}`);
+    log.info(`    missing albums filled from MusicBrainz: ${formatLocaleNumber(plan.albumsFilledFromMusicBrainz)}`);
+  }
+  if (plan.albumsFixedFromSessions) {
+    log.info(`    moved onto the album being played:      ${formatLocaleNumber(plan.albumsFixedFromSessions)}`);
+  }
+  if (plan.albumTitlesRenamed) {
+    log.info(`    retitled to MusicBrainz's spelling:     ${formatLocaleNumber(plan.albumTitlesRenamed)}`);
+  }
   log.info(`  recording MBIDs:     ${formatLocaleNumber(plan.counts.recordingMbId)}`);
   log.info(`  release MBIDs (art): ${formatLocaleNumber(plan.counts.releaseMbId)}`);
   if (plan.artistSpellings > 0) {
@@ -347,7 +629,8 @@ export function displayTidyPlan(plan: TidyPlan, dryRun = true): void {
     }
   };
   top('Artist names', 'artists', (c) => `${artistLabel(c.before)}  →  ${artistLabel(c.after)}`);
-  top('Album titles', 'releaseName', (c) => `${c.before.releaseName}  →  ${c.after.releaseName}`);
+  top('Album titles', 'releaseName', (c) =>
+    `${artistLabel(c.after)} — ${c.before.releaseName ?? '(no album)'}  →  ${c.after.releaseName}`);
   top('Release MBIDs added', 'releaseMbId', (c) => `${artistLabel(c.after)} — ${c.after.releaseName}`);
   log.blank();
 }

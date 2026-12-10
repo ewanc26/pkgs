@@ -7,7 +7,9 @@ import type {
   ITunesSearchResult,
   CanonicalArtist,
   MusicBrainzMatch,
+  MusicBrainzIdCache,
   MusicBrainzOptions,
+  RecordingRelease,
 } from '@ewanc26/croft-click-core';
 
 const CACHE_TTL_MS = 30 * 24 * 60 * 60 * 1000;
@@ -106,4 +108,30 @@ export function createAppleCatalogCache(cacheDir: string): AppleCatalogSearchCac
     get: (key) => files.read(key, (results) => (results.length ? CACHE_TTL_MS : NOT_FOUND_TTL_MS), isResults),
     set: (key, results) => files.write(key, results),
   };
+}
+
+type Stored<T> = { value: T | null };
+
+/** Answers keyed by MBID, wrapped so a stored "none" (`null`) reads back as one. */
+function idCache<T>(cacheDir: string, prefix: string, valid: (value: unknown) => value is T): MusicBrainzIdCache<T> {
+  const files = fileCache<Stored<T>>(cacheDir, prefix);
+  const isStored = (stored: unknown): stored is Stored<T> =>
+    typeof stored === 'object' && stored !== null && 'value' in stored &&
+    ((stored as Stored<T>).value === null || valid((stored as Stored<T>).value));
+  return {
+    get: (id) => files.read(id, (stored) => (stored.value === null ? NOT_FOUND_TTL_MS : CACHE_TTL_MS), isStored)?.value,
+    set: (id, value) => files.write(id, { value }),
+  };
+}
+
+/** MusicBrainz's title for a release MBID, for tidy's album-names. */
+export function createReleaseTitleCache(cacheDir: string): MusicBrainzIdCache<string> {
+  return idCache(cacheDir, 'musicbrainz-release-title-v1', (value): value is string => typeof value === 'string');
+}
+
+/** The releases a recording MBID appears on, for tidy's album-context. */
+export function createRecordingReleasesCache(cacheDir: string): MusicBrainzIdCache<RecordingRelease[]> {
+  return idCache(cacheDir, 'musicbrainz-recording-releases-v1', (value): value is RecordingRelease[] =>
+    Array.isArray(value) && value.every((release) =>
+      typeof release?.releaseMbId === 'string' && typeof release?.title === 'string'));
 }

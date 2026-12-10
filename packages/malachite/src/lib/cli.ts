@@ -30,6 +30,8 @@ import {
   canonicalizeArtists,
   MusicBrainzArtistResolver,
   MusicBrainzClient,
+  MusicBrainzReleaseResolver,
+  MusicBrainzRecordingReleases,
   ListenBrainzRecordingClient,
   type RecordingLookupClient,
 } from '@ewanc26/croft-click-core';
@@ -49,7 +51,7 @@ import { ensureRockskyAccess, crossPostToRocksky, analyzeRockskyDuplicates } fro
 import { LogLevel, log } from '../utils/logger.js';
 import { registerKillswitch, killswitchSignal, isImportCancelled, cancelSignal } from '../utils/killswitch.js';
 import { clearCache, clearAllCaches } from '../utils/teal-cache.js';
-import { createAppleCatalogCache, createListenBrainzLookupCache, createMusicBrainzCache, createMusicBrainzArtistCache } from '../utils/musicbrainz-cache.js';
+import { createAppleCatalogCache, createListenBrainzLookupCache, createMusicBrainzCache, createMusicBrainzArtistCache, createRecordingReleasesCache, createReleaseTitleCache } from '../utils/musicbrainz-cache.js';
 import { createMusicBrainzReporter } from '../utils/musicbrainz-progress.js';
 import { hasStoredCredentials, clearCredentials, getCredentialsInfo } from '../utils/credentials.js';
 import {
@@ -79,7 +81,7 @@ function validateMode(mode: string): 'lastfm' | 'spotify' | 'apple' | 'youtube' 
  */
 const MODES: readonly Offering<ImportMode | 'tidy'>[] = [
   ...MALACHITE_MODES,
-  { value: 'tidy', group: 'Maintenance', label: 'Tidy', hint: 'Fix artist names, album suffixes and missing MBIDs in records already in Teal, after showing the plan' },
+  { value: 'tidy', group: 'Maintenance', label: 'Tidy', hint: 'Fix artist names, albums (missing, split spellings, suffixes) and missing MBIDs in records already in Teal, after showing the plan' },
 ];
 
 const IMPORT = 'Import';
@@ -119,7 +121,7 @@ export const spec: CliSpec = {
     { name: 'enrich', type: 'boolean', group: APPLE, description: 'Look missing artists up on MusicBrainz (one a second, so slow for big imports)' },
     { name: 'apple-storefront', type: 'string', value: 'codes', group: APPLE, description: 'Apple storefronts to search with --enrich, e.g. "ru,am" (default: the countries in --apple-daily-tracks, most-played first, else US)' },
     { name: 'apple-artist-overrides', type: 'string', value: 'file', group: APPLE, description: 'JSON list of artists for Apple plays nothing else attributes: [{"title", "album"?, "artist"}]' },
-    { name: 'tidy-fields', type: 'string', value: 'list', group: DELETE, description: 'Fixes tidy plans, comma-separated (default: artists,albums,mbids)' },
+    { name: 'tidy-fields', type: 'string', value: 'list', group: DELETE, description: 'Fixes tidy plans, comma-separated (default: artists,albums,mbids,album-fill,album-context,album-names)' },
     { name: 'tidy-artist-mbids', type: 'boolean', group: DELETE, description: 'With tidy, also update records whose only change would be an added artist MBID (off by default: a write per record for a field sites rarely show)' },
     { name: 'fill-artists', type: 'boolean', group: DELETE, description: 'With tidy, look up artists for records that have none (MusicBrainz, one request a second, as --enrich does on import)' },
     { name: 'musicbrainz-batch-size', type: 'string', value: 'n', group: APPLE, description: 'Tracks per batched MusicBrainz recording search for tidy and --enrich (default 5, max 25); bigger is faster unless many of your tracks have lots of versions' },
@@ -435,6 +437,7 @@ function createArtistResolver(args: CommandLineArgs): MusicBrainzArtistResolver 
     cache: createMusicBrainzArtistCache(getMalachiteCacheDir()),
     ...(overrides ? { overrides } : {}),
     onAttemptFailed: musicBrainzReporter.onAttemptFailed,
+    signal: cancelSignal(),
   });
 }
 
@@ -753,6 +756,19 @@ async function main({ values }: { values: CliValues }): Promise<void> {
           : undefined,
         artistResolver: createArtistResolver(args),
         recordingClient,
+        releaseResolver: new MusicBrainzReleaseResolver({
+          userAgent: `malachite/v${VERSION} ( https://github.com/ewanc26/pkgs )`,
+          cache: createReleaseTitleCache(getMalachiteCacheDir()),
+          onAttemptFailed: musicBrainzReporter.onAttemptFailed,
+          signal: cancelSignal(),
+        }),
+        recordingReleases: new MusicBrainzRecordingReleases({
+          userAgent: `malachite/v${VERSION} ( https://github.com/ewanc26/pkgs )`,
+          cache: createRecordingReleasesCache(getMalachiteCacheDir()),
+          onAttemptFailed: musicBrainzReporter.onAttemptFailed,
+          signal: cancelSignal(),
+        }),
+        signal: cancelSignal(),
         onEvent: musicBrainzReporter.onEvent,
       });
       displayTidyPlan(plan, dryRun);

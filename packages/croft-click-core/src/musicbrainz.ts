@@ -154,9 +154,41 @@ interface MbArtistCredit {
   artist?: { id?: string; name?: string };
 }
 
-interface MbRelease {
+/** A release as recording searches list it. */
+export interface MusicBrainzSearchRelease {
   id?: string;
   title?: string;
+  status?: string;
+  date?: string;
+  'release-group'?: { 'primary-type'?: string; 'secondary-types'?: string[] };
+}
+
+/** Release-group types, best first, for a play whose own album is unknown. */
+const PRIMARY_TYPE_RANK: Record<string, number> = { album: 0, ep: 1, single: 2 };
+
+/**
+ * The release a play most likely came from when its own album is unknown:
+ * an official album over an EP over a single, never a compilation, soundtrack,
+ * live or remix release when anything else exists, and the earliest of equals.
+ * MusicBrainz lists releases in no useful order, so its first is often a
+ * compilation.
+ */
+export function preferredRelease<T extends MusicBrainzSearchRelease>(releases: T[] | undefined): T | undefined {
+  if (!releases?.length) return undefined;
+  const rank = (release: MusicBrainzSearchRelease): number[] => {
+    const group = release['release-group'];
+    const secondary = group?.['secondary-types']?.length ?? 0;
+    const primary = PRIMARY_TYPE_RANK[group?.['primary-type']?.toLowerCase() ?? ''] ?? 3;
+    const official = !release.status || release.status.toLowerCase() === 'official' ? 0 : 1;
+    return [secondary > 0 ? 1 : 0, official, primary];
+  };
+  const date = (release: MusicBrainzSearchRelease) => release.date || '9999';
+  return releases
+    .map((release, index) => ({ release, index, rank: rank(release) }))
+    .sort((a, b) => {
+      for (let i = 0; i < a.rank.length; i++) if (a.rank[i] !== b.rank[i]) return a.rank[i]! - b.rank[i]!;
+      return date(a.release).localeCompare(date(b.release)) || a.index - b.index;
+    })[0]!.release;
 }
 
 interface MbRecording {
@@ -167,7 +199,7 @@ interface MbRecording {
   length?: number | string;
   isrcs?: string[];
   'artist-credit'?: MbArtistCredit[];
-  releases?: MbRelease[];
+  releases?: MusicBrainzSearchRelease[];
 }
 
 /** A MusicBrainz client that respects the service's rate limit across calls. */
@@ -359,8 +391,8 @@ export class MusicBrainzClient implements RecordingLookupClient {
 
   /**
    * Shape a recording as a match. Its release is the one titled like
-   * `releaseTitle` when the recording appears on it, else MusicBrainz's first,
-   * so a play's own album wins over a compilation.
+   * `releaseTitle` when the recording appears on it, else the
+   * {@link preferredRelease}, so a play's own album wins over a compilation.
    */
   private toMatch(top: MbRecording, releaseTitle?: string): MusicBrainzMatch | null {
     const score = typeof top.score === 'number' ? top.score : 0;
@@ -376,7 +408,7 @@ export class MusicBrainzClient implements RecordingLookupClient {
     if (artists.length === 0) return null;
 
     const wanted = releaseKey(releaseTitle);
-    const release = (wanted && top.releases?.find((r) => releaseKey(r.title) === wanted)) || top.releases?.[0];
+    const release = (wanted && top.releases?.find((r) => releaseKey(r.title) === wanted)) || preferredRelease(top.releases);
     const lengthSec = typeof top.length === 'string' ? Number(top.length) : top.length;
     return {
       recordingMbId: normalizeMusicBrainzId(top.id),
