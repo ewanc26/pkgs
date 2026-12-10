@@ -13,7 +13,7 @@ export { convertThreads } from './threads.js';
 export { convertNostr } from './nostr.js';
 
 // Publishing
-export { publishRecords } from './publisher.js';
+export { logToolkitUse, publishRecords } from './publisher.js';
 export { RateLimiter } from '@ewanc26/croft-click-core';
 
 // Utilities

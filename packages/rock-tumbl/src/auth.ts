@@ -11,7 +11,8 @@ import { createCliOAuth } from '@ewanc26/croft-click-core/oauth-node'
 
 // The port and scope are part of the OAuth client id; changing either signs
 // every existing session out.
-export const OAUTH_SCOPE = 'atproto repo:site.standard.publication repo:site.standard.document blob:*/*'
+export const OAUTH_SCOPE =
+  'atproto repo:site.standard.publication repo:site.standard.document repo:click.croft.toolkit.use blob:*/*'
 
 export const oauth = createCliOAuth({
   clientName: 'rock-tumbl CLI',

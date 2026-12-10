@@ -5,8 +5,7 @@
 
 import type { Client } from '@atproto/lex';
 import type { Platform, MicroblogPost, ConvertResult, PublishProgress } from '@ewanc26/opal';
-import { convertData, parseTwitterArchive, publishRecords } from '@ewanc26/opal';
-import { com } from '@bsky/sdk/lexicons';
+import { convertData, logToolkitUse, parseTwitterArchive, publishRecords } from '@ewanc26/opal';
 
 export interface ImportResult {
   success: number;
@@ -58,21 +57,7 @@ export async function runImport(
 
   if (!dryRun && !res.cancelled && res.successCount > 0) {
     try {
-      await agent.call(
-        com.atproto.repo.createRecord,
-        {
-          repo: agent.assertDid ?? '',
-          collection: 'click.croft.toolkit.use',
-          record: {
-            $type: 'click.croft.toolkit.use',
-            tool: {
-              $type: 'click.croft.tools.opal',
-              postsImported: res.successCount,
-            },
-            createdAt: new Date().toISOString()
-          }
-        }
-      );
+      await logToolkitUse(agent, res.successCount);
     } catch (err) {
       onLog('warn', `Failed to log toolkit usage: ${(err as Error).message}`);
     }

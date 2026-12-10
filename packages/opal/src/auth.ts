@@ -9,8 +9,8 @@ import { getToolStateDir } from '@ewanc26/croft-click-core/paths';
 import { createCliOAuth } from '@ewanc26/croft-click-core/oauth-node';
 
 // The port and scope are part of the OAuth client id; changing either signs
-// every existing session out. Opal only writes posts.
-export const OAUTH_SCOPE = 'atproto repo:app.bsky.feed.post';
+// every existing session out. Opal writes posts, and one usage record per import.
+export const OAUTH_SCOPE = 'atproto repo:app.bsky.feed.post repo:click.croft.toolkit.use';
 
 export const oauth = createCliOAuth({
   clientName: 'Opal CLI',

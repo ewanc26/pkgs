@@ -9,6 +9,7 @@
  */
 
 import type { Client } from '@atproto/lex';
+import { com } from '@bsky/sdk/lexicons';
 import type { MicroblogPost, Facet } from './types.js';
 import { generateTID } from '@ewanc26/tid';
 import {
@@ -385,4 +386,20 @@ export async function publishRecords(
   }
 
   return { successCount, errorCount, cancelled: false };
+}
+
+/**
+ * Record an import in the account's croft.click toolkit usage
+ * (`click.croft.toolkit.use`): only the number of posts published and a time.
+ */
+export async function logToolkitUse(agent: Client, postsImported: number): Promise<void> {
+  await agent.call(com.atproto.repo.createRecord, {
+    repo: agent.assertDid!,
+    collection: 'click.croft.toolkit.use',
+    record: {
+      $type: 'click.croft.toolkit.use',
+      tool: { $type: 'click.croft.tools.opal', postsImported },
+      createdAt: new Date().toISOString(),
+    },
+  });
 }

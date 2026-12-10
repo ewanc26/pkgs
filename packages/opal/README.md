@@ -70,6 +70,7 @@ console.log(result.errors);   // parsing errors
 | `convertNostr(data)` | Parse Nostr event data |
 | `splitToThread(post)` | Split a long post into a Bluesky thread |
 | `publishRecords(agent, posts, dryRun, callbacks)` | Publish posts to AT Protocol |
+| `logToolkitUse(agent, postsImported)` | Write the `click.croft.toolkit.use` record (count and time only) the CLI and web app add after publishing |
 
 ---
 

@@ -26,6 +26,7 @@ import {
   validateDocument,
   validateSite,
   type BlobUploader,
+  StandardSitePublisher,
 } from '../index.js'
 import type { StandardDocumentValue, TumblrPost } from '../types.js'
 
@@ -1111,5 +1112,20 @@ describe('end to end', () => {
     assert.equal(doc.title, 'Hello there')
     assert.equal(doc.content?.text, 'Hello **there**')
     assert.deepEqual(doc.tags, ['alpha'])
+  })
+})
+
+describe('toolkit usage', () => {
+  it('records only the number of documents published', async () => {
+    const calls: any[] = []
+    const publisher = new StandardSitePublisher({ session: { did: 'did:plc:test' } as any })
+    Object.assign(publisher, {
+      did: 'did:plc:test',
+      client: { call: async (_m: unknown, input: unknown) => { calls.push(input); return {} } },
+    })
+    await publisher.logToolkitUse(5)
+    assert.equal(calls[0].collection, 'click.croft.toolkit.use')
+    assert.equal(calls[0].repo, 'did:plc:test')
+    assert.deepEqual(calls[0].record.tool, { $type: 'click.croft.tools.rock-tumbl', documentsConverted: 5 })
   })
 })

@@ -208,6 +208,11 @@ async function main({ values: given }: { values: CliValues }): Promise<void> {
     if (dryRun) log.success(`Preview only: ${published} document(s) would be published.`)
     else log.success(`Published ${published} document(s).`)
     if (failed) log.warn(`${failed} document(s) failed.`)
+    if (!dryRun && published > 0 && !cancellation.isCancelled()) {
+      await publisher.logToolkitUse(published).catch((error: Error) =>
+        log.warn(`Failed to log toolkit usage: ${error.message}`),
+      )
+    }
     if (cancellation.isCancelled()) {
       log.warn('Stopped before every document was published. Run the same command again to continue; published documents are updated, not duplicated.')
     }
