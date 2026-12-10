@@ -7,6 +7,7 @@
  * can be reused by the compare route without duplicating ~150 lines of
  * fetch/compute/enrich orchestration.
  */
+import { resolve } from "$app/paths";
 import type {
   ListenerProfile,
   TealScrobble,
@@ -588,7 +589,7 @@ export async function loadProfile(
       if (cursor) params.set("cursor", cursor);
 
       const res = await fetch(
-        `/api/scrobbles/${encodeURIComponent(did)}?${params}`,
+        `${resolve("/api/scrobbles/[did]", { did: encodeURIComponent(did) })}?${params}`,
       );
       const page = await readScrobblePage(res, (scrobbles) => {
         for (const scrobble of scrobbles) allScrobbles.push(scrobble);
@@ -663,7 +664,7 @@ export async function loadProfile(
         continue;
       }
 
-      const enrichRes = await fetch(`/api/enrich/${encodeURIComponent(did)}`, {
+      const enrichRes = await fetch(resolve("/api/enrich/[did]", { did: encodeURIComponent(did) }), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ queue, enrichment }),

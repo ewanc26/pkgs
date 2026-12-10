@@ -11,7 +11,7 @@ records, the same records Colibri writes when you upload emoji under
 Bluemoji.
 
 There is also a browser version, [geode-web](../geode-web), for
-geode.croft.click.
+croft.click/geode.
 
 ## Install
 

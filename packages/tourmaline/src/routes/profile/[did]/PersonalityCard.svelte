@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { resolve } from '$app/paths';
 	import { Share2 } from '@lucide/svelte';
 	import type { ListenerProfile } from '#lib/types.js';
 	import type { PersonalityProfile } from '#lib/analysis/personality.js';
@@ -33,7 +34,7 @@
 			totalScrobbles: profile.totalScrobbles
 		});
 		const params = new URLSearchParams({ handle: profile.handle ?? '', did: profile.did });
-		window.location.href = `/share?${params}`;
+		window.location.href = resolve(`/share?${params}`);
 	}
 </script>
 

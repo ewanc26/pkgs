@@ -1,5 +1,29 @@
 {
 	"framework": "sveltekit",
 	"installCommand": "cd ../.. && pnpm install --ignore-scripts --frozen-lockfile --filter @ewanc26/rock-tumbl-web...",
-	"buildCommand": "cd ../.. && pnpm --filter @ewanc26/rock-tumbl-web... build"
+	"buildCommand": "cd ../.. && pnpm --filter @ewanc26/rock-tumbl-web... build",
+	"redirects": [
+		{
+			"source": "/",
+			"has": [
+				{
+					"type": "host",
+					"value": "rock-tumbl.croft.click"
+				}
+			],
+			"destination": "https://croft.click/rock-tumbl",
+			"permanent": true
+		},
+		{
+			"source": "/:path*",
+			"has": [
+				{
+					"type": "host",
+					"value": "rock-tumbl.croft.click"
+				}
+			],
+			"destination": "https://croft.click/rock-tumbl/:path*",
+			"permanent": true
+		}
+	]
 }

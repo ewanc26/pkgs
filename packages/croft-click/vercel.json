@@ -1,5 +1,55 @@
 {
 	"framework": "react-router",
 	"installCommand": "cd ../.. && pnpm install --ignore-scripts --filter @ewanc26/croft-click...",
-	"buildCommand": "cd ../.. && pnpm --filter @ewanc26/croft-click... build"
+	"buildCommand": "cd ../.. && pnpm --filter @ewanc26/croft-click... build",
+	"rewrites": [
+		{
+			"source": "/bismuth",
+			"destination": "https://pkgs-bismuth-web.vercel.app/bismuth"
+		},
+		{
+			"source": "/bismuth/:path*",
+			"destination": "https://pkgs-bismuth-web.vercel.app/bismuth/:path*"
+		},
+		{
+			"source": "/jasper",
+			"destination": "https://pkgs-pied.vercel.app/jasper"
+		},
+		{
+			"source": "/jasper/:path*",
+			"destination": "https://pkgs-pied.vercel.app/jasper/:path*"
+		},
+		{
+			"source": "/malachite",
+			"destination": "https://pkgs-malachite-web.vercel.app/malachite"
+		},
+		{
+			"source": "/malachite/:path*",
+			"destination": "https://pkgs-malachite-web.vercel.app/malachite/:path*"
+		},
+		{
+			"source": "/opal",
+			"destination": "https://pkgs-opal-web.vercel.app/opal"
+		},
+		{
+			"source": "/opal/:path*",
+			"destination": "https://pkgs-opal-web.vercel.app/opal/:path*"
+		},
+		{
+			"source": "/rock-tumbl",
+			"destination": "https://pkgs-rock-tumbl-web.vercel.app/rock-tumbl"
+		},
+		{
+			"source": "/rock-tumbl/:path*",
+			"destination": "https://pkgs-rock-tumbl-web.vercel.app/rock-tumbl/:path*"
+		},
+		{
+			"source": "/tourmaline",
+			"destination": "https://tourmaline-three.vercel.app/tourmaline"
+		},
+		{
+			"source": "/tourmaline/:path*",
+			"destination": "https://tourmaline-three.vercel.app/tourmaline/:path*"
+		}
+	]
 }

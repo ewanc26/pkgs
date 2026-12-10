@@ -60,6 +60,9 @@ importers:
       '@bsky/sdk':
         specifier: latest
         version: 1.7.0(@atproto/lex@0.3.6)
+      '@types/node':
+        specifier: ^25.9.1
+        version: 25.9.1
       typescript:
         specifier: ^5.9.3
         version: 5.9.3

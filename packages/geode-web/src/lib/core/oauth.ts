@@ -4,14 +4,16 @@
 
 import { createBrowserOAuth } from '@ewanc26/atproto/oauth';
 
-/** Must match static/client-metadata.json. */
+/** Must be part of the scope in croft-click/public/client-metadata.json. */
 export const OAUTH_SCOPE = 'atproto repo:blue.moji.collection.item repo:blue.moji.packs.pack repo:blue.moji.packs.packitem blob:image/* repo:click.croft.toolkit.use';
 
 const oauth = createBrowserOAuth(
 	{
 		scope: OAUTH_SCOPE,
-		devRedirectUri: 'http://127.0.0.1:5177/import',
-		productionMetadataUrl: 'https://geode.croft.click/client-metadata.json'
+		devRedirectUri: 'http://127.0.0.1:5177/geode/import',
+		// One OAuth client for every tool on croft.click: see croft-click/public/client-metadata.json.
+		productionMetadataUrl: 'https://croft.click/client-metadata.json',
+		productionRedirectUri: 'https://croft.click/geode/import'
 	},
 	import.meta.env.DEV
 );

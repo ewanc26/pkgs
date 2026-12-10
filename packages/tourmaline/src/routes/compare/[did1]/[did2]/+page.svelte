@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { resolve } from '$app/paths';
 	import { onMount } from 'svelte';
 	import { renderNoiseAvatar } from '@ewanc26/noise-avatar';
 	import { Loader2, Heart, Sparkles, Users } from '@lucide/svelte';
@@ -136,7 +137,7 @@
 	{#if phase === 'error'}
 		<div class="rounded-[14px] border border-[var(--error)]/40 bg-[var(--error)]/10 p-5">
 			<p class="text-sm font-medium text-[var(--error)]">{error}</p>
-			<a href="/compare" class="mt-3 inline-block text-sm text-[var(--accent)] hover:underline">Try again</a>
+			<a href={resolve('/compare')} class="mt-3 inline-block text-sm text-[var(--accent)] hover:underline">Try again</a>
 		</div>
 	{/if}
 
@@ -233,6 +234,6 @@
 	{/if}
 
 	<div class="mt-6 text-center">
-		<a href="/compare" class="tm-eyebrow hover:text-[var(--text)]">Compare someone else</a>
+		<a href={resolve('/compare')} class="tm-eyebrow hover:text-[var(--text)]">Compare someone else</a>
 	</div>
 </div>

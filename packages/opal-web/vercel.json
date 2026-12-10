@@ -1,5 +1,29 @@
 {
   "framework": "sveltekit",
   "installCommand": "cd ../.. && pnpm install --ignore-scripts --frozen-lockfile --filter @ewanc26/opal-web...",
-  "buildCommand": "cd ../.. && pnpm --filter @ewanc26/opal-web... build"
+  "buildCommand": "cd ../.. && pnpm --filter @ewanc26/opal-web... build",
+  "redirects": [
+    {
+      "source": "/",
+      "has": [
+        {
+          "type": "host",
+          "value": "opal.croft.click"
+        }
+      ],
+      "destination": "https://croft.click/opal",
+      "permanent": true
+    },
+    {
+      "source": "/:path*",
+      "has": [
+        {
+          "type": "host",
+          "value": "opal.croft.click"
+        }
+      ],
+      "destination": "https://croft.click/opal/:path*",
+      "permanent": true
+    }
+  ]
 }

@@ -10,6 +10,8 @@ const cliPkg = JSON.parse(readFileSync(resolve('../bismuth/package.json'), 'utf-
 
 export default defineConfig({
 	plugins: [tailwindcss(), sveltekit({
+			// Served at croft.click/bismuth: croft.click proxies this path here.
+			paths: { base: '/bismuth' },
 			adapter: adapter({ runtime: 'nodejs22.x' })
 		})],
 

@@ -189,6 +189,6 @@ ${leaderLine}
 
 	${barcodeSvg(barcodeY)}
 
-	<text x="${WIDTH / 2}" y="${footerY}" font-family="'JetBrains Mono', monospace" font-size="10" fill="${DIM}" text-anchor="middle">tourmaline.croft.click</text>
+	<text x="${WIDTH / 2}" y="${footerY}" font-family="'JetBrains Mono', monospace" font-size="10" fill="${DIM}" text-anchor="middle">croft.click/tourmaline</text>
 </svg>`;
 }

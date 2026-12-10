@@ -17,6 +17,8 @@
 		footerTagline: string;
 		footerSourceUrl: string;
 		footerAboutUrl?: string;
+		/** Where the logo links to. Set it when the app is served under a base path. */
+		homeUrl?: string;
 		/** Support hub link. Set to '' to hide the support links entirely. */
 		supportUrl?: string;
 		/** Directory of sibling tools. Set to '' to hide. */
@@ -37,6 +39,7 @@
 		footerTagline,
 		footerSourceUrl,
 		footerAboutUrl = '/about',
+		homeUrl = '/',
 		supportUrl = 'https://ewancroft.uk/support',
 		directoryUrl = 'https://croft.click',
 		showAtprotoNotice = true,
@@ -58,7 +61,7 @@
 </svelte:head>
 
 <header>
-	<a href="/" class="brand">
+	<a href={homeUrl} class="brand">
 		<span class="logo-mark"><img src={logo} alt={logoAlt} width={22} height={22} /></span>
 		<div class="brand-text">
 			<span class="wordmark">{name}</span>

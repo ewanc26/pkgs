@@ -1,6 +1,6 @@
 # Contributing to malachite-web
 
-Web frontend for Malachite, deployed at [malachite.croft.click](https://malachite.croft.click). It lives in the [ewanc26/pkgs](https://github.com/ewanc26/pkgs) monorepo.
+Web frontend for Malachite, deployed at [croft.click/malachite](https://croft.click/malachite). It lives in the [ewanc26/pkgs](https://github.com/ewanc26/pkgs) monorepo.
 
 Start with the [root contributing guide](../../CONTRIBUTING.md) for the workflow common to every package: development setup, commit style, the checks expected before opening a pull request, and the licence terms for contributions.
 

@@ -10,6 +10,8 @@ const cliPkg = JSON.parse(readFileSync(resolve('../malachite/package.json'), 'ut
 
 export default defineConfig({
 	plugins: [tailwindcss(), sveltekit({
+			// Served at croft.click/malachite: croft.click proxies this path here.
+			paths: { base: '/malachite' },
 			adapter: adapter({ runtime: 'nodejs22.x' })
 		})],
 

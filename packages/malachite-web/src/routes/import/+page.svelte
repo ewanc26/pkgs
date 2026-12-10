@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { asset, resolve } from '$app/paths';
 	import { CliNote, StepIndicator, SupportSection, createRetryFlag, guardRun } from '@ewanc26/landing-ui';
 	import { ArrowLeft, ExternalLink } from '@lucide/svelte';
 	import { onMount } from 'svelte';
@@ -292,12 +293,12 @@
 		name="description"
 		content="Import your music listening history into Teal on ATProto. Choose a mode, sign in, upload your export, and import."
 	/>
-	<link rel="canonical" href="https://malachite.croft.click/import" />
+	<link rel="canonical" href="https://croft.click/malachite/import" />
 	<meta name="robots" content="noindex" />
 
 	<!-- Open Graph -->
 	<meta property="og:type" content="website" />
-	<meta property="og:url" content="https://malachite.croft.click/import" />
+	<meta property="og:url" content="https://croft.click/malachite/import" />
 	<meta property="og:title" content="Malachite — Import to Teal" />
 	<meta
 		property="og:description"
@@ -315,7 +316,7 @@
 
 <main>
 	<header>
-		<img src="/logo/Malachite.svg" alt="Malachite" width={48} height={48} class="logo-img" />
+		<img src={asset('logo/Malachite.svg')} alt="Malachite" width={48} height={48} class="logo-img" />
 		<p class="tagline">
 			Import Last.fm &amp; Spotify history to Teal — own your listening data, not the platforms'
 		</p>
@@ -421,9 +422,9 @@
 		/>
 	</div>
 	<footer>
-		<a href="/" class="inline-flex items-center gap-1"><ArrowLeft size={13} /> Home</a>
+		<a href={resolve('/')} class="inline-flex items-center gap-1"><ArrowLeft size={13} /> Home</a>
 		<span class="sep">·</span>
-		<a href="/about">About &amp; privacy</a>
+		<a href={resolve('/about')}>About &amp; privacy</a>
 		<span class="sep">·</span>
 		<a
 			href="https://github.com/ewanc26/pkgs/tree/main/packages/malachite"

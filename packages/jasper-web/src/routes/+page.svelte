@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { resolve } from '$app/paths';
 	import { LandingPage } from '@ewanc26/landing-ui';
 	import { Calendar, Lock, Zap } from '@lucide/svelte';
 	import logo from '#lib/assets/favicon.svg';
@@ -12,11 +13,11 @@
 		name="description"
 		content="Import your Instagram photos, stories, and videos directly into Grain or Spark from your browser. Keep your memories under your control, not locked in by big tech."
 	/>
-	<link rel="canonical" href="https://jasper.croft.click" />
+	<link rel="canonical" href="https://croft.click/jasper" />
 
 	<!-- Open Graph -->
 	<meta property="og:type" content="website" />
-	<meta property="og:url" content="https://jasper.croft.click" />
+	<meta property="og:url" content="https://croft.click/jasper" />
 	<meta property="og:title" content="Jasper — Import Instagram photos, stories, and videos to AT Protocol" />
 	<meta
 		property="og:description"
@@ -37,7 +38,7 @@
 	logo={logo}
 	logoAlt="Jasper"
 	eyebrow="Open source · Runs in your browser"
-	ctaHref="/import"
+	ctaHref={resolve('/import')}
 	ctaLabel="Start importing"
 	ctaSub="No account needed. No data leaves your browser except to your own PDS."
 	githubUrl="https://github.com/ewanc26/pkgs/tree/main/packages/jasper"
@@ -55,10 +56,10 @@
 		{ title: 'Import', description: 'Jasper uploads your photos to Grain or Spark with their original timestamps preserved.' }
 	]}
 	siblings={[
-		{ name: 'Malachite', url: 'https://malachite.croft.click', description: 'Import your music listening history into Teal.' },
-		{ name: 'Opal', url: 'https://opal.croft.click', description: 'Convert Twitter, Mastodon, Threads, and Nostr posts to Bluesky.' },
-		{ name: 'Bismuth', url: 'https://bismuth.croft.click', description: 'Convert ATProto richtext-block documents to Markdown.' },
-		{ name: 'Tourmaline', url: 'https://tourmaline.croft.click', description: 'Analyse your Teal.fm scrobbles and discover your listener archetype.' }
+		{ name: 'Malachite', url: 'https://croft.click/malachite', description: 'Import your music listening history into Teal.' },
+		{ name: 'Opal', url: 'https://croft.click/opal', description: 'Convert Twitter, Mastodon, Threads, and Nostr posts to Bluesky.' },
+		{ name: 'Bismuth', url: 'https://croft.click/bismuth', description: 'Convert ATProto richtext-block documents to Markdown.' },
+		{ name: 'Tourmaline', url: 'https://croft.click/tourmaline', description: 'Analyse your Teal.fm scrobbles and discover your listener archetype.' }
 	]}
 >
 	{#snippet heading()}
