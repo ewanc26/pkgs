@@ -73,7 +73,13 @@ export function documentRecordKey(doc: StandardDocumentValue): string {
     }
     if (key.length === RECORD_KEY_LENGTH) break
   }
-  return key
+  // A TID encodes 64 bits in 13 base-32 characters, so the top bit of the
+  // first character must be clear: valid TIDs start with one of the first 16
+  // symbols. The raw digest uses all 5 bits of the first character, which the
+  // PDS rejects with "Invalid TID string format" for about half of all keys.
+  // Masking the first character keeps keys that were already valid unchanged,
+  // so re-imports stay idempotent for records published before this fix.
+  return S32[S32.indexOf(key[0]) & 15] + key.slice(1)
 }
 
 export class StandardSitePublisher {
@@ -124,7 +130,7 @@ export class StandardSitePublisher {
         repo: this.did,
         collection: PUBLICATION_COLLECTION,
         rkey,
-        value,
+        record: value,
       }),
     )
 
