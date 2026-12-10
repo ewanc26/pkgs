@@ -1126,6 +1126,6 @@ describe('toolkit usage', () => {
     await publisher.logToolkitUse(5)
     assert.equal(calls[0].collection, 'click.croft.toolkit.use')
     assert.equal(calls[0].repo, 'did:plc:test')
-    assert.deepEqual(calls[0].record.tool, { $type: 'click.croft.tools.rock-tumbl', documentsConverted: 5 })
+    assert.deepEqual(calls[0].record.tool, { $type: 'click.croft.tools.rockTumbl', documentsConverted: 5 })
   })
 })
