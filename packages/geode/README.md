@@ -10,6 +10,9 @@ records, the same records Colibri writes when you upload emoji under
 **Settings → My emoji packs**, so they also work in other apps that read
 Bluemoji.
 
+There is also a browser version, [geode-web](../geode-web), for
+geode.croft.click.
+
 ## Install
 
 ```bash

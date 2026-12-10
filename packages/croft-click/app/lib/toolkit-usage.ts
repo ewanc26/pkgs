@@ -85,6 +85,12 @@ export const TOOL_META: Record<string, ToolMeta> = {
     accent: "#cf8f52",
     metricLabel: "documents converted",
   },
+  "click.croft.tools.geode": {
+    slug: "geode",
+    name: "geode",
+    accent: "#b08cf0",
+    metricLabel: "emoji imported",
+  },
 };
 
 function isObject(value: unknown): value is Record<string, unknown> {

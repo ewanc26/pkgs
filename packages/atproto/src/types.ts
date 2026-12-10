@@ -489,13 +489,19 @@ export interface ToolkitUseRockTumbl {
 	documentsConverted?: number;
 }
 
+export interface ToolkitUseGeode {
+	$type: 'click.croft.tools.geode';
+	recordsImported?: number;
+}
+
 export type ToolkitUseTool =
 	| ToolkitUseMalachite
 	| ToolkitUseJasper
 	| ToolkitUseBismuth
 	| ToolkitUseOpal
 	| ToolkitUseTourmaline
-	| ToolkitUseRockTumbl;
+	| ToolkitUseRockTumbl
+	| ToolkitUseGeode;
 
 export interface ToolkitUseRecord {
 	$type: 'click.croft.toolkit.use';

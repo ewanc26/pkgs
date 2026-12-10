@@ -1,0 +1,15 @@
+{
+	"client_id": "https://geode.croft.click/client-metadata.json",
+	"client_name": "geode",
+	"client_uri": "https://geode.croft.click",
+	"logo_uri": "https://geode.croft.click/logo.svg",
+	"tos_uri": "https://geode.croft.click/about",
+	"policy_uri": "https://geode.croft.click/about",
+	"redirect_uris": ["https://geode.croft.click/import"],
+	"scope": "atproto repo:blue.moji.collection.item repo:blue.moji.packs.pack repo:blue.moji.packs.packitem blob:image/* repo:click.croft.toolkit.use",
+	"grant_types": ["authorization_code", "refresh_token"],
+	"response_types": ["code"],
+	"token_endpoint_auth_method": "none",
+	"application_type": "web",
+	"dpop_bound_access_tokens": true
+}

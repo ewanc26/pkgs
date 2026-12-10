@@ -1,0 +1,46 @@
+/* ── geode Web Layout ──────────────────────────────────────────────
+   Amethyst palette for the Colibri emoji pack importer.
+   Shares structural DNA with the other croft.click tools; colour is the differentiator.
+   ────────────────────────────────────────────────────────────────── */
+
+@import 'tailwindcss';
+
+:root {
+	--bg: #0e0a14;
+	--surface: #16101f;
+	--surface-2: #201829;
+	--border: #362a45;
+	--border-subtle: #281f33;
+	--accent: #b08cf0;
+	--accent-bright: #d9c6fb;
+	--accent-dim: #8b62d9;
+	--accent-glow: rgba(176, 140, 240, 0.14);
+	--text: #efe8fa;
+	--text-muted: #c4b4dc;
+	--text-dim: #9a88b5;
+	--muted: #9a88b5;
+	--error: #f87171;
+	--warn: #fbbf24;
+
+	--surface-0: var(--surface);
+	--surface-1: var(--surface-2);
+	--base: var(--bg);
+	--font-mono: 'JetBrains Mono', monospace;
+}
+
+@theme {
+	--color-bg: var(--bg);
+	--color-surface: var(--surface);
+	--color-surface-2: var(--surface-2);
+	--color-border: var(--border);
+	--color-border-subtle: var(--border-subtle);
+	--color-accent: var(--accent);
+	--color-accent-bright: var(--accent-bright);
+	--color-accent-dim: var(--accent-dim);
+	--color-text: var(--text);
+	--color-text-muted: var(--text-muted);
+	--color-text-dim: var(--text-dim);
+	--color-muted: var(--muted);
+	--color-error: var(--error);
+	--color-warn: var(--warn);
+}
