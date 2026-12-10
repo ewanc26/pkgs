@@ -20,7 +20,7 @@
 		property="og:description"
 		content="Convert your Tumblr blog export into Standard.site documents. Publication creation, media upload, and AT Protocol publishing support."
 	/>
-	<meta property="og:image" content="https://rock-tumbl.croft.click/og.svg" />
+	<meta property="og:image" content="https://rock-tumbl.croft.click/og.png" />
 
 	<!-- Twitter / X card -->
 	<meta name="twitter:card" content="summary_large_image" />
@@ -29,7 +29,7 @@
 		name="twitter:description"
 		content="Convert your Tumblr blog export into Standard.site documents. Publication creation, media upload, and AT Protocol publishing support."
 	/>
-	<meta name="twitter:image" content="https://rock-tumbl.croft.click/og.svg" />
+	<meta name="twitter:image" content="https://rock-tumbl.croft.click/og.png" />
 </svelte:head>
 
 <LandingPage

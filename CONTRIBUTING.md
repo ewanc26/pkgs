@@ -20,7 +20,8 @@ If an issue is a question or a design discussion, reply in the issue; if it's a 
 ## Repository layout
 
 - **TypeScript/Svelte packages** in `packages/*`, managed with [pnpm workspaces](https://pnpm.io/workspaces).
-- The browser-based [croft.click](https://croft.click) tools (Malachite, Opal, Jasper, Bismuth, Tourmaline) each pair an importer/CLI package with a `*-web` SvelteKit frontend.
+- The browser-based [croft.click](https://croft.click) tools (Malachite, Opal, Jasper, Bismuth, Tourmaline, rock-tumbl, geode) each pair an importer/CLI package with a `*-web` SvelteKit frontend.
+- Each web app's link-preview image is `static/og.svg`, served as `static/og.png` because link previews need a raster image. After changing an `og.svg`, run `node scripts/render-og.mjs` and commit the PNGs.
 - **Rust** tools (`nix-config-tools`) via Cargo + Nix flake. **Python** utilities (`llm-analyser`) alongside.
 - Documentation for all the projects lives in the [`docsite` repository](https://github.com/ewanc26/docsite): Markdown sources in `src/content/documentation/`, rendered at [docs.ewancroft.uk](https://docs.ewancroft.uk/projects/pkgs). Docs fixes and additions are PRs to that repo — it has its own [CONTRIBUTING.md](https://github.com/ewanc26/docsite/blob/main/CONTRIBUTING.md).
 - Web apps deploy to Vercel (some on Cloudflare) and sign users in with AT Protocol OAuth.

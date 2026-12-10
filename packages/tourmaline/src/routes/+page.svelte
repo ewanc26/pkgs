@@ -237,7 +237,7 @@
 		property="og:description"
 		content="Discover what kind of listener you are. Analyses your Teal.fm scrobbles -- genres, moods, eras, obscurity, and a personality archetype."
 	/>
-	<meta property="og:image" content="https://tourmaline.croft.click/og.svg" />
+	<meta property="og:image" content="https://tourmaline.croft.click/og.png" />
 
 	<!-- Twitter / X card -->
 	<meta name="twitter:card" content="summary_large_image" />
@@ -251,7 +251,7 @@
 	/>
 	<meta
 		name="twitter:image"
-		content="https://tourmaline.croft.click/og.svg"
+		content="https://tourmaline.croft.click/og.png"
 	/>
 </svelte:head>
 
