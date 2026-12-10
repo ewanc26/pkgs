@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" width="1600" height="900">
+  <defs>
+    <radialGradient id="bgGlowGeode" cx="50%" cy="48%" r="42%">
+      <stop offset="0%" stop-color="#24123f" stop-opacity="0.8"/>
+      <stop offset="100%" stop-color="#07040c" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <!-- Background -->
+  <rect width="1600" height="900" fill="#07040c"/>
+  <rect width="1600" height="900" fill="url(#bgGlowGeode)"/>
+
+  <!-- Logo centred -->
+  <svg x="610" y="200" width="380" height="380" viewBox="0 0 64 64">
+      <path d="M32 4 55 16 60 38 46 58 18 58 4 38 9 16Z" fill="#3b3247" stroke="#6f6380" stroke-width="2" stroke-linejoin="round"/>
+      <path d="M32 13 47 21 51 37 41 50 23 50 13 37 17 21Z" fill="#1c1426"/>
+      <path d="M32 15 38 31 32 48 26 31Z" fill="#b08cf0"/>
+      <path d="M19 23 30 31 25 47 15 36Z" fill="#8b62d9"/>
+      <path d="M45 23 34 31 39 47 49 36Z" fill="#8b62d9"/>
+      <path d="M32 15 38 31 32 31Z" fill="#d9c6fb"/>
+      <path d="M19 23 30 31 24 33Z" fill="#c4a8f6"/>
+      <path d="M45 23 34 31 40 33Z" fill="#c4a8f6"/>
+  </svg>
+
+  <!-- Name -->
+  <text x="800" y="648" text-anchor="middle" font-family="'SF Pro Display', 'Helvetica Neue', Arial, sans-serif"
+        font-size="72" font-weight="700" letter-spacing="6" fill="#d9c6fb">geode</text>
+
+  <!-- Tagline -->
+  <text x="800" y="706" text-anchor="middle" font-family="'SF Pro Text', 'Helvetica Neue', Arial, sans-serif"
+        font-size="28" font-weight="400" letter-spacing="2" fill="#b08cf0">Emoji ZIP → Colibri pack</text>
+
+  <!-- Subtle rule -->
+  <line x1="680" y1="722" x2="920" y2="722" stroke="#2a1a45" stroke-width="1"/>
+</svg>
