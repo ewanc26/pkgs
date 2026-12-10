@@ -15,6 +15,95 @@ countdown during rate-limit waits. Ctrl+C stops after the current batch; press i
 again to force quit. Pipes, CI and `--non-interactive` get plain text output, as
 does `--no-tui`. The interface needs Node 22 or later.
 
+In a terminal, malachite also tells the terminal what it is doing, with escape
+sequences that terminals which don't know them ignore. This holds with
+`--non-interactive` and `--no-tui` too, so an unattended run still shows its
+progress; output to a pipe or in CI gets none of it:
+
+- **Status** ([OSC 7501](https://www.superlogical.com/rex/docs/build/program-status)):
+  working with a percentage, waiting for an answer (a question, a sign-in or a
+  yes/no), and how the run ended. In [Rex](https://www.superlogical.com/rex) this
+  shows in the tab and the Dock, and asks for attention when a prompt waits.
+- **Window title**: what it is doing and how far along, restored on exit.
+- **Progress bar** in the tab or taskbar (OSC 9;4), in terminals known to draw
+  it: Rex, Ghostty, WezTerm, Windows Terminal, ConEmu and iTerm2 3.6 or later.
+- **Links** (OSC 8): plan files, backups and logs can be opened with a click.
+- **Restart** ([OSC 7577](https://www.superlogical.com/rex/docs/build/program-resume)):
+  when the terminal restarts, it can run the same command again. The command is
+  the one you started, with the answers you gave in the menus. For an import or
+  tidy it includes `--yes` only after you confirmed; otherwise the restarted run
+  asks again. Deduplicate, polish, cleanup and the Danger Zone always ask again,
+  since the plan they work out after a restart may differ from the one you saw.
+  It never includes `--fresh`, so an import carries on where it stopped, and
+  after a Last.fm fetch it fetches again rather than reading the old download. A run that took a
+  Last.fm API key or ListenBrainz token from a flag or a prompt doesn't report,
+  because the terminal would store the key in plain text. Keys from
+  `LASTFM_API_KEY` or `LISTENBRAINZ_TOKEN` come back with your shell.
+
+`NO_PROGRAM_STATUS=1` turns all of this off.
+
+Rex restarts only commands a trust rule allows. Add this rule to `init.lua`
+(`~/.config/rex/init.lua`):
+
+```lua
+rex.set("resume.trust.malachite", {
+  -- The absolute path malachite runs from: the npm bin link, or the single-file build.
+  command = { "/home/you/malachite/dist/malachite.mjs" },
+  flags = {
+    ["--mode"] = { "keep", values = 1 }, ["-m"] = { "keep", values = 1 },
+    ["--input"] = { "keep", values = 1 }, ["--file"] = { "keep", values = 1 }, ["-i"] = { "keep", values = 1 },
+    ["--dry-run"] = "keep",
+    ["--yes"] = "keep", ["-y"] = "keep",
+    ["--reverse"] = "keep", ["--reverse-chronological"] = "keep", ["-r"] = "keep",
+    ["--fresh"] = "drop",
+    ["--rocksky"] = "keep",
+    ["--dedup-window"] = { "keep", values = 1 },
+    ["--spotify-input"] = { "keep", values = 1 }, ["--spotify-file"] = { "keep", values = 1 },
+    ["--youtube-input"] = { "keep", values = 1 },
+    ["--songs-only"] = "keep",
+    ["--listenbrainz-input"] = { "keep", values = 1 },
+    ["--lastfm-user"] = { "keep", values = 1 },
+    ["--apple-input"] = { "keep", values = 1 },
+    ["--apple-daily-tracks"] = { "keep", values = 1 },
+    ["--apple-library"] = { "keep", values = 1 },
+    ["--apple-raw-plays"] = "keep",
+    ["--enrich"] = "keep",
+    ["--apple-storefront"] = { "keep", values = 1 },
+    ["--apple-artist-overrides"] = { "keep", values = 1 },
+    ["--tidy-fields"] = { "keep", values = 1 },
+    ["--tidy-artist-mbids"] = "keep",
+    ["--musicbrainz-batch-size"] = { "keep", values = 1 },
+    ["--recording-lookup"] = { "keep", values = 1 },
+    ["--unresolved-apple"] = { "keep", values = 1 },
+    ["--allow-unresolved-apple"] = "drop",
+    ["--canonical-artists"] = "keep",
+    ["--artist-overrides"] = { "keep", values = 1 },
+    ["--allow-musicbrainz-gaps"] = "keep",
+    ["--match-primary-artist"] = "keep",
+    ["--danger-zone"] = "keep",
+    ["--dev"] = "keep",
+    ["--handle"] = { "keep", values = 1 }, ["--identifier"] = { "keep", values = 1 },
+    ["--verbose"] = "keep", ["-v"] = "keep",
+    ["--quiet"] = "keep", ["-q"] = "keep",
+    ["--non-interactive"] = "keep",
+  },
+})
+```
+
+Malachite reports itself by the absolute path it was started from: the script,
+when it is executable, or else `node` followed by the script. Make the
+single-file build executable (`chmod +x malachite.mjs`) so the rule above
+matches it.
+
+Put that absolute path in `command`. Rex 1.0.2 doesn't match a rule that names
+the program, such as `"malachite.mjs"`, to a script that reports its path, even
+when the script is on `PATH`. To see the path and whether the rule trusts it,
+list the records of the pane malachite runs in, from another pane:
+
+```sh
+rex block call -b BLOCK program_resume_records
+```
+
 ## Enrichment, Apple Music and artist names
 
 The CLI caches `--enrich` lookups in the Malachite cache directory: MusicBrainz

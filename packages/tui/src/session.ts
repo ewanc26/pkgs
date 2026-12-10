@@ -4,6 +4,8 @@
  * interface leaves the program in plain mode.
  */
 import { shouldUseTui } from './detect.js';
+import { formatClock } from './format.js';
+import { reportWorking } from './status.js';
 import type { Tui, TuiOptions } from './index.js';
 
 let active: Tui | null = null;
@@ -55,6 +57,7 @@ export function waitCallbacks(isCancelled: () => boolean = () => false): {
   let retry = false;
   return {
     onWait: ({ reason, resumeAt }) => {
+      reportWorking(`${reason}; resuming at ${formatClock(resumeAt)}`);
       if (!active || resumeAt === shown) return; // a heartbeat of the same wait
       shown = resumeAt;
       retry = false;
