@@ -58,6 +58,16 @@ export const coreProjects: Project[] = [
 			'Convert Tumblr blog exports into Standard.site documents. Publication creation, media upload, and AT Protocol publishing support.',
 		accent: '#cf8f52',
 		logo: '/rock-tumbl.svg'
+	},
+	{
+		name: 'geode',
+		slug: 'geode',
+		url: 'https://geode.croft.click',
+		heading: 'ZIP → Colibri emoji pack',
+		description:
+			'Turn a ZIP of PNG, WebP or GIF images into a Colibri Social custom emoji pack, stored as Bluemoji records in your own account.',
+		accent: '#b08cf0',
+		logo: '/geode.svg'
 	}
 ];
 

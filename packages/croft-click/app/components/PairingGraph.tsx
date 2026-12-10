@@ -140,6 +140,29 @@ const nodes: GNode[] = [
 	},
 
 	{
+		id: "geode",
+		cx: 230,
+		cy: 260,
+		r: 21,
+		accent: ps.geode.accent,
+		logo: ps.geode.logo,
+		label: "geode",
+		href: ps.geode.url,
+		type: "project",
+	},
+
+	{
+		id: "colibri",
+		cx: 95,
+		cy: 260,
+		r: 15,
+		accent: "#7c6cf2",
+		logo: "/colibri.svg",
+		label: "Colibri",
+		href: "https://colibri.social",
+		type: "service",
+	},
+	{
 		id: "bluesky",
 		cx: 600,
 		cy: 28,
@@ -240,6 +263,8 @@ const edges: GEdge[] = [
 	{ a: "croft", b: "devlog", variant: "hub" },
 	{ a: "croft", b: "malachite", variant: "hub" },
 	{ a: "croft", b: "hasharium", variant: "hub" },
+	{ a: "croft", b: "geode", variant: "hub" },
+	{ a: "geode", b: "colibri", variant: "service" },
 	{ a: "jasper", b: "grain", variant: "service" },
 	{ a: "jasper", b: "spark", variant: "service" },
 	{ a: "opal", b: "bluesky", variant: "service" },

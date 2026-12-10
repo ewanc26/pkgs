@@ -40,6 +40,8 @@ Several of these packages ship as free, browser-based apps — no accounts, no t
 | [Jasper](https://jasper.croft.click)              | Import Instagram photos, stories, and videos to Grain or Spark      |
 | [Bismuth](https://bismuth.croft.click)            | Convert ATProto richtext-block documents to Markdown                |
 | [Tourmaline](https://tourmaline.croft.click)      | Analyse your Teal.fm scrobbles and find your listener archetype     |
+| [rock-tumbl](https://rock-tumbl.croft.click)      | Convert Tumblr blog exports into Standard.site documents            |
+| [geode](https://geode.croft.click)                | Turn a ZIP of images into a Colibri Social emoji pack               |
 
 ## Support
 
