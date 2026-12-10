@@ -10,13 +10,24 @@ import type { StandardDocument } from './types.js'
 // ─── PDS resolution ──────────────────────────────────────────────────────────
 
 /**
+ * The PLC directory: https://plc.directory, unless `ATPROTO_PLC_URL` points at
+ * another network, such as a local test network like Atmosphere in a Box.
+ * bismuth-web runs this in the browser, which has no `process`.
+ */
+export function plcDirectoryUrl(
+  env: Record<string, string | undefined> = typeof process !== 'undefined' && process.env ? process.env : {},
+): string {
+  return (env.ATPROTO_PLC_URL?.trim() || 'https://plc.directory').replace(/\/+$/, '')
+}
+
+/**
  * Resolve a DID to its PDS endpoint via the PLC directory.
  *
- * Fetches the DID document from `https://plc.directory/{did}` and
- * extracts the `#atproto_pds` service endpoint.
+ * Fetches the DID document from the PLC directory (see {@link plcDirectoryUrl})
+ * and extracts the `#atproto_pds` service endpoint.
  */
 export async function resolvePdsEndpoint(did: string): Promise<string> {
-  const res = await fetch(`https://plc.directory/${encodeURIComponent(did)}`)
+  const res = await fetch(`${plcDirectoryUrl()}/${encodeURIComponent(did)}`)
   if (!res.ok) {
     throw new Error(`Failed to resolve DID "${did}": ${res.status} ${res.statusText}`)
   }

@@ -2,6 +2,7 @@ import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 
 import { applyFacets } from '../facets.js'
+import { plcDirectoryUrl } from '../pds.js'
 import { blockToMarkdown } from '../blocks.js'
 import { contentToMarkdown, documentToMarkdown, offprintContentToMarkdown } from '../convert.js'
 import type {
@@ -714,5 +715,15 @@ describe('offprintContentToMarkdown', () => {
     // Just check it doesn\'t throw and returns a string
     const md = offprintContentToMarkdown(content)
     assert.equal(typeof md, 'string')
+  })
+})
+
+describe('plcDirectoryUrl', () => {
+  it('defaults to plc.directory', () => {
+    assert.equal(plcDirectoryUrl({}), 'https://plc.directory')
+  })
+
+  it('follows ATPROTO_PLC_URL, without a trailing slash', () => {
+    assert.equal(plcDirectoryUrl({ ATPROTO_PLC_URL: 'https://plc.atmosbox.test/' }), 'https://plc.atmosbox.test')
   })
 })
