@@ -13,6 +13,8 @@ export interface CountdownOptions {
   resumeAt: number;
   reason: string;
   isCancelled?: () => boolean;
+  /** Whether Enter may end the wait early (default true). */
+  retryable?: boolean;
 }
 
 /** `14:05`, or with the day when the time is not today. */
@@ -29,29 +31,30 @@ export function formatResumeTime(resumeAt: number, now = Date.now()): string {
  * terminal, when the user presses Enter.
  */
 export function sleepWithCountdown(opts: CountdownOptions): Promise<void> {
-  const { resumeAt, reason, isCancelled = isImportCancelled } = opts;
+  const { resumeAt, reason, isCancelled = isImportCancelled, retryable = true } = opts;
   const interactive = Boolean(process.stdin.isTTY && process.stdout.isTTY);
+  const listen = interactive && retryable;
   const left = () => Math.max(0, resumeAt - Date.now());
 
   const tui = getTui();
   if (tui) {
     log.warn(`⏸️  ${reason}. Resuming at ${formatResumeTime(resumeAt)}.`);
-    return tui.countdown({ reason, resumeAt, isCancelled });
+    return tui.countdown({ reason, resumeAt, isCancelled, retryable });
   }
 
   log.warn(`⏸️  ${reason}.`);
   log.info(`   Resuming at ${formatResumeTime(resumeAt)} (in ${formatDuration(left())}).`);
-  if (interactive) log.info('   Enter: try again now · Ctrl+C: stop');
+  if (interactive) log.info(retryable ? '   Enter: try again now · Ctrl+C: stop' : '   Ctrl+C: stop');
 
   return new Promise((resolve) => {
     let lastShownAt = Date.now();
     const finish = () => {
       clearInterval(timer);
-      if (interactive) {
+      if (listen) {
         process.stdin.off('data', finish);
         process.stdin.pause();
-        process.stdout.write('\r\x1b[2K');
       }
+      if (interactive) process.stdout.write('\r\x1b[2K');
       resolve();
     };
     const timer = setInterval(() => {
@@ -66,7 +69,7 @@ export function sleepWithCountdown(opts: CountdownOptions): Promise<void> {
       }
       lastShownAt = Date.now();
     }, 200);
-    if (interactive) {
+    if (listen) {
       process.stdin.on('data', finish);
       process.stdin.resume();
     }
@@ -81,11 +84,11 @@ export function terminalWaitCallbacks(): { onWait: (info: PermitWaitInfo) => voi
   let shown = 0;
   let retry = false;
   return {
-    onWait: ({ resumeAt, reason }) => {
+    onWait: ({ resumeAt, reason, retryable }) => {
       if (resumeAt === shown) return; // heartbeat of a wait already on screen
       shown = resumeAt;
       retry = false;
-      void sleepWithCountdown({ resumeAt, reason }).then(() => {
+      void sleepWithCountdown({ resumeAt, reason, retryable }).then(() => {
         // Ended before time without a cancellation: the user pressed Enter.
         if (Date.now() < resumeAt && !isImportCancelled()) retry = true;
       });

@@ -65,9 +65,9 @@
     "dry-run": "pnpm run build && node dist/index.js --dry-run",
     "clean": "rm -rf dist",
     "type-check": "tsc --noEmit",
-    "test": "pnpm run build && node --test dist/tests/**/*.test.js",
-    "test:tid": "pnpm run build && node --test dist/tests/tid.test.js",
-    "test:watch": "pnpm run build && node --watch --test dist/tests/**/*.test.js",
+    "test": "pnpm run build && node --import ./dist/tests/isolate-state.js --test dist/tests/**/*.test.js",
+    "test:tid": "pnpm run build && node --import ./dist/tests/isolate-state.js --test dist/tests/tid.test.js",
+    "test:watch": "pnpm run build && node --import ./dist/tests/isolate-state.js --watch --test dist/tests/**/*.test.js",
     "monitor:rate-limit": "node scripts/rate-limit-monitor.js",
     "check-limits": "node scripts/rate-limit-monitor.js"
   },

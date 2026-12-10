@@ -160,7 +160,7 @@ function Confirm({ prompt }: { prompt: Extract<Prompt, { kind: 'confirm' }> }) {
 function Countdown({ wait }: { wait: Wait }) {
   const now = useNow(500);
   useInput((_input, key) => {
-    if (key.return) wait.retry();
+    if (key.return) wait.retry?.();
   });
   return (
     <Box flexDirection="column" borderStyle="round" borderColor="yellow" paddingX={1}>
@@ -169,7 +169,7 @@ function Countdown({ wait }: { wait: Wait }) {
         Resumes at {formatClock(wait.resumeAt, now)}, in{' '}
         <Text bold>{formatSeconds(Math.ceil((wait.resumeAt - now) / 1000))}</Text>
       </Text>
-      <Text dimColor>Enter: try now · Ctrl+C: stop</Text>
+      <Text dimColor>{wait.retry ? 'Enter: try now · Ctrl+C: stop' : 'Ctrl+C: stop'}</Text>
     </Box>
   );
 }

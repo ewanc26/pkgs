@@ -25,6 +25,26 @@ const WAIT_HEARTBEAT_SECONDS = 30;
  */
 const MAX_LEDGER_WAIT_SECONDS = 60;
 
+/**
+ * A repository write budget that servers enforce but do not advertise: for
+ * Bluesky's PDS, 35,000 points a day per DID, shared by every app writing to
+ * the repo (a CREATE costs 3, an UPDATE 2, a DELETE 1). The limiter keeps its
+ * own ledger of points spent in the last window and stops at `1 - reserve` of
+ * it, leaving the rest for other writers such as a live scrobbler.
+ */
+export interface DailyWriteBudget {
+  points: number;
+  windowSeconds: number;
+  /** Share of the budget never spent by this limiter (0.15 = 15%). */
+  reserve: number;
+}
+
+export const STANDARD_DAILY_WRITE_BUDGET: DailyWriteBudget = {
+  points: 35_000,
+  windowSeconds: 86_400,
+  reserve: 0.15,
+};
+
 interface State {
   limit: number;
   remaining: number;
@@ -43,6 +63,8 @@ export interface RateLimitSnapshot {
   observedPointsPerRecord: number | null;
   lastRemaining: number | null;
   lastResetAt: number | null;
+  /** Points this limiter granted, as [unix seconds, points]; refunds are negative. */
+  spent?: Array<[number, number]>;
 }
 
 /**
@@ -71,6 +93,11 @@ export interface PermitWaitInfo {
   resumeAt: number;
   /** True when the server refused a request; false for a local headroom pause. */
   serverConfirmed: boolean;
+  /**
+   * Whether the user may end the wait early (absent means yes). False for the
+   * daily budget, whose spent points stay spent until they leave the window.
+   */
+  retryable?: boolean;
 }
 
 /** Seconds a client should back off for the `strikes`-th unexplained 429 in a row (0-based). */
@@ -106,11 +133,21 @@ export class RateLimiter {
   private lastResetAt: number | null = null;
 
   private readonly store: RateLimitStore | undefined;
+  private readonly dailyBudget: DailyWriteBudget | undefined;
+  /** Points granted within the daily budget's window, oldest first. */
+  private spent: Array<[number, number]> = [];
 
-  constructor(opts?: { headroom?: number; maxLedgerWaitSeconds?: number; store?: RateLimitStore }) {
+  constructor(opts?: {
+    headroom?: number;
+    maxLedgerWaitSeconds?: number;
+    store?: RateLimitStore;
+    /** Pace writes against a daily budget the server doesn't advertise. */
+    dailyBudget?: DailyWriteBudget;
+  }) {
     this.headroom = opts?.headroom ?? 0.15;
     this.maxLedgerWaitSeconds = opts?.maxLedgerWaitSeconds ?? MAX_LEDGER_WAIT_SECONDS;
     this.store = opts?.store;
+    this.dailyBudget = opts?.dailyBudget;
     const saved = this.store?.load();
     if (saved) {
       this.state = saved.state;
@@ -119,6 +156,7 @@ export class RateLimiter {
       this.observedPointsPerRecord = saved.observedPointsPerRecord;
       this.lastRemaining = saved.lastRemaining;
       this.lastResetAt = saved.lastResetAt;
+      this.spent = Array.isArray(saved.spent) ? saved.spent : [];
     }
   }
 
@@ -131,7 +169,80 @@ export class RateLimiter {
       observedPointsPerRecord: this.observedPointsPerRecord,
       lastRemaining: this.lastRemaining,
       lastResetAt: this.lastResetAt,
+      spent: this.spent,
     });
+  }
+
+  /** Points granted in the daily budget's current window. */
+  getDailySpent(): number {
+    if (!this.dailyBudget) return 0;
+    const since = Math.floor(Date.now() / 1000) - this.dailyBudget.windowSeconds;
+    this.spent = this.spent.filter(([at]) => at > since);
+    return this.spent.reduce((sum, [, points]) => sum + points, 0);
+  }
+
+  /** Points the daily budget lets this limiter spend, the reserve excluded. */
+  getDailyAllowance(): number | null {
+    return this.dailyBudget ? Math.floor(this.dailyBudget.points * (1 - this.dailyBudget.reserve)) : null;
+  }
+
+  private noteSpent(points: number): void {
+    if (!this.dailyBudget || points === 0) return;
+    this.spent.push([Math.floor(Date.now() / 1000), points]);
+  }
+
+  /**
+   * Take refunded points back from the newest grants. A negative entry dated
+   * now would outlive the grant it cancels and push the total below zero.
+   */
+  private takeBackSpent(points: number): void {
+    if (!this.dailyBudget || points <= 0) return;
+    let left = points;
+    for (let i = this.spent.length - 1; i >= 0 && left > 0; i--) {
+      const [at, granted] = this.spent[i]!;
+      const taken = Math.min(granted, left);
+      left -= taken;
+      if (taken === granted) this.spent.splice(i, 1);
+      else this.spent[i] = [at, granted - taken];
+    }
+  }
+
+  /**
+   * Sleep until `pointsNeeded` fits in the daily allowance, as the oldest
+   * grants leave the window. These are our own writes, not a guess from
+   * headers, so the wait is not capped. Nor can Enter end it early: the
+   * points spent stay spent until they leave the window.
+   */
+  private async waitForDailyBudget(
+    pointsNeeded: number,
+    isCancelled?: () => boolean,
+    onWait?: (info: PermitWaitInfo) => void,
+  ): Promise<void> {
+    const budget = this.dailyBudget;
+    if (!budget) return;
+    const allowance = this.getDailyAllowance()!;
+    const needed = Math.min(pointsNeeded, allowance);
+    for (;;) {
+      if (isCancelled?.()) return;
+      const used = this.getDailySpent();
+      if (used + needed <= allowance) return;
+      // The moment enough of the oldest grants leave the window.
+      let excess = used + needed - allowance;
+      let freeAt = Math.floor(Date.now() / 1000) + 60;
+      for (const [at, points] of this.spent) {
+        excess -= points;
+        if (excess <= 0) { freeAt = at + budget.windowSeconds; break; }
+      }
+      const seconds = Math.max(1, freeAt - Math.floor(Date.now() / 1000) + 1);
+      await this.sleepReporting(
+        seconds,
+        `Daily write budget: ${used.toLocaleString()} of ${budget.points.toLocaleString()} points spent in the last ` +
+        `${Math.round(budget.windowSeconds / 3600)} h, ${Math.round(budget.reserve * 100)}% kept for other apps`,
+        false,
+        isCancelled,
+        onWait,
+      );
+    }
   }
 
   /**
@@ -355,7 +466,7 @@ export class RateLimiter {
   ): Promise<void> {
     const end = Date.now() + waitSeconds * 1000;
     const report = (remainingSeconds: number) =>
-      onWait?.({ reason, totalWaitSeconds: waitSeconds, remainingSeconds, resumeAt: end, serverConfirmed });
+      onWait?.({ reason, totalWaitSeconds: waitSeconds, remainingSeconds, resumeAt: end, serverConfirmed, retryable: Boolean(retryNow) });
     report(waitSeconds);
 
     return new Promise<void>((resolve) => {
@@ -397,6 +508,7 @@ export class RateLimiter {
   ): Promise<void> {
     try {
       await this.reserve(pointsNeeded, isCancelled, onWait, retryNow);
+      if (!isCancelled?.()) this.noteSpent(pointsNeeded);
     } finally {
       this.persist();
     }
@@ -409,6 +521,8 @@ export class RateLimiter {
     retryNow?: () => boolean,
   ): Promise<void> {
     await this.waitOutBlock(isCancelled, onWait, retryNow);
+    if (isCancelled?.()) return;
+    await this.waitForDailyBudget(pointsNeeded, isCancelled, onWait);
     if (isCancelled?.()) return;
     if (!this.state) return; // no info yet — let first request probe
 
@@ -458,8 +572,8 @@ export class RateLimiter {
    * block on phantom rate limiting.
    */
   refund(points: number): void {
-    if (!this.state) return;
-    this.state.remaining = Math.min(this.state.limit, this.state.remaining + points);
+    this.takeBackSpent(points);
+    if (this.state) this.state.remaining = Math.min(this.state.limit, this.state.remaining + points);
     this.persist();
   }
 }

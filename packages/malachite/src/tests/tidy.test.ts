@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { MusicBrainzArtistResolver, MusicBrainzClient, stripReleaseSuffix } from '@ewanc26/croft-click-core';
+import { MusicBrainzArtistResolver, MusicBrainzClient, RateLimiter, stripReleaseSuffix } from '@ewanc26/croft-click-core';
 import type { PlayRecord } from '@ewanc26/croft-click-core';
 import { applyTidyPlan, buildTidyPlan, copyFilledArtists, fillMissingArtistsWith, parseTidyFields } from '../lib/tidy.js';
 
@@ -324,12 +324,33 @@ describe('applyTidyPlan', () => {
       },
     } as any;
     const started = Date.now();
-    const result = await applyTidyPlan(client, plan(3), { onWait: (until) => waits.push(until) });
+    const result = await applyTidyPlan(client, plan(3), { onWait: (info) => waits.push(new Date(info.resumeAt)) });
 
     assert.deepEqual(result, { updated: 3, failed: 0, cancelled: false });
     assert.equal(attempts, 2);
     assert.equal(waits.length, 1);
     assert.ok(waits[0]!.getTime() - started < 5_000, 'waits for the named reset, not a fallback hour');
+  });
+
+  it('stops at the shared daily budget, leaving the reserve for other apps', async () => {
+    let writes = 0;
+    const controller = new AbortController();
+    const reasons: string[] = [];
+    const client = {
+      assertDid: 'did:plc:x',
+      xrpc: async (_m: unknown, { body }: any) => { writes += body.writes.length; return { body: { results: [] }, headers: new Headers() }; },
+    } as any;
+    // 70 of the 85 allowed points are gone; a batch of 10 updates needs 20.
+    const limiter = new RateLimiter({ dailyBudget: { points: 100, windowSeconds: 3600, reserve: 0.15 } });
+    await limiter.waitForPermit(70);
+    const result = await applyTidyPlan(client, plan(10), {
+      limiter,
+      signal: controller.signal,
+      onWait: (info) => { reasons.push(info.reason); controller.abort(); },
+    });
+    assert.equal(writes, 0, 'nothing sent past the allowance');
+    assert.deepEqual(result, { updated: 0, failed: 0, cancelled: true });
+    assert.match(reasons[0]!, /Daily write budget/);
   });
 
   it('stops at once when cancelled while waiting for the rate limit, sending nothing more', async () => {

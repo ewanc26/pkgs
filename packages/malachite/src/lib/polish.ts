@@ -10,6 +10,7 @@ import {
 } from '@ewanc26/croft-click-core';
 import { killswitchSignal } from '../utils/killswitch.js';
 import { terminalWaitCallbacks } from '../utils/wait-display.js';
+import { createWriteLimiter } from '../utils/rate-limit-store.js';
 import type { PolishPlan, PolishResult } from '@ewanc26/croft-click-core';
 
 export type { PolishPlan, PolishResult, PolishRecord } from '@ewanc26/croft-click-core';
@@ -148,6 +149,7 @@ export async function migrateLegacyRecords(
     dryRun,
     signal: killswitchSignal(),
     ...terminalWaitCallbacks(),
+    limiter: createWriteLimiter(client.assertDid),
     onProgress: (phase, done, total: number) => {
       if (phase === 'backfill') {
         bars.backfill?.update(done, {});

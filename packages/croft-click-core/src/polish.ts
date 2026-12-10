@@ -50,9 +50,16 @@ export interface PolishMigrateOptions {
   /** Called after each record is processed: (phase, done, total). */
   onProgress?: (phase: PolishPhase, done: number, total: number) => void;
   signal?: AbortSignal;
+  /**
+   * The write limiter to use, so the caller can share one (and its persisted
+   * daily budget) across commands. Defaults to an in-memory one.
+   */
+  limiter?: RateLimiter;
 }
 
-const POINTS_PER_RECORD = 3;
+/** Write points: a CREATE costs 3, a DELETE 1. */
+const CREATE_POINTS = 3;
+const DELETE_POINTS = 1;
 const MAX_WRITES_PER_BATCH = 200;
 
 /** Extract DID from a Client. */
@@ -170,7 +177,7 @@ export async function migrateLegacyRecords(
     };
   }
 
-  const rl = new RateLimiter({ headroom: 0.15 });
+  const rl = opts.limiter ?? new RateLimiter({ headroom: 0.15 });
   const pacer = new ProactiveRatePacer();
 
   let backfilled = 0;
@@ -181,7 +188,7 @@ export async function migrateLegacyRecords(
     for (let i = 0; i < plan.toBackfill.length; i += MAX_WRITES_PER_BATCH) {
       signal?.throwIfAborted();
       const batch = plan.toBackfill.slice(i, i + MAX_WRITES_PER_BATCH);
-      const batchPoints = batch.length * rl.getPointsPerRecord(POINTS_PER_RECORD);
+      const batchPoints = batch.length * CREATE_POINTS;
 
       await rl.waitForPermit(batchPoints, () => signal?.aborted ?? false, onWait, retryNow);
       signal?.throwIfAborted();
@@ -257,7 +264,7 @@ export async function migrateLegacyRecords(
             cap.limit,
             cap.windowSeconds,
             actualQuota,
-            rl.getPointsPerRecord(POINTS_PER_RECORD)
+            CREATE_POINTS
           );
           await sleep(pacing.delayMs, signal);
         }
@@ -275,7 +282,7 @@ export async function migrateLegacyRecords(
     for (let i = 0; i < toDelete.length; i += MAX_WRITES_PER_BATCH) {
       signal?.throwIfAborted();
       const batch = toDelete.slice(i, i + MAX_WRITES_PER_BATCH);
-      const batchPoints = batch.length * rl.getPointsPerRecord(POINTS_PER_RECORD);
+      const batchPoints = batch.length * DELETE_POINTS;
 
       await rl.waitForPermit(batchPoints, () => signal?.aborted ?? false, onWait, retryNow);
       signal?.throwIfAborted();
@@ -346,7 +353,7 @@ export async function migrateLegacyRecords(
             cap.limit,
             cap.windowSeconds,
             actualQuota,
-            rl.getPointsPerRecord(POINTS_PER_RECORD)
+            DELETE_POINTS
           );
           await sleep(pacing.delayMs, signal);
         }

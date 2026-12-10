@@ -9,7 +9,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { RateLimiter } from '@ewanc26/croft-click-core';
-import { fileRateLimitStore } from '../utils/rate-limit-store.js';
+import { fileRateLimitStore, rateLimitStateFile } from '../utils/rate-limit-store.js';
 
 function tempStoreFile(): string {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'malachite-rl-'));
@@ -44,5 +44,25 @@ describe('fileRateLimitStore', () => {
     const limiter = new RateLimiter({ store: fileRateLimitStore(tempStoreFile()) });
     assert.strictEqual(limiter.hasServerInfo(), false);
     assert.strictEqual(limiter.isBlocked(), false);
+  });
+
+  it('keeps each account in its own file, and reads the old shared file once', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'malachite-rl-'));
+    const legacy = path.join(dir, 'rate-limit-v2.json');
+    const budget = { points: 100, windowSeconds: 3600, reserve: 0 };
+    await new RateLimiter({ dailyBudget: budget, store: fileRateLimitStore(legacy) }).waitForPermit(40);
+
+    const a = rateLimitStateFile('did:plc:aaa', dir);
+    const b = rateLimitStateFile('did:web:b.example', dir);
+    assert.notStrictEqual(a, b);
+    assert.strictEqual(path.dirname(b), dir, 'the DID is safe as a file name');
+
+    const first = new RateLimiter({ dailyBudget: budget, store: fileRateLimitStore(a, legacy) });
+    assert.strictEqual(first.getDailySpent(), 40, 'the old shared file seeds the account');
+    await first.waitForPermit(30);
+
+    const other = new RateLimiter({ dailyBudget: budget, store: fileRateLimitStore(b) });
+    assert.strictEqual(other.getDailySpent(), 0, "one account's writes don't count against another");
+    assert.strictEqual(new RateLimiter({ dailyBudget: budget, store: fileRateLimitStore(a, legacy) }).getDailySpent(), 70);
   });
 });

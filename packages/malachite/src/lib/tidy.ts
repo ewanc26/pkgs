@@ -23,6 +23,7 @@ import {
   MAX_PDS_BATCH_SIZE,
   ProactiveRatePacer,
   RateLimiter,
+  type PermitWaitInfo,
   RECORD_TYPE,
   retryWithBackoff,
   MusicBrainzArtistResolver,
@@ -387,8 +388,15 @@ export interface TidyApplyResult {
 
 export interface TidyApplyOptions {
   onProgress?: (done: number, total: number) => void;
-  /** Called before waiting for the rate-limit window to reset. */
-  onWait?: (until: Date) => void;
+  /** Called while paused for quota, with the reason and resume time. */
+  onWait?: (info: PermitWaitInfo) => void;
+  /** Polled during a quota wait; return true once to end the wait and retry. */
+  retryNow?: () => boolean;
+  /**
+   * The write limiter to use, so tidy shares the persisted quota and daily
+   * budget with the other commands. Defaults to an in-memory one.
+   */
+  limiter?: RateLimiter;
   /**
    * Stops before the next write: a wait for the rate limit or between batches
    * ends at once. A write already sent is never aborted, so its outcome is known.
@@ -412,19 +420,17 @@ export async function applyTidyPlan(
   plan: TidyPlan,
   opts: TidyApplyOptions = {},
 ): Promise<TidyApplyResult> {
-  const { onProgress, onWait, signal } = opts;
+  const { onProgress, onWait, retryNow, signal } = opts;
   const stopped = () => signal?.aborted ?? false;
   const did = client.assertDid;
   const changes = plan.changes;
-  const rl = new RateLimiter({ headroom: 0.15 });
+  const rl = opts.limiter ?? new RateLimiter({ headroom: 0.15 });
   const pacer = new ProactiveRatePacer();
   let updated = 0;
   let failed = 0;
   const report = () => onProgress?.(updated + failed, changes.length);
   const waitForPermit = async (points: number) => {
-    const resetAt = rl.getResetAt();
-    if (resetAt !== null && rl.mustWaitFor(points) && !stopped()) onWait?.(new Date((resetAt + 1) * 1000));
-    await rl.waitForPermit(points, stopped);
+    await rl.waitForPermit(points, stopped, onWait, retryNow);
     return !stopped();
   };
   const learn = (headers: Record<string, string>, records?: number) => {
@@ -463,6 +469,7 @@ export async function applyTidyPlan(
       report();
     } catch (err: unknown) {
       if (isRateLimitError(err)) {
+        rl.refund(points);
         rateLimited(err);
         continue;
       }
@@ -484,6 +491,7 @@ export async function applyTidyPlan(
             updated++;
           } catch (recordErr: unknown) {
             if (isRateLimitError(recordErr)) {
+              rl.refund(POINTS_PER_UPDATE);
               rateLimited(recordErr);
               continue;
             }
@@ -501,10 +509,12 @@ export async function applyTidyPlan(
     if (i < changes.length) {
       const cap = rl.getServerCapacity();
       if (cap) {
-        const pointsPerRecord = rl.getPointsPerRecord(POINTS_PER_UPDATE);
+        // An UPDATE's known cost, not one measured from headers: other apps
+        // writing at the same time inflate the measurement, and the pacer
+        // only applies the daily write window to a CREATE or UPDATE cost.
         const remaining = rl.getActualRemaining();
-        const pacing = pacer.calculateDelay(batch.length, cap.limit, cap.windowSeconds, remaining, pointsPerRecord);
-        batchSize = pacer.calculateOptimalBatchSize(cap.limit, cap.windowSeconds, remaining, MAX_PDS_BATCH_SIZE, pointsPerRecord);
+        const pacing = pacer.calculateDelay(batch.length, cap.limit, cap.windowSeconds, remaining, POINTS_PER_UPDATE);
+        batchSize = pacer.calculateOptimalBatchSize(cap.limit, cap.windowSeconds, remaining, MAX_PDS_BATCH_SIZE, POINTS_PER_UPDATE);
         await sleep(pacing.delayMs, signal);
       }
     }
