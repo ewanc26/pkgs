@@ -12,6 +12,8 @@ import type { EmojiFile } from './archive.js'
 import type { ExistingState, ImportPlan } from './plan.js'
 import { rateLimitRetry, type WaitHooks } from './rate-limit.js'
 
+const TOOLKIT_USE = 'click.croft.toolkit.use'
+
 /** A signed-in session: an `OAuthSession`, or any agent that knows its DID. */
 export interface AtprotoSession extends Agent {
   readonly did: `did:${string}:${string}`
@@ -143,6 +145,24 @@ export class EmojiPublisher {
     )) as { uri?: string }
     if (!response?.uri) throw new Error(`Writing ${collection}/${rkey} returned no URI`)
     return response.uri
+  }
+
+  /**
+   * Record the import in the account's croft.click toolkit usage
+   * (`click.croft.toolkit.use`): only the number of emoji written and a time.
+   */
+  async logToolkitUse(recordsImported: number): Promise<void> {
+    await this.send(() =>
+      (this.client as any).call(com.atproto.repo.createRecord, {
+        repo: this.did,
+        collection: TOOLKIT_USE,
+        record: {
+          $type: TOOLKIT_USE,
+          tool: { $type: 'click.croft.tools.geode', recordsImported },
+          createdAt: new Date().toISOString(),
+        },
+      }),
+    )
   }
 
   /**

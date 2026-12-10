@@ -11,7 +11,7 @@ import { createCliOAuth } from '@ewanc26/croft-click-core/oauth-node'
 // The port and scope are part of the OAuth client id; changing either signs
 // every existing session out.
 export const OAUTH_SCOPE =
-  'atproto repo:blue.moji.collection.item repo:blue.moji.packs.pack repo:blue.moji.packs.packitem blob:image/*'
+  'atproto repo:blue.moji.collection.item repo:blue.moji.packs.pack repo:blue.moji.packs.packitem blob:image/* repo:click.croft.toolkit.use'
 
 export const oauth = createCliOAuth({
   clientName: 'geode CLI',

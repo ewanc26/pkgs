@@ -4,7 +4,6 @@
  */
 
 import type { Client } from '@atproto/lex';
-import { com } from '@bsky/sdk/lexicons';
 import {
 	EmojiPublisher,
 	readEmojiArchive,
@@ -66,20 +65,10 @@ export async function runPlan(
 	});
 
 	const written = result.created + result.replaced;
-	if (!dryRun && written > 0) {
-		try {
-			await client.call(com.atproto.repo.createRecord, {
-				repo: sessionOf(client).did,
-				collection: 'click.croft.toolkit.use',
-				record: {
-					$type: 'click.croft.toolkit.use',
-					tool: { $type: 'click.croft.tools.geode', recordsImported: written },
-					createdAt: new Date().toISOString()
-				}
-			});
-		} catch (err) {
-			callbacks.onLog('warn', `Failed to log toolkit usage: ${(err as Error).message}`);
-		}
+	if (!dryRun && written > 0 && !result.cancelled) {
+		await publisher.logToolkitUse(written).catch((err: Error) => {
+			callbacks.onLog('warn', `Failed to log toolkit usage: ${err.message}`);
+		});
 	}
 	return result;
 }

@@ -100,6 +100,7 @@ const result = await publisher.run(plan)
 | `blue.moji.collection.item` | the emoji name | emoji, with the image as a blob |
 | `blue.moji.packs.pack` | TID | pack |
 | `blue.moji.packs.packitem` | TID | emoji in the pack |
+| `click.croft.toolkit.use` | TID | import that wrote emoji: only the count and a time, for croft.click usage stats |
 
 Emoji are imported into your own account. Emoji for a Colibri Space (community)
 are added through Colibri's AppView by members with the **Manage Space**

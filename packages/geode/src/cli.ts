@@ -146,6 +146,9 @@ async function main({ values: given }: { values: CliValues }): Promise<void> {
     if (dryRun) log.success(`Preview only: ${written} emoji would be written and ${result.added} added to "${pack.name}".`)
     else log.success(`Wrote ${written} emoji and added ${result.added} to "${pack.name}".`)
     if (result.packUri && !dryRun) log.keyValue('Pack', result.packUri)
+    if (!dryRun && written > 0 && !result.cancelled) {
+      await publisher.logToolkitUse(written).catch((err: Error) => log.warn(`Failed to log toolkit usage: ${err.message}`))
+    }
     if (result.failed.length) log.warn(`${result.failed.length} emoji failed. Run the same command again to retry them.`)
     if (result.cancelled) {
       log.warn('Stopped before every emoji was imported. Run the same command again to continue; nothing is duplicated.')

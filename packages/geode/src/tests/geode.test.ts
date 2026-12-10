@@ -195,6 +195,17 @@ describe('publishing', () => {
     assert.equal(plan.emojis[0]!.action, 'keep')
   })
 
+  it('logs toolkit usage with only the count', async () => {
+    const publisher = new EmojiPublisher({ session })
+    const calls: any[] = []
+    Object.assign(publisher, { client: { call: async (_method: unknown, input: unknown) => { calls.push(input); return {} } } })
+    await publisher.logToolkitUse(3)
+    assert.equal(calls.length, 1)
+    assert.equal(calls[0].collection, 'click.croft.toolkit.use')
+    assert.deepEqual(calls[0].record.tool, { $type: 'click.croft.tools.geode', recordsImported: 3 })
+    assert.equal(calls[0].repo, DID)
+  })
+
   it('writes nothing in a dry run', async () => {
     const { publisher, writes } = fakePublisher()
     const result = await publisher.run(planImport([file('a')], emptyState(), DID, { packName: 'Blobs' }), { dryRun: true })
