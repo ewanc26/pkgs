@@ -29,7 +29,7 @@ import {
   type NodeSavedState,
   type NodeSavedStateStore,
 } from '@atproto/oauth-client-node';
-import { resolveIdentity } from '../auth.js';
+import { identityEndpoints, resolveIdentity } from '../auth.js';
 
 export interface CliOAuthConfig {
   /** Shown on the PDS's authorisation page, e.g. "Malachite CLI". */
@@ -336,7 +336,8 @@ export function createCliOAuth(config: CliOAuthConfig): CliOAuth {
       },
       stateStore: store.stateStore,
       sessionStore: store.sessionStore,
-      plcDirectoryUrl: 'https://plc.directory',
+      // plc.directory, unless ATPROTO_PLC_URL points at another network.
+      plcDirectoryUrl: identityEndpoints().plcUrl,
       requestLock: createRequestLock(),
     }));
 
