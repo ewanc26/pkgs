@@ -1,6 +1,6 @@
 {
   "name": "pds-landing",
-  "version": "2.1.1",
+  "version": "2.1.2",
   "description": "A standalone Vite + Svelte app for an ATProto PDS landing page — terminal-aesthetic UI with live status fetching.",
   "author": "Ewan Croft",
   "license": "AGPL-3.0-only",
