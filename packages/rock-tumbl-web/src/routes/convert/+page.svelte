@@ -65,7 +65,7 @@
 				record: {
 					$type: 'click.croft.toolkit.use',
 					tool: {
-						$type: 'click.croft.tools.rock-tumbl',
+						$type: 'click.croft.tools.rockTumbl',
 						documentsConverted: count
 					},
 					createdAt: new Date().toISOString()

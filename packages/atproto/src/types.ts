@@ -485,7 +485,7 @@ export interface ToolkitUseTourmaline {
 }
 
 export interface ToolkitUseRockTumbl {
-	$type: 'click.croft.tools.rock-tumbl';
+	$type: 'click.croft.tools.rockTumbl';
 	documentsConverted?: number;
 }
 

@@ -201,7 +201,7 @@ export class StandardSitePublisher {
         collection: 'click.croft.toolkit.use',
         record: {
           $type: 'click.croft.toolkit.use',
-          tool: { $type: 'click.croft.tools.rock-tumbl', documentsConverted },
+          tool: { $type: 'click.croft.tools.rockTumbl', documentsConverted },
           createdAt: new Date().toISOString(),
         },
       }),

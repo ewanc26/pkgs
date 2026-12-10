@@ -128,4 +128,27 @@ describe("toolkit aggregation", () => {
       }),
     ]);
   });
+
+  it("counts rock-tumbl records written under the old, invalid NSID with the new ones", () => {
+    const summary = aggregateToolkitUsage(
+      [
+        record("did:plc:alice", "click.croft.tools.rock-tumbl", "2026-11-03T10:00:00.000Z", {
+          documentsConverted: 3,
+        }),
+        record("did:plc:bob", "click.croft.tools.rockTumbl", "2026-12-11T10:00:00.000Z", {
+          documentsConverted: 4,
+        }),
+      ],
+      2,
+    );
+
+    expect(summary.toolStats).toEqual([
+      expect.objectContaining({
+        type: "click.croft.tools.rockTumbl",
+        name: "rock-tumbl",
+        count: 2,
+        total: 7,
+      }),
+    ]);
+  });
 });
