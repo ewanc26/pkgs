@@ -155,11 +155,11 @@
   </svg>
 
   <!-- Name -->
-  <text x="800" y="648" text-anchor="middle" font-family="'SF Pro Display', 'Helvetica Neue', Arial, sans-serif"
+  <text x="800" y="648" text-anchor="middle" font-family="'SF Pro Display', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Inter, 'Segoe UI', Roboto, 'Noto Sans', Ubuntu, Cantarell, 'Liberation Sans', 'DejaVu Sans', Helvetica, Arial, system-ui, sans-serif"
         font-size="72" font-weight="700" letter-spacing="6" fill="#4ade80">tourmaline</text>
 
   <!-- Tagline -->
-  <text x="800" y="706" text-anchor="middle" font-family="'SF Pro Text', 'Helvetica Neue', Arial, sans-serif"
+  <text x="800" y="706" text-anchor="middle" font-family="'SF Pro Text', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Inter, 'Segoe UI', Roboto, 'Noto Sans', Ubuntu, Cantarell, 'Liberation Sans', 'DejaVu Sans', Helvetica, Arial, system-ui, sans-serif"
         font-size="28" font-weight="400" letter-spacing="2" fill="#22c55e">Teal.fm scrobble analyser</text>
 
   <!-- Subtle rule -->

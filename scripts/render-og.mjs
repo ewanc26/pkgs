@@ -8,8 +8,9 @@
  *
  *   node scripts/render-og.mjs
  *
- * Text is drawn with the fonts installed on this machine, so render on a Mac
- * to match the SF Pro / Helvetica Neue the SVGs ask for.
+ * Text uses the first font in each SVG's stack that is installed here (SF Pro
+ * and Helvetica Neue on a Mac). Inter, bundled with @ewanc26/og, is always
+ * loaded too, so a machine with none of the others still renders the same.
  */
 
 import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
@@ -22,13 +23,14 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..')
 const { Resvg } = createRequire(join(root, 'packages/og/package.json'))('@resvg/resvg-js')
 
 const WIDTH = 1200
+const FONTS = ['Inter-Regular.ttf', 'Inter-Bold.ttf'].map((file) => join(root, 'packages/og/fonts', file))
 
 for (const pkg of readdirSync(join(root, 'packages')).sort()) {
   const svgPath = join(root, 'packages', pkg, 'static', 'og.svg')
   if (!existsSync(svgPath)) continue
   const png = new Resvg(readFileSync(svgPath), {
     fitTo: { mode: 'width', value: WIDTH },
-    font: { loadSystemFonts: true, defaultFontFamily: 'Helvetica Neue' },
+    font: { loadSystemFonts: true, fontFiles: FONTS, defaultFontFamily: 'Inter' },
   }).render()
   const out = join(dirname(svgPath), 'og.png')
   writeFileSync(out, png.asPng())
