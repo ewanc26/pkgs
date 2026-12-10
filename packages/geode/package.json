@@ -1,0 +1,65 @@
+{
+  "name": "@ewanc26/geode",
+  "version": "0.1.0",
+  "description": "Import a ZIP of images as a Colibri Social (Bluemoji) emoji pack",
+  "author": "Ewan Croft",
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "keywords": [
+    "colibri",
+    "bluemoji",
+    "emoji",
+    "atproto",
+    "import",
+    "cli"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ewanc26/pkgs.git",
+    "directory": "packages/geode"
+  },
+  "homepage": "https://github.com/ewanc26/pkgs/tree/main/packages/geode",
+  "bugs": {
+    "url": "https://github.com/ewanc26/pkgs/issues"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENCE"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "bin": {
+    "geode": "./dist/bin.js"
+  },
+  "scripts": {
+    "build": "tsc",
+    "dev": "tsc --watch",
+    "prepare": "pnpm run build",
+    "type-check": "tsc --noEmit",
+    "test": "pnpm run build && node --test dist/tests/*.test.js",
+    "clean": "rm -rf dist"
+  },
+  "dependencies": {
+    "@atproto/lex": "^0.3.0",
+    "@atproto/oauth-client-node": "^0.3.16",
+    "@bsky/sdk": "1.0.0",
+    "@ewanc26/croft-click-core": "workspace:^",
+    "@ewanc26/tid": "workspace:*",
+    "@ewanc26/tui": "workspace:^",
+    "@zip.js/zip.js": "^2.8.26"
+  },
+  "devDependencies": {
+    "@types/node": "^25.5.0",
+    "typescript": "^5.9.3"
+  }
+}
