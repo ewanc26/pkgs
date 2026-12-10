@@ -12,6 +12,11 @@ import { ToolkitStatsCard } from "../components/ToolkitStatsCard";
 const DESCRIPTION =
 	"AT Protocol import tools — move your data from Instagram, Last.fm, and Spotify to the open social web.";
 
+// Rendered from public/og.svg by scripts/render-og.mjs.
+const OG_IMAGE = "https://croft.click/og.png";
+const OG_IMAGE_ALT =
+	"The croft.click logo, a seven-sided cut gem, above the tagline \"Free AT Protocol tools that run in your browser\" and the logos of its seven tools.";
+
 export function meta() {
 	return [
 		{ title: "croft.click" },
@@ -20,9 +25,16 @@ export function meta() {
 		{ property: "og:url", content: "https://croft.click" },
 		{ property: "og:title", content: "croft.click" },
 		{ property: "og:description", content: DESCRIPTION },
-		{ name: "twitter:card", content: "summary" },
+		{ property: "og:image", content: OG_IMAGE },
+		{ property: "og:image:type", content: "image/png" },
+		{ property: "og:image:width", content: "1200" },
+		{ property: "og:image:height", content: "675" },
+		{ property: "og:image:alt", content: OG_IMAGE_ALT },
+		{ name: "twitter:card", content: "summary_large_image" },
 		{ name: "twitter:title", content: "croft.click" },
 		{ name: "twitter:description", content: DESCRIPTION },
+		{ name: "twitter:image", content: OG_IMAGE },
+		{ name: "twitter:image:alt", content: OG_IMAGE_ALT },
 	];
 }
 
