@@ -64,10 +64,20 @@ aiab seed
 
 The accounts' credentials and DIDs are written to private files under its `state/` folder. The sandbox publishes no ports by default. To reach it from your machine, run `aiab access enable` (Linux and macOS). It starts a relay on `127.0.0.1:443`, adds the sandbox hostnames to `/etc/hosts`, and trusts the sandbox's public CA; `aiab doctor` checks the result. Node doesn't read the system trust store by default, so point it at the CA too: `NODE_EXTRA_CA_CERTS=<atmosphereinabox>/state/ca/root.crt`. Add `--preset full-stack` to `aiab create` for a relay, Jetstream and an AppView as well. See its [USAGE.md](https://tangled.org/kandake.africa/atmosphereinabox/blob/main/USAGE.md) for everything else.
 
+The CLIs resolve handles and DIDs through Slingshot, the public Bluesky AppView and `plc.directory` by default, and none of those know the sandbox's accounts. To point them at the sandbox, set two variables (supported from croft-click-core and bismuth with #248), using the sandbox's domain (`atmosbox.test` by default):
+
+```sh
+export ATPROTO_PLC_URL=https://plc.atmosbox.test
+export ATPROTO_HANDLE_RESOLVER=https://pds1.atmosbox.test
+export NODE_EXTRA_CA_CERTS=<atmosphereinabox>/state/ca/root.crt
+```
+
+`ATPROTO_PLC_URL` sets the PLC directory used for DID lookups and the OAuth client. `ATPROTO_HANDLE_RESOLVER` sets the service asked to resolve handles. While either one is set, Slingshot is skipped. To sign in with OAuth, your browser also has to reach the sandbox, so run `aiab access enable` first. CLIs that take an app password, such as malachite, can use the account's password from `state/accounts.json` instead.
+
 Two limits to know:
 
-- **Its PDSes have no rate limits**, so quota learning, 429 waits and the daily write budget can't be exercised there; the rate limiter's unit tests cover those.
-- **The CLIs can't sign in to sandbox accounts yet.** croft-click-core resolves handles and DIDs through Slingshot, the public Bluesky AppView and `plc.directory`, and its OAuth client is pinned to `plc.directory`; none of them know the sandbox's accounts. Until that can be pointed at the sandbox, verify CLI and web runs with a throwaway account on a public PDS and a small sample file instead, and inspect (and, if needed, clean up) the records with a tool like `pdsls`.
+- **Its PDSes have no rate limits**, so quota learning, 429 waits and the daily write budget can't be exercised there. The rate limiter's unit tests cover those.
+- **The variables only reach Node.** The `*-web` apps resolve identities in the browser, through public services, so they can't sign in to sandbox accounts yet. Verify web runs with a throwaway account on a public PDS and a small sample file instead, and inspect (and, if needed, clean up) the records with a tool like `pdsls`.
 
 The `deduplicate` mode is dry-run first and asks for confirmation, but you should still be comfortable with the plan it shows before you confirm deletions.
 
@@ -80,7 +90,7 @@ Follow the existing conventional-commit style, scoped to the package you touched
 - `pnpm typecheck` passes for the packages you touched.
 - Tests pass (`pnpm test`, or the package's own `pnpm test`).
 - If you changed behaviour shared between a CLI and its `*-web` sibling, you verified **both** surfaces.
-- If the change writes to a PDS, you verified it in [Atmosphere in a Box](#test-pds-writes-in-atmosphere-in-a-box), or with a throwaway account where the sandbox can't be used yet, never against your own repo.
+- If the change writes to a PDS, you verified it in [Atmosphere in a Box](#test-pds-writes-in-atmosphere-in-a-box) (or, for a `*-web` app, with a throwaway account), never against your own repo.
 - The PR is focused: one issue or one coherent change. Drive-by formatting of unrelated files goes in a separate commit or stays out.
 - Describe how you verified the change (what you ran, what you saw). "Verified with a 1,600-record sample CSV against a test account, CLI + web" is worth more than a lengthy explanation.
 
