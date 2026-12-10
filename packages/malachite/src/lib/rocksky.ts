@@ -28,7 +28,7 @@ export async function ensureRockskyAccess(client: Client, dryRun: boolean): Prom
   if (await canWriteRocksky(client)) return;
   const message =
     `This sign-in doesn't allow writing ${ROCKSKY_SCROBBLE_TYPE} records. ` +
-    'Run malachite --oauth-login again to grant it.';
+    'Run malachite --login again to grant it.';
   if (!dryRun) throw new Error(message);
   log.warn(message);
 }
