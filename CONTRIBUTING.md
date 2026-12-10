@@ -47,9 +47,29 @@ pnpm check        # per-package checks
 To work on one package, run its scripts from its directory, or scope from the root with `pnpm --fil
 ter <package-name> <script>`.
 
-### A safe test account, please
+### Test PDS writes in Atmosphere in a Box
 
-Never test import, sync, or deduplicate runs against an AT Protocol repository you care about. Spin up a throwaway account on any PDS and use a small sample file, so you can inspect (and, if needed, clean up) records with a tool like `pdsls`. The `deduplicate` mode is dry-run first and asks for confirmation, but you should still be comfortable with the plan it shows before you confirm deletions.
+Never test anything that writes to a PDS (imports, sync, tidy, deduplicate, publishing) against an AT Protocol repository you care about. The recommended testing environment is [Atmosphere in a Box](https://tangled.org/kandake.africa/atmosphereinabox) (`aiab`, Apache-2.0). It runs a PLC directory, as many PDSes as you ask for, and their test accounts on a private Docker network, with HTTPS from its own local certificate authority. The DIDs it mints never reach `plc.directory`, nothing touches a real account, and a sandbox can be thrown away and created again.
+
+It needs Go and Docker Compose (see its README for the versions), and its default network `172.30.249.0/24` must not overlap your host, VPN or Docker networks:
+
+```sh
+git clone https://tangled.org/kandake.africa/atmosphereinabox
+cd atmosphereinabox
+go install ./cmd/aiab
+aiab create --pds 1 --users-per-pds 2
+aiab up --build
+aiab seed
+```
+
+The accounts' credentials and DIDs are written to private files under its `state/` folder. The sandbox publishes no ports by default. To reach it from your machine, run `aiab access enable` (Linux and macOS). It starts a relay on `127.0.0.1:443`, adds the sandbox hostnames to `/etc/hosts`, and trusts the sandbox's public CA; `aiab doctor` checks the result. Node doesn't read the system trust store by default, so point it at the CA too: `NODE_EXTRA_CA_CERTS=<atmosphereinabox>/state/ca/root.crt`. Add `--preset full-stack` to `aiab create` for a relay, Jetstream and an AppView as well. See its [USAGE.md](https://tangled.org/kandake.africa/atmosphereinabox/blob/main/USAGE.md) for everything else.
+
+Two limits to know:
+
+- **Its PDSes have no rate limits**, so quota learning, 429 waits and the daily write budget can't be exercised there; the rate limiter's unit tests cover those.
+- **The CLIs can't sign in to sandbox accounts yet.** croft-click-core resolves handles and DIDs through Slingshot, the public Bluesky AppView and `plc.directory`, and its OAuth client is pinned to `plc.directory`; none of them know the sandbox's accounts. Until that can be pointed at the sandbox, verify CLI and web runs with a throwaway account on a public PDS and a small sample file instead, and inspect (and, if needed, clean up) the records with a tool like `pdsls`.
+
+The `deduplicate` mode is dry-run first and asks for confirmation, but you should still be comfortable with the plan it shows before you confirm deletions.
 
 ## Commit style
 
@@ -60,7 +80,7 @@ Follow the existing conventional-commit style, scoped to the package you touched
 - `pnpm typecheck` passes for the packages you touched.
 - Tests pass (`pnpm test`, or the package's own `pnpm test`).
 - If you changed behaviour shared between a CLI and its `*-web` sibling, you verified **both** surfaces.
-- If the change writes to a PDS, you verified against a scratch account, not your own repo.
+- If the change writes to a PDS, you verified it in [Atmosphere in a Box](#test-pds-writes-in-atmosphere-in-a-box), or with a throwaway account where the sandbox can't be used yet, never against your own repo.
 - The PR is focused: one issue or one coherent change. Drive-by formatting of unrelated files goes in a separate commit or stays out.
 - Describe how you verified the change (what you ran, what you saw). "Verified with a 1,600-record sample CSV against a test account, CLI + web" is worth more than a lengthy explanation.
 

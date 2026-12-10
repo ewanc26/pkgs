@@ -15,6 +15,7 @@ My pkgs monorepo
 - Preserve existing architecture, naming, formatting, and error-handling conventions.
 - Use project scripts for validation; never claim checks you did not run.
 - Keep changes scoped and update tests or documentation when behavior changes.
+- Test changes that write to a PDS in Atmosphere in a Box (https://tangled.org/kandake.africa/atmosphereinabox), as CONTRIBUTING.md describes, never against a real account. Where the sandbox can't be used yet, use a throwaway account.
 - Use feature branches and pull requests.
 - Treat generated files, credentials, deployment configuration, and release metadata as sensitive.
 
