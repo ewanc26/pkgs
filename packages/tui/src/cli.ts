@@ -144,6 +144,9 @@ export interface ParsedCli {
 
 /** Parse a command line against a spec. Throws {@link CliUsageError}. */
 export function parseCli(spec: CliSpec, argv: string[]): ParsedCli {
+  // pnpm forwards a literal "--" when a script is run as `pnpm <tool> -- --flag`.
+  // Left in place it ends option parsing, so the flags after it become positionals.
+  if (argv[0] === '--') argv = argv.slice(1);
   const options = allOptions(spec);
   const config: Record<string, { type: 'string' | 'boolean'; short?: string; multiple?: boolean }> = {};
   const canonical = new Map<string, OptionSpec>();

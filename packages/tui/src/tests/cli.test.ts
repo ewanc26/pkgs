@@ -26,6 +26,11 @@ const spec: CliSpec = {
 const strip = (text: string) => text.replace(/\x1b\[[0-9;]*m/g, '');
 
 describe('parseCli', () => {
+  it('ignores the separator that pnpm forwards before the flags', () => {
+    const { values } = parseCli(spec, ['--', '--login', '--handle', 'you.test']);
+    assert.deepEqual(values, { handle: 'you.test', login: true });
+  });
+
   it('adds the general and sign-in flags to every tool', () => {
     const { values } = parseCli(spec, ['-i', 'a.csv', '--dry-run', '-v', '--handle', 'you.test', '--login', '-h']);
     assert.deepEqual(values, { input: 'a.csv', 'dry-run': true, verbose: true, handle: 'you.test', login: true, help: true });
