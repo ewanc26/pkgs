@@ -15,7 +15,9 @@ export default defineConfig({
         runes: ({ filename }) =>
           filename.split(/[/\\]/).includes("node_modules") ? undefined : true,
       },
-      adapter: adapter({ runtime: "nodejs22.x" }),
+      // Same maxDuration as src/routes/api/scrobbles: one shared config for every route,
+      // so adapter-vercel builds a single function that can match the /tourmaline base path.
+      adapter: adapter({ runtime: "nodejs22.x", maxDuration: 300 }),
     }),
   ],
 });
