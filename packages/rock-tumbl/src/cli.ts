@@ -174,7 +174,7 @@ async function main({ values: given }: { values: CliValues }): Promise<void> {
           const kept = new Set([...coverImages.values()].map((blob) => blob.ref.$link)).size
           const notKept = media.uploaded - kept
           if (notKept > 0) {
-            log.warn(`Only each post's cover image stays on the PDS. The other ${notKept} uploaded file(s) will be collected within hours, so their links will break (see the README, #249).`)
+            log.warn(`Only each post's cover image stays on the PDS. The other ${notKept} uploaded file(s) are held in temporary storage, which the PDS does not serve, so their links will not load (see the README, #249).`)
           }
         }
       }

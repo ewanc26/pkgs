@@ -130,8 +130,9 @@ uploaded blob that no record references, after a grace period of a few hours.
 The document record has one blob field, `coverImage`, and the Standard.site
 lexicon has no field for images inside the body. So `rock-tumbl` sets each
 post's `coverImage` to its first image that uploaded and is under 1 MB
-(the lexicon's limit). Every other uploaded file is collected, and its link in
-the document will stop loading. A warning reports how many. This is a known
+(the lexicon's limit). Every other uploaded file stays in the PDS's temporary
+storage, which does not serve it, so its link in the document will not load.
+A warning reports how many. This is a known
 limitation, tracked in [#249](https://github.com/ewanc26/pkgs/issues/249), until
 Standard.site has a way to reference several blobs from one document.
 
@@ -245,8 +246,9 @@ Standard.site treats a record as valid only when the domain points back to it:
   is uploaded once. Files above `--max-media-bytes` (5 MiB by default) are
   skipped with a warning, and remote Tumblr URLs are left as-is.
 - **Only one image per post survives on the PDS.** Images other than a post's
-  cover image (see [Media](#media)) are collected by the PDS, and their links
-  break. Tracked in [#249](https://github.com/ewanc26/pkgs/issues/249).
+  cover image (see [Media](#media)) are never served, because nothing references
+  them, so their links do not load. Tracked in
+  [#249](https://github.com/ewanc26/pkgs/issues/249).
 - **No permanent Tumblr permalink in HTML-only exports.** The current export
   does not include a canonical post URL, so `postUrl` is empty and provenance
   text is omitted. Older `posts.xml` exports retain it.
