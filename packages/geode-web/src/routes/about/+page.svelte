@@ -1,17 +1,18 @@
 <script lang="ts">
+	import { resolve } from '$app/paths';
 	import { ArrowLeft, Check, X } from '@lucide/svelte';
 </script>
 
 <svelte:head>
 	<title>About — geode</title>
 	<meta name="description" content="How geode works, what it writes to your account, privacy details, and licence information." />
-	<link rel="canonical" href="https://geode.croft.click/about" />
-	<meta property="og:url" content="https://geode.croft.click/about" />
+	<link rel="canonical" href="https://croft.click/geode/about" />
+	<meta property="og:url" content="https://croft.click/geode/about" />
 	<meta property="og:title" content="About — geode" />
 </svelte:head>
 
 <main>
-	<a href="/" class="back inline-flex items-center gap-1"><ArrowLeft size={13} /> Back</a>
+	<a href={resolve('/')} class="back inline-flex items-center gap-1"><ArrowLeft size={13} /> Back</a>
 
 	<h1>About geode</h1>
 

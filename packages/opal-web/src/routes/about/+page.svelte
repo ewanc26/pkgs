@@ -1,15 +1,16 @@
 <script lang="ts">
+	import { resolve } from '$app/paths';
 	import { ArrowLeft, Check, X } from '@lucide/svelte';
 </script>
 
 <svelte:head>
 	<title>About — Opal</title>
 	<meta name="description" content="How Opal works, supported platforms, privacy details, OAuth scope, and licence information." />
-	<link rel="canonical" href="https://opal.croft.click/about" />
+	<link rel="canonical" href="https://croft.click/opal/about" />
 
 	<!-- Open Graph -->
 	<meta property="og:type" content="website" />
-	<meta property="og:url" content="https://opal.croft.click/about" />
+	<meta property="og:url" content="https://croft.click/opal/about" />
 	<meta property="og:title" content="About — Opal" />
 	<meta property="og:description" content="How Opal works, supported platforms, privacy details, OAuth scope, and licence information." />
 
@@ -20,7 +21,7 @@
 </svelte:head>
 
 <main>
-	<a href="/" class="back inline-flex items-center gap-1"><ArrowLeft size={13} /> Back</a>
+	<a href={resolve('/')} class="back inline-flex items-center gap-1"><ArrowLeft size={13} /> Back</a>
 
 	<h1>About Opal</h1>
 
@@ -211,7 +212,7 @@ opal --source threads --input threads.json</code></pre>
 		<p>
 			Publishing directly from the CLI is currently in development. For browser-based
 			publishing with OAuth authentication, use the
-			<a href="/import">web interface</a>.
+			<a href={resolve('/import')}>web interface</a>.
 		</p>
 
 		<p>

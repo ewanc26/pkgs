@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { resolve } from '$app/paths';
 	import { onMount } from 'svelte';
 	import { ArrowLeft, LogIn, LogOut, RefreshCw, Download } from '@lucide/svelte';
 	import { CliNote, FileDrop, RunSummary, SupportSection } from '@ewanc26/landing-ui';
@@ -117,7 +118,7 @@
 		formData.append('include-private', String(includePrivate));
 
 		try {
-			const resp = await fetch('/api/convert', {
+			const resp = await fetch(resolve('/api/convert'), {
 				method: 'POST',
 				body: formData
 			});
@@ -167,12 +168,12 @@
 		name="description"
 		content="Upload your Tumblr export ZIP and convert it into Standard.site documents."
 	/>
-	<link rel="canonical" href="https://rock-tumbl.croft.click/convert" />
+	<link rel="canonical" href="https://croft.click/rock-tumbl/convert" />
 </svelte:head>
 
 <main>
 	<div class="header-row">
-		<a href="/" class="back-btn inline-flex items-center gap-1">
+		<a href={resolve('/')} class="back-btn inline-flex items-center gap-1">
 			<ArrowLeft size={14} />
 			Home
 		</a>

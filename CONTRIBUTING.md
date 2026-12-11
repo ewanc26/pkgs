@@ -1,6 +1,6 @@
 # Contributing to pkgs
 
-Thank you for wanting to help! This is a spare-time project with one core maintainer, and the recent attention on [Malachite](https://malachite.croft.click) has grown the issue queue faster than it can be worked through alone. Every contribution is genuinely appreciated: fixes, documentation, triaging fresh issues, and well-written bug reports all count.
+Thank you for wanting to help! This is a spare-time project with one core maintainer, and the recent attention on [Malachite](https://croft.click/malachite) has grown the issue queue faster than it can be worked through alone. Every contribution is genuinely appreciated: fixes, documentation, triaging fresh issues, and well-written bug reports all count.
 
 The workflow in this file applies to the whole monorepo. Each package in `packages/` has its own `CONTRIBUTING.md` with package-specific notes, so start there once you know which package you want to work on. If you want to help with Malachite in particular, read [packages/malachite/CONTRIBUTING.md](packages/malachite/CONTRIBUTING.md) first — it covers the CLI/web architecture, the dev-mode flags, and the rate-limiting contract in depth.
 

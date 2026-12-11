@@ -12,6 +12,8 @@ export default defineConfig({
 	plugins: [
 		tailwindcss(),
 		sveltekit({
+			// Served at croft.click/geode: croft.click proxies this path here.
+			paths: { base: '/geode' },
 			adapter: adapter({ runtime: 'nodejs22.x' })
 		})
 	],

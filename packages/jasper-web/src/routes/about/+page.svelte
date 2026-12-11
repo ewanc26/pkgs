@@ -1,15 +1,16 @@
 <script lang="ts">
+	import { resolve } from '$app/paths';
 	import { ArrowLeft, Check, X, Menu } from '@lucide/svelte';
 </script>
 
 <svelte:head>
 	<title>About — Jasper</title>
 	<meta name="description" content="How Jasper works, what's imported, privacy details, and OAuth scope information." />
-	<link rel="canonical" href="https://jasper.croft.click/about" />
+	<link rel="canonical" href="https://croft.click/jasper/about" />
 
 	<!-- Open Graph -->
 	<meta property="og:type" content="website" />
-	<meta property="og:url" content="https://jasper.croft.click/about" />
+	<meta property="og:url" content="https://croft.click/jasper/about" />
 	<meta property="og:title" content="About — Jasper" />
 	<meta property="og:description" content="How Jasper works, what's imported, privacy details, and OAuth scope information." />
 
@@ -20,7 +21,7 @@
 </svelte:head>
 
 <main>
-	<a href="/" class="back inline-flex items-center gap-1"><ArrowLeft size={13} /> Back</a>
+	<a href={resolve('/')} class="back inline-flex items-center gap-1"><ArrowLeft size={13} /> Back</a>
 
 	<h1>About Jasper</h1>
 

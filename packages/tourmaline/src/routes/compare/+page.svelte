@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { resolve } from '$app/paths';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { Heart } from '@lucide/svelte';
@@ -10,7 +11,7 @@
 		const a = handleA.trim();
 		const b = handleB.trim();
 		if (!a || !b) return;
-		goto(`/compare/${encodeURIComponent(a)}/${encodeURIComponent(b)}`);
+		goto(resolve('/compare/[did1]/[did2]', { did1: encodeURIComponent(a), did2: encodeURIComponent(b) }));
 	}
 </script>
 
@@ -71,6 +72,6 @@
 	</form>
 
 	<div class="mt-6 text-center">
-		<a href="/" class="tm-eyebrow hover:text-[var(--text)]">← Back to profile lookup</a>
+		<a href={resolve('/')} class="tm-eyebrow hover:text-[var(--text)]">← Back to profile lookup</a>
 	</div>
 </div>

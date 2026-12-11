@@ -10,6 +10,8 @@ const cliPkg = JSON.parse(readFileSync(resolve('../opal/package.json'), 'utf-8')
 
 export default defineConfig({
   plugins: [tailwindcss(), sveltekit({
+      // Served at croft.click/opal: croft.click proxies this path here.
+      paths: { base: '/opal' },
       adapter: adapter({ runtime: 'nodejs22.x' })
     })],
 

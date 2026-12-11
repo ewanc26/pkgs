@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { asset, resolve } from '$app/paths';
 	import { onMount } from 'svelte';
 	import { fly } from 'svelte/transition';
 	import { cubicOut } from 'svelte/easing';
@@ -229,13 +230,13 @@
 		name="description"
 		content="Convert your microblog posts from Twitter, Mastodon, Threads, and Nostr to AT Protocol Bluesky posts."
 	/>
-	<link rel="canonical" href="https://opal.croft.click/import" />
+	<link rel="canonical" href="https://croft.click/opal/import" />
 	<meta name="robots" content="noindex" />
 </svelte:head>
 
 <main>
 	<header>
-		<img src="/logo/Opal.svg" alt="Opal" width={48} height={48} class="logo-img" />
+		<img src={asset('logo/Opal.svg')} alt="Opal" width={48} height={48} class="logo-img" />
 		<p class="tagline">
 			Convert microblog posts to Bluesky — own your words, not the platforms'
 		</p>
@@ -361,9 +362,9 @@
 	</div>
 
 	<footer>
-		<a href="/" class="inline-flex items-center gap-1"><ArrowLeft size={13} /> Home</a>
+		<a href={resolve('/')} class="inline-flex items-center gap-1"><ArrowLeft size={13} /> Home</a>
 		<span class="sep">·</span>
-		<a href="/about">About &amp; privacy</a>
+		<a href={resolve('/about')}>About &amp; privacy</a>
 		<span class="sep">·</span>
 		<a href="https://github.com/ewanc26/pkgs/tree/main/packages/opal" target="_blank" rel="noopener" class="inline-flex items-center gap-1"><ExternalLink size={13} /> GitHub</a>
 	</footer>

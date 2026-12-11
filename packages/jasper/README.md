@@ -4,7 +4,7 @@
 
 # Jasper
 
-Import Instagram photos to AT Protocol platforms — [Grain.social](https://grain.social) or [Spark](https://sprk.so) — while preserving original timestamps. Web interface at [jasper.croft.click](https://jasper.croft.click).
+Import Instagram photos to AT Protocol platforms — [Grain.social](https://grain.social) or [Spark](https://sprk.so) — while preserving original timestamps. Web interface at [croft.click/jasper](https://croft.click/jasper).
 
 Full documentation at **[docs.ewancroft.uk](https://docs.ewancroft.uk/projects/jasper)**.
 
@@ -12,10 +12,10 @@ Full documentation at **[docs.ewancroft.uk](https://docs.ewancroft.uk/projects/j
 
 Part of the [croft.click](https://croft.click) toolkit — free, browser-based tools for moving your data onto the AT Protocol:
 
-- [Malachite](https://malachite.croft.click) — Import Last.fm and Spotify listening history into Teal.
-- [Opal](https://opal.croft.click) — Convert Twitter, Mastodon, Threads, and Nostr posts to Bluesky.
-- [Bismuth](https://bismuth.croft.click) — Convert ATProto richtext-block documents to Markdown.
-- [Tourmaline](https://tourmaline.croft.click) — Analyse your Teal.fm scrobbles and find your listener archetype.
+- [Malachite](https://croft.click/malachite) — Import Last.fm and Spotify listening history into Teal.
+- [Opal](https://croft.click/opal) — Convert Twitter, Mastodon, Threads, and Nostr posts to Bluesky.
+- [Bismuth](https://croft.click/bismuth) — Convert ATProto richtext-block documents to Markdown.
+- [Tourmaline](https://croft.click/tourmaline) — Analyse your Teal.fm scrobbles and find your listener archetype.
 
 ## Support
 

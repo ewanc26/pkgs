@@ -7,13 +7,13 @@ croft.click is the central hub for a collection of browser-based tools that help
 ## Tools
 
 - Hasharium (hasharium.croft.click): Generate stable geometric specimens from decentralised identifiers and curate a local study tray.
-- Jasper (jasper.croft.click): Import Instagram photos, stories, and videos to Grain or Spark on ATProto. Original timestamps preserved, duplicates skipped.
-- Malachite (malachite.croft.click): Import your music listening history to Teal (fm.teal.feed.play records). Smart deduplication and sync support.
-- Bismuth (bismuth.croft.click): Convert ATProto richtext-block documents from Standard.site publications (Leaflet, Pckt, Offprint) to Markdown.
-- Opal (opal.croft.click): Convert microblog posts from Twitter, Mastodon, Threads, and Nostr to Bluesky. Original timestamps preserved.
-- rock-tumbl (rock-tumbl.croft.click): Convert Tumblr blog exports into Standard.site documents. Publication creation, media upload, and AT Protocol publishing support.
-- geode (geode.croft.click): Turn a ZIP of images into a Colibri Social custom emoji pack, stored as Bluemoji records in your own account.
-- Tourmaline (tourmaline.croft.click): Analyse Teal.fm scrobble history. Personality archetypes, genre profiles, mood mapping, and share-to-Bluesky.
+- Jasper (croft.click/jasper): Import Instagram photos, stories, and videos to Grain or Spark on ATProto. Original timestamps preserved, duplicates skipped.
+- Malachite (croft.click/malachite): Import your music listening history to Teal (fm.teal.feed.play records). Smart deduplication and sync support.
+- Bismuth (croft.click/bismuth): Convert ATProto richtext-block documents from Standard.site publications (Leaflet, Pckt, Offprint) to Markdown.
+- Opal (croft.click/opal): Convert microblog posts from Twitter, Mastodon, Threads, and Nostr to Bluesky. Original timestamps preserved.
+- rock-tumbl (croft.click/rock-tumbl): Convert Tumblr blog exports into Standard.site documents. Publication creation, media upload, and AT Protocol publishing support.
+- geode (croft.click/geode): Turn a ZIP of images into a Colibri Social custom emoji pack, stored as Bluemoji records in your own account.
+- Tourmaline (croft.click/tourmaline): Analyse Teal.fm scrobble history. Personality archetypes, genre profiles, mood mapping, and share-to-Bluesky.
 - Devlog (devlog.croft.click): Changelog and devlog for Ewan's projects, published via Sequoia on ATProto.
 
 ## Pages

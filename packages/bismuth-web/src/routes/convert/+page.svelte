@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { resolve } from '$app/paths';
 	import {
 		documentToMarkdown,
 		contentToMarkdown,
@@ -359,7 +360,7 @@
 
 <main>
 	<div class="header-row">
-		<a href="/" class="back-btn">
+		<a href={resolve('/')} class="back-btn">
 			<ArrowLeft size={14} />
 			Back
 		</a>

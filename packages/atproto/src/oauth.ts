@@ -7,6 +7,9 @@
 
 import { BrowserOAuthClient } from '@atproto/oauth-client-browser';
 import { Client } from '@atproto/lex';
+import { mergeScopes, scopeCovers } from './oauth-scope.js';
+
+export { mergeScopes, scopeCovers } from './oauth-scope.js';
 
 export interface BrowserOAuthConfig {
   /** Space-separated OAuth scope for the app. */
@@ -18,6 +21,13 @@ export interface BrowserOAuthConfig {
   devRedirectUri: string;
   /** Hosted client-metadata document used in production, e.g. `https://app.example/client-metadata.json`. */
   productionMetadataUrl: string;
+  /**
+   * Where the authorization server sends the user back to in production, e.g.
+   * `https://croft.click/opal/import`. It must be one of the document's
+   * `redirect_uris`. Needed when several apps share one document, since
+   * otherwise the first listed URI is used.
+   */
+  productionRedirectUri?: string;
   /** Handle resolver used by the OAuth client. Defaults to Bluesky's. */
   handleResolver?: string;
 }
@@ -43,6 +53,11 @@ export function createBrowserOAuth(config: BrowserOAuthConfig, isDev: boolean): 
       ])}`
     : config.productionMetadataUrl;
 
+  // Several apps can share one origin, and so one session store: a session
+  // restored here may have been signed in by another app with another scope.
+  // If it doesn't cover ours, sign in again asking for both.
+  let grantedScope: string | undefined;
+
   // Singleton: BrowserOAuthClient.load() is async and should run once.
   let client: Promise<BrowserOAuthClient> | null = null;
   const getClient = () => {
@@ -61,11 +76,27 @@ export function createBrowserOAuth(config: BrowserOAuthConfig, isDev: boolean): 
       const oauth = await getClient();
       const result = await oauth.init();
       if (!result) return null;
+      // Straight back from signing in: this is the scope that was just granted.
+      if ('state' in result) return new Client(result.session);
+      const { scope } = await result.session.getTokenInfo(false);
+      if (!scopeCovers(scope, config.scope)) {
+        grantedScope = scope;
+        return null;
+      }
       return new Client(result.session);
     },
     async signInWithOAuth(handle) {
       const oauth = await getClient();
-      await oauth.signIn(handle, { scope: config.scope });
+      // A loopback client id names its scope, so in development ask for exactly that.
+      await oauth.signIn(
+        handle,
+        isDev
+          ? { scope: config.scope }
+          : {
+              scope: mergeScopes(grantedScope, config.scope),
+              ...(config.productionRedirectUri ? { redirect_uri: config.productionRedirectUri } : {}),
+            },
+      );
       throw new Error('redirect should have occurred');
     },
   };

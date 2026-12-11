@@ -85,7 +85,7 @@ node dist/index.js -i my-export.csv --dev --dry-run
 
 ```sh
 cd ../malachite-web
-pnpm dev   # starts at http://127.0.0.1:5173
+pnpm dev   # starts at http://127.0.0.1:5173/malachite
 ```
 
 The dev server **must** run on `127.0.0.1:5173` exactly — the ATProto OAuth loopback `redirect_uri` is pinned to that origin per RFC 8252. Don't change the host or port without also updating `malachite-web/src/lib/core/oauth.ts`.

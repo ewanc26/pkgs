@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { resolve } from '$app/paths';
 	import { LandingPage } from '@ewanc26/landing-ui';
 	import { FileArchive, Newspaper, Images, Send, Lock } from '@lucide/svelte';
 	import logo from '#lib/assets/logo.svg';
@@ -10,17 +11,17 @@
 		name="description"
 		content="Convert your Tumblr blog export into Standard.site documents. Publication creation, media upload, and AT Protocol publishing support."
 	/>
-	<link rel="canonical" href="https://rock-tumbl.croft.click" />
+	<link rel="canonical" href="https://croft.click/rock-tumbl" />
 
 	<!-- Open Graph -->
 	<meta property="og:type" content="website" />
-	<meta property="og:url" content="https://rock-tumbl.croft.click" />
+	<meta property="og:url" content="https://croft.click/rock-tumbl" />
 	<meta property="og:title" content="rock-tumbl — Tumblr exports to Standard.site" />
 	<meta
 		property="og:description"
 		content="Convert your Tumblr blog export into Standard.site documents. Publication creation, media upload, and AT Protocol publishing support."
 	/>
-	<meta property="og:image" content="https://rock-tumbl.croft.click/og.png" />
+	<meta property="og:image" content="https://croft.click/rock-tumbl/og.png" />
 
 	<!-- Twitter / X card -->
 	<meta name="twitter:card" content="summary_large_image" />
@@ -29,7 +30,7 @@
 		name="twitter:description"
 		content="Convert your Tumblr blog export into Standard.site documents. Publication creation, media upload, and AT Protocol publishing support."
 	/>
-	<meta name="twitter:image" content="https://rock-tumbl.croft.click/og.png" />
+	<meta name="twitter:image" content="https://croft.click/rock-tumbl/og.png" />
 </svelte:head>
 
 <LandingPage
@@ -37,7 +38,7 @@
 	logo={logo}
 	logoAlt="rock-tumbl"
 	eyebrow="Open source · Free to use"
-	ctaHref="/convert"
+	ctaHref={resolve('/convert')}
 	ctaLabel="Open converter"
 	ctaSub="Upload your export — files are converted on the server and deleted afterwards."
 	githubUrl="https://github.com/ewanc26/pkgs/tree/main/packages/rock-tumbl"
@@ -55,10 +56,10 @@
 		{ title: 'Download or publish', description: 'Download the documents as JSON, or publish them to your PDS.' }
 	]}
 	siblings={[
-		{ name: 'Malachite', url: 'https://malachite.croft.click', description: 'Import your music listening history into Teal.' },
-		{ name: 'Opal', url: 'https://opal.croft.click', description: 'Convert Twitter, Mastodon, Threads, and Nostr posts to Bluesky.' },
-		{ name: 'Bismuth', url: 'https://bismuth.croft.click', description: 'Convert ATProto richtext-block documents to Markdown.' },
-		{ name: 'Jasper', url: 'https://jasper.croft.click', description: 'Import Instagram photos and videos to Grain or Spark.' }
+		{ name: 'Malachite', url: 'https://croft.click/malachite', description: 'Import your music listening history into Teal.' },
+		{ name: 'Opal', url: 'https://croft.click/opal', description: 'Convert Twitter, Mastodon, Threads, and Nostr posts to Bluesky.' },
+		{ name: 'Bismuth', url: 'https://croft.click/bismuth', description: 'Convert ATProto richtext-block documents to Markdown.' },
+		{ name: 'Jasper', url: 'https://croft.click/jasper', description: 'Import Instagram photos and videos to Grain or Spark.' }
 	]}
 >
 	{#snippet heading()}

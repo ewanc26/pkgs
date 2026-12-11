@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { resolve } from '$app/paths';
 	import { onMount } from 'svelte';
 	import { ChevronLeft, ChevronRight, Share2 } from '@lucide/svelte';
 	import type { StoryRecap } from '#lib/analysis/story-recap.js';
@@ -39,7 +40,7 @@
 			cardIndex: current + 1,
 			cardTotal: total
 		});
-		window.location.href = '/share';
+		window.location.href = resolve('/share');
 	}
 
 	function resetAutoAdvance() {
