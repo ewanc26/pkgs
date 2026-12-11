@@ -15,6 +15,10 @@
 #   -u, --unpublished                Every public package whose version isn't on
 #                                    npm yet, as it is (implies --bump none)
 #   -d, --downstream <dir> [dir...]  Paths to run `pnpm install` in after publish
+#   -g, --github-release             After each publish, commit the version bump
+#                                    (if any), tag <package>/v<version> and create
+#                                    a GitHub release. Needs a clean working tree
+#                                    and `gh`; pushes only the tag, not the branch
 #   -w, --wait <seconds>             Registry propagation wait (default: 10)
 #   -n, --dry-run                    Print what would happen without doing it
 #   -h, --help                       Show this help
@@ -30,6 +34,7 @@
 #   ./release.sh --bump minor ui atproto
 #   ./release.sh --bump patch ui --downstream ../website
 #   ./release.sh --no-bump malachite tui
+#   ./release.sh --github-release ui
 #   ./release.sh --unpublished --dry-run
 
 set -euo pipefail
@@ -44,6 +49,7 @@ SELECT=""        # "", "all" or "unpublished"
 DOWNSTREAM=()
 WAIT=10
 DRY_RUN=false
+GITHUB_RELEASE=false
 TARGETS=()
 
 # ── Colours ───────────────────────────────────────────────────────────────────
@@ -86,6 +92,9 @@ while [[ $# -gt 0 ]]; do
         fi
       done
       ;;
+    -g|--github-release)
+      GITHUB_RELEASE=true; shift
+      ;;
     -w|--wait)
       WAIT="$2"; shift 2
       ;;
@@ -93,7 +102,7 @@ while [[ $# -gt 0 ]]; do
       DRY_RUN=true; shift
       ;;
     -h|--help)
-      sed -n '2,33p' "$0" | sed 's/^# \{0,1\}//'
+      sed -n '2,38p' "$0" | sed 's/^# \{0,1\}//'
       exit 0
       ;;
     -*)
@@ -116,6 +125,9 @@ if [[ "$SELECT" == "unpublished" ]]; then
   BUMP="none"
 fi
 [[ -z "$SELECT" && ${#TARGETS[@]} -eq 0 ]] && die "No packages specified. Run with --help for usage."
+if $GITHUB_RELEASE; then
+  command -v gh >/dev/null || die "--github-release needs the GitHub CLI (gh)."
+fi
 
 # ── Package metadata ──────────────────────────────────────────────────────────
 pkg_field() { node -p "require('$1/package.json').$2" 2>/dev/null || true; }
@@ -124,6 +136,36 @@ pkg_field() { node -p "require('$1/package.json').$2" 2>/dev/null || true; }
 # published, so the publish itself reports the real error.
 is_published() {
   [[ "$(npm view "$1@$2" version 2>/dev/null || true)" == "$2" ]]
+}
+
+# Commit the version bump (if there was one), tag the release and create a
+# GitHub release for it. Tags use the directory name, as the existing ones do
+# (ui/v0.2.0). An existing tag is left alone; an existing release is skipped,
+# so a run that failed after tagging can be finished by running it again.
+github_release() {
+  local pkg_dir="${1%/}" name="$2" ver="$3"
+  local dir_name tag
+  dir_name="$(basename "$pkg_dir")"
+  tag="$dir_name/v$ver"
+  if git -C "$SCRIPT_DIR" rev-parse -q --verify "refs/tags/$tag" >/dev/null; then
+    warn "Tag $tag already exists; leaving it as it is"
+  else
+    if [[ "$BUMP" != "none" ]]; then
+      git -C "$SCRIPT_DIR" add -- "$pkg_dir/package.json"
+      git -C "$SCRIPT_DIR" commit -q -m "chore($dir_name): bump to $ver"
+      success "Committed the bump to $ver"
+    fi
+    git -C "$SCRIPT_DIR" tag "$tag"
+    git -C "$SCRIPT_DIR" push -q origin "refs/tags/$tag"
+    success "Tagged and pushed $tag"
+  fi
+  if gh release view "$tag" >/dev/null 2>&1; then
+    warn "GitHub release $tag already exists, skipping"
+    return
+  fi
+  gh release create "$tag" --verify-tag --title "$name $ver" \
+    --notes "Published to npm as \`$name@$ver\`."
+  success "Created GitHub release $tag"
 }
 
 # ── Resolve package directories ───────────────────────────────────────────────
@@ -216,6 +258,12 @@ done
 if ! $DRY_RUN; then
   npm whoami >/dev/null 2>&1 || die "Not logged into npm. Run: npm login"
 fi
+if $GITHUB_RELEASE && ! $DRY_RUN; then
+  gh auth status >/dev/null 2>&1 || die "Not logged into GitHub. Run: gh auth login"
+  # Each tag must point at the code it published, so start from a clean tree.
+  [[ -z "$(git -C "$SCRIPT_DIR" status --porcelain)" ]] || \
+    die "--github-release needs a clean working tree. Commit or stash your changes first."
+fi
 
 # ── Main loop ─────────────────────────────────────────────────────────────────
 RELEASED=()
@@ -243,6 +291,7 @@ for pkg_dir in "${ORDERED[@]}"; do
     [[ "$BUMP" != "none" ]] && dryrun "Would run: cd $pkg_dir && npm version $BUMP --no-git-tag-version"
     dryrun "Would run: pnpm --filter $pkg_name run --if-present build"
     dryrun "Would run: pnpm --filter $pkg_name publish --no-git-checks --access public"
+    $GITHUB_RELEASE && dryrun "Would commit the bump (if any), tag $(basename "$pkg_dir")/v<version>, push the tag and create a GitHub release"
     RELEASED+=("$pkg_name@$current_ver")
     continue
   fi
@@ -264,6 +313,9 @@ for pkg_dir in "${ORDERED[@]}"; do
   success "Published $pkg_name@$new_ver"
 
   RELEASED+=("$pkg_name@$new_ver")
+  if $GITHUB_RELEASE; then
+    github_release "$pkg_dir" "$pkg_name" "$new_ver"
+  fi
 done
 
 # ── Downstream updates ────────────────────────────────────────────────────────
