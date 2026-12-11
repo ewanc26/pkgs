@@ -6,7 +6,7 @@
       "main": true
     }
   },
-	"framework": "react-router",
+	"framework": "sveltekit",
 	"installCommand": "cd ../.. && pnpm install --ignore-scripts --filter @ewanc26/croft-click...",
 	"buildCommand": "cd ../.. && pnpm --filter @ewanc26/croft-click... build",
 	"rewrites": [
