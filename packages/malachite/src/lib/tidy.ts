@@ -52,6 +52,8 @@ import type { PlayRecord } from '../types.js';
 import { log } from '../utils/logger.js';
 import { formatLocaleNumber } from '../utils/platform.js';
 import { writePlanFile } from './plan-file.js';
+import * as fs from 'node:fs';
+import * as readline from 'node:readline';
 
 export const TIDY_FIELDS = ['artists', 'albums', 'mbids', 'album-fill', 'album-context', 'album-names'] as const;
 export type TidyField = (typeof TIDY_FIELDS)[number];
@@ -640,6 +642,94 @@ export function writeTidyPlan(plan: TidyPlan, dir: string): string {
   return writePlanFile('tidy', plan.changes, dir);
 }
 
+/**
+ * Parse one line of a plan file, as writeTidyPlan wrote it. Refuses a line
+ * for another account or collection: applying writes by rkey to the signed-in
+ * repository, so a foreign plan would overwrite unrelated records.
+ */
+export function parseTidyChange(line: string, did: string, lineNo: number): TidyChange {
+  const bad = (why: string) => new Error(`Plan file line ${lineNo}: ${why}. Is this a tidy plan file?`);
+  let entry: unknown;
+  try {
+    entry = JSON.parse(line);
+  } catch {
+    throw bad('not JSON');
+  }
+  if (!entry || typeof entry !== 'object' || Array.isArray(entry)) throw bad('not a plan entry');
+  const { uri, cid, before, after, fields } = entry as Record<string, unknown>;
+  if (typeof uri !== 'string' || typeof cid !== 'string') throw bad('missing uri or cid');
+  if (!before || typeof before !== 'object' || !after || typeof after !== 'object') throw bad('missing before or after');
+  if (!Array.isArray(fields) || !fields.every((f) => typeof f === 'string')) throw bad('missing fields');
+  // at://<did>/<collection>/<rkey>
+  const parts = uri.split('/');
+  if (parts.length !== 5 || parts[0] !== 'at:' || parts[1] !== '' || !parts[4]) throw bad(`malformed uri ${uri}`);
+  if (parts[2] !== did) throw new Error(`Plan file line ${lineNo} is for ${parts[2]}, not the signed-in account ${did}. Sign in as that account, or use its plan.`);
+  if (parts[3] !== RECORD_TYPE) throw bad(`collection ${parts[3]} is not ${RECORD_TYPE}`);
+  return { uri, cid, before: before as TidyChange['before'], after: after as TidyChange['after'], fields: fields as TidyChange['fields'] };
+}
+
+/**
+ * Read a tidy plan file (JSON Lines) back into its changes, streaming it since
+ * a large library's plan runs to hundreds of thousands of lines.
+ */
+export async function readTidyPlanFile(file: string, did: string): Promise<TidyChange[]> {
+  const changes: TidyChange[] = [];
+  const lines = readline.createInterface({ input: fs.createReadStream(file, { encoding: 'utf8' }), crlfDelay: Infinity });
+  let lineNo = 0;
+  for await (const line of lines) {
+    lineNo++;
+    if (line.trim() === '') continue;
+    changes.push(parseTidyChange(line, did, lineNo));
+  }
+  return changes;
+}
+
+/** Stable JSON for comparing record values: sorted keys, and `$type` left out. */
+function comparableRecord(value: object): string {
+  const { $type: _type, ...rest } = value as Record<string, unknown>;
+  return JSON.stringify(rest, (_key, v: unknown) =>
+    v && typeof v === 'object' && !Array.isArray(v)
+      ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)))
+      : v,
+  );
+}
+
+export interface PendingTidySplit {
+  /** Changes to send: the record is still as the plan saw it. */
+  pending: TidyChange[];
+  /** The record already has the planned value (an earlier run applied it). */
+  applied: number;
+  /** The record was edited since the plan, so it is left alone. */
+  changed: number;
+  /** The record is gone from the repository, so it is left alone. */
+  missing: number;
+}
+
+/**
+ * Sort a saved plan against the repository as it is now. Only a record still
+ * at the planned CID is written; one already holding its planned value counts
+ * as applied, which makes a rerun after a stop pick up where it left off.
+ */
+export function splitPendingTidyChanges(
+  changes: readonly TidyChange[],
+  current: ReadonlyMap<string, { cid: string; value: object }>,
+): PendingTidySplit {
+  const split: PendingTidySplit = { pending: [], applied: 0, changed: 0, missing: 0 };
+  for (const change of changes) {
+    const now = current.get(change.uri);
+    if (!now) {
+      split.missing++;
+    } else if (comparableRecord(now.value) === comparableRecord(change.after)) {
+      split.applied++;
+    } else if (now.cid === change.cid) {
+      split.pending.push(change);
+    } else {
+      split.changed++;
+    }
+  }
+  return split;
+}
+
 /** An UPDATE costs two points of the repository write budget. */
 const POINTS_PER_UPDATE = 2;
 
@@ -700,7 +790,7 @@ export interface TidyApplyOptions {
  */
 export async function applyTidyPlan(
   client: Client,
-  plan: TidyPlan,
+  plan: Pick<TidyPlan, 'changes'>,
   opts: TidyApplyOptions = {},
 ): Promise<TidyApplyResult> {
   const { onProgress, onWait, retryNow, signal } = opts;

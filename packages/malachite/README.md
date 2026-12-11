@@ -164,6 +164,8 @@ lookups are paced (about one request a second for MusicBrainz), so a large
 library takes a while. Records still without an artist after the lookup are
 left as they are.
 
+A tidy run that you stop, or cancel at the confirmation, has already saved its plan: the `tidy-plan-….jsonl` file in the logs directory, one line per record with the before and after values. Apply that file without planning again with `-m tidy --apply-plan <file>`. Each record is checked against the repository as it is now: only those still as the plan saw them are written, and any already updated are skipped, so after a stop run the same command again. A plan written for another account is refused, and planning options are ignored.
+
 ## Publication rate limiting
 
 Malachite automatically learns the PDS write quota from response headers and
