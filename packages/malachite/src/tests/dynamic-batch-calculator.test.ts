@@ -135,6 +135,31 @@ describe('DynamicBatchCalculator', () => {
       assert.match(scale.reason, /degrading/);
     });
 
+    it('should not read a batch resize as network degradation', () => {
+      const calc = new DynamicBatchCalculator();
+
+      // The same speed per record throughout; the batches grow from 16 to 25
+      // records, so each takes longer without the connection being any worse.
+      const perRecordMs = 40;
+      for (let i = 0; i < 3; i++) calc.recordSuccess(16, 16 * perRecordMs);
+      for (let i = 0; i < 4; i++) calc.recordSuccess(25, 25 * perRecordMs);
+
+      const scale = calc.calculateAdaptiveScale();
+      assert.notStrictEqual(scale.reason, 'Network performance degrading');
+      assert.ok(scale.scale >= 1.0, `expected no scale-down, got ${scale.scale} (${scale.reason})`);
+    });
+
+    it('should still detect slowdown at the same batch size after a resize', () => {
+      const calc = new DynamicBatchCalculator();
+
+      for (let i = 0; i < 3; i++) calc.recordSuccess(25, 1000);
+      for (let i = 0; i < 3; i++) calc.recordSuccess(25, 2000);
+
+      const scale = calc.calculateAdaptiveScale();
+      assert.strictEqual(scale.scale, 0.8);
+      assert.match(scale.reason, /degrading/);
+    });
+
     it('should scale up on network improvement', () => {
       const calc = new DynamicBatchCalculator();
       
