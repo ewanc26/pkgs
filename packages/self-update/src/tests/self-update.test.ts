@@ -180,9 +180,9 @@ test('keeps the update check under XDG_STATE_HOME and drops the old ~/.ewanc26 c
     assert.equal(readState(NAME, env).latest, '0.4.0');
     assert.equal(existsSync(join(home, '.local', 'state', 'ewanc26', 'self-update', 'ewanc26-opal.json')), true);
     assert.equal(existsSync(join(home, '.ewanc26')), false);
-    // Without XDG_STATE_HOME, the state stays in ~/.ewanc26.
+    // Without XDG_STATE_HOME, the state goes to the XDG default instead.
     assert.equal(writeState(NAME, { latest: '0.5.0' }, {}), true);
-    assert.equal(existsSync(join(legacy, 'ewanc26-opal.json')), true);
+    assert.equal(existsSync(join(home, '.local', 'state', 'ewanc26', 'self-update', 'ewanc26-opal.json')), true);
   } finally {
     process.env.HOME = realHome;
   }

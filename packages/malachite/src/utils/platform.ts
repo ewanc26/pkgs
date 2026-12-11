@@ -22,7 +22,7 @@ export function getPlatform(): Platform {
 
 /**
  * Get the malachite state directory path.
- * Lives under the shared ~/.ewanc26 root (regardless of OS platform, for
+ * Lives under the shared ~/.local/state/ewanc26 root (regardless of OS platform, for
  * consistency) alongside every other pkgs tool's state.
  */
 export function getMalachiteStateDir(): string {

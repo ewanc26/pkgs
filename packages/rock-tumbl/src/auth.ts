@@ -1,6 +1,6 @@
 /**
  * rock-tumbl's saved sign-ins: browser-based ATProto OAuth (loopback client),
- * kept at ~/.ewanc26/rock-tumbl/oauth.json and refreshed automatically.
+ * kept at ~/.local/state/ewanc26/rock-tumbl/oauth.json and refreshed automatically.
  * Signing in and choosing an account work as in every CLI
  * (`@ewanc26/tui/accounts`).
  */

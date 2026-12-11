@@ -42,30 +42,30 @@ Your Instagram export files are never modified. They remain exactly as downloade
 ## Data Storage
 
 Jasper stores the following on your local machine, alongside the other pkgs
-tools' state under the shared `~/.ewanc26` directory. When `XDG_STATE_HOME` is
-set, that directory is `$XDG_STATE_HOME/ewanc26` instead, and an existing
-`~/.ewanc26/jasper/` is moved there the next time Jasper runs:
+tools' state under the shared `~/.local/state/ewanc26` directory. When
+`XDG_STATE_HOME` is set, that directory is `$XDG_STATE_HOME/ewanc26` instead. An
+existing `~/.ewanc26/jasper/` is moved there the next time Jasper runs:
 
 | Location                          | Content              | Purpose                    |
 | ---------------------------------- | -------------------- | -------------------------- |
-| `~/.ewanc26/jasper/oauth.json`     | OAuth session tokens | Persistent login           |
-| `~/.ewanc26/jasper/oauth-state/`   | OAuth state cache    | Authentication flow        |
-| `~/.ewanc26/jasper/oauth-session/` | OAuth session data   | Authentication flow        |
-| `~/.ewanc26/jasper/logs/`          | Debug log files      | Troubleshooting (optional) |
+| `~/.local/state/ewanc26/jasper/oauth.json`     | OAuth session tokens | Persistent login           |
+| `~/.local/state/ewanc26/jasper/oauth-state/`   | OAuth state cache    | Authentication flow        |
+| `~/.local/state/ewanc26/jasper/oauth-session/` | OAuth session data   | Authentication flow        |
+| `~/.local/state/ewanc26/jasper/logs/`          | Debug log files      | Troubleshooting (optional) |
 
 An existing legacy `~/.jasper/` directory from older versions is migrated
-into `~/.ewanc26/jasper/` automatically the next time Jasper runs.
+into `~/.local/state/ewanc26/jasper/` automatically the next time Jasper runs.
 
 ### File Permissions
 
-Files in `~/.ewanc26/jasper/` are created with user-only permissions (mode `0600` for files, `0700` for directories) where supported.
+Files in `~/.local/state/ewanc26/jasper/` are created with user-only permissions (mode `0600` for files, `0700` for directories) where supported.
 
 ### Deleting Stored Data
 
 To remove all stored data:
 
 ```bash
-rm -rf ~/.ewanc26/jasper
+rm -rf ~/.local/state/ewanc26/jasper
 ```
 
 Or use the CLI:
@@ -87,7 +87,7 @@ Jasper signs in only through OAuth. When you sign in:
 3. A session token is stored locally
 4. No passwords are stored
 
-The session token allows Jasper to post to your account without needing your password. It is stored at `~/.ewanc26/jasper/oauth.json`, readable only by your user account. App passwords are no longer accepted.
+The session token allows Jasper to post to your account without needing your password. It is stored at `~/.local/state/ewanc26/jasper/oauth.json`, readable only by your user account. App passwords are no longer accepted.
 
 ---
 

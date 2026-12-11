@@ -1,6 +1,6 @@
 /**
  * Sign-in for the Jasper CLI: browser-based ATProto OAuth (loopback client),
- * with sessions kept at ~/.ewanc26/jasper/oauth.json and refreshed automatically.
+ * with sessions kept at ~/.local/state/ewanc26/jasper/oauth.json and refreshed automatically.
  * Signing in, out and choosing an account work as in every croft.click CLI
  * (`@ewanc26/tui/accounts`).
  */

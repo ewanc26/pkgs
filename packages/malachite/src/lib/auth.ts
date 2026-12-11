@@ -1,6 +1,6 @@
 /**
  * CLI sign-in: browser-based ATProto OAuth (loopback client), with sessions
- * kept at ~/.ewanc26/malachite/oauth.json and refreshed automatically.
+ * kept at ~/.local/state/ewanc26/malachite/oauth.json and refreshed automatically.
  * Signing in, out and choosing an account work as in every croft.click CLI
  * (`@ewanc26/tui/accounts`).
  */

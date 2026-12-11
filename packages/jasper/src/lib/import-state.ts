@@ -1,6 +1,6 @@
 /**
  * Import state persistence for resumable imports
- * Stores progress in ~/.ewanc26/jasper/imports/ for large exports
+ * Stores progress in ~/.local/state/ewanc26/jasper/imports/ for large exports
  */
 import fs from "fs";
 import path from "path";

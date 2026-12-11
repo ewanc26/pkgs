@@ -10,7 +10,7 @@
  * so credentials, logs, and caches only need to be found/backed up/cleaned
  * up in one place. The root is `EWANC26_STATE_DIR` when set, else
  * `$XDG_STATE_HOME/ewanc26` when XDG_STATE_HOME is an absolute path, else
- * ~/.ewanc26.
+ * ~/.local/state/ewanc26 (the XDG default).
  */
 import fs from 'node:fs';
 import os from 'node:os';
@@ -21,7 +21,7 @@ export function getEwanc26RootDir(env: NodeJS.ProcessEnv = process.env): string 
   // The XDG spec says to ignore a relative path.
   const xdgState = env.XDG_STATE_HOME;
   if (xdgState && path.isAbsolute(xdgState)) return path.join(xdgState, 'ewanc26');
-  return path.join(os.homedir(), '.ewanc26');
+  return path.join(os.homedir(), '.local', 'state', 'ewanc26');
 }
 
 /**
@@ -39,8 +39,8 @@ export function getToolStateDir(tool: string, env: NodeJS.ProcessEnv = process.e
   if (!fs.existsSync(target)) {
     const home = os.homedir();
     const legacyCandidates = [
-      // Only when XDG_STATE_HOME moved the root: an explicit EWANC26_STATE_DIR,
-      // such as a test's temporary folder, never takes the user's state.
+      // Not when EWANC26_STATE_DIR is set: an explicit folder, such as a test's
+      // temporary one, never takes the user's state.
       ...(env.EWANC26_STATE_DIR ? [] : [path.join(home, '.ewanc26', tool)]),
       path.join(home, `.${tool}`),
       path.join(home, '.pkgs', tool),

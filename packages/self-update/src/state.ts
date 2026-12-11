@@ -13,7 +13,7 @@ function stateRoot(env: NodeJS.ProcessEnv): string {
   if (env.EWANC26_STATE_DIR) return env.EWANC26_STATE_DIR;
   const xdgState = env.XDG_STATE_HOME;
   if (xdgState && isAbsolute(xdgState)) return join(xdgState, 'ewanc26');
-  return join(homedir(), '.ewanc26');
+  return join(homedir(), '.local', 'state', 'ewanc26');
 }
 
 export function statePath(name: string, env: NodeJS.ProcessEnv): string {
@@ -24,8 +24,8 @@ function stateFile(name: string): string {
   return `${name.replace('@', '').replace('/', '-')}.json`;
 }
 
-// The file only caches the last update check, so once XDG_STATE_HOME moves
-// the root, an old one under ~/.ewanc26 is removed rather than moved, along
+// The file only caches the last update check, so once the root moves off
+// ~/.ewanc26, an old one there is removed rather than moved, along
 // with folders left empty. An explicit EWANC26_STATE_DIR leaves it alone.
 function removeLegacyState(name: string, env: NodeJS.ProcessEnv): void {
   const legacyRoot = join(homedir(), '.ewanc26');
