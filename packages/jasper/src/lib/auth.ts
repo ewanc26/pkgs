@@ -19,7 +19,7 @@ export const OAUTH_SCOPE =
 
 export const oauth = createCliOAuth({
   clientName: "Jasper CLI",
-  clientUri: "https://jasper.croft.click",
+  clientUri: "https://croft.click/jasper",
   scope: OAUTH_SCOPE,
   port: 8766,
   storePath: () => path.join(getJasperDir(), "oauth.json"),

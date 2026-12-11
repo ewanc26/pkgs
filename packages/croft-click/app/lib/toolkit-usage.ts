@@ -79,12 +79,27 @@ export const TOOL_META: Record<string, ToolMeta> = {
     accent: "#e94984",
     metricLabel: "scrobbles analysed",
   },
-  "click.croft.tools.rock-tumbl": {
+  "click.croft.tools.rockTumbl": {
     slug: "rock-tumbl",
     name: "rock-tumbl",
     accent: "#cf8f52",
     metricLabel: "documents converted",
   },
+  "click.croft.tools.geode": {
+    slug: "geode",
+    name: "geode",
+    accent: "#b08cf0",
+    metricLabel: "emoji imported",
+  },
+};
+
+/**
+ * Tool types records were once written under, mapped to the current type.
+ * rock-tumbl wrote `click.croft.tools.rock-tumbl` until the name was found to
+ * be an invalid NSID (names are letters and digits only).
+ */
+const LEGACY_TOOL_TYPES: Record<string, string> = {
+  "click.croft.tools.rock-tumbl": "click.croft.tools.rockTumbl",
 };
 
 function isObject(value: unknown): value is Record<string, unknown> {
@@ -108,7 +123,10 @@ export function parseToolkitRecord(value: unknown): ToolkitRecord | null {
   if (Number.isNaN(Date.parse(value.createdAt))) return null;
 
   const rawTool = value.tool;
-  const type = rawTool.$type;
+  const type =
+    typeof rawTool.$type === "string"
+      ? (LEGACY_TOOL_TYPES[rawTool.$type] ?? rawTool.$type)
+      : rawTool.$type;
   if (typeof type !== "string" || !TOOL_META[type]) return null;
 
   const integerFields = [

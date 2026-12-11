@@ -43,17 +43,19 @@
     "build": "tsc --project tsconfig.json",
     "dev": "tsc --project tsconfig.json --watch",
     "prepare": "pnpm run build",
-    "check": "tsc --noEmit"
+    "check": "tsc --noEmit",
+    "test": "tsc --project tsconfig.test.json && node --test .test-dist/tests/*.test.js"
   },
   "peerDependencies": {
-    "@bsky/sdk": ">=0.1.0",
-    "@atproto/oauth-client-browser": ">=0.3.0"
+    "@atproto/oauth-client-browser": ">=0.3.0",
+    "@bsky/sdk": ">=0.1.0"
   },
   "devDependencies": {
     "@atproto/lex": "^0.3.0",
+    "@atproto/oauth-client-browser": "^0.3.41",
     "@bsky/sdk": "latest",
-    "typescript": "^5.9.3",
-    "@atproto/oauth-client-browser": "^0.3.41"
+    "@types/node": "^25.9.1",
+    "typescript": "^5.9.3"
   },
   "dependencies": {
     "@ewanc26/croft-click-core": "workspace:*"

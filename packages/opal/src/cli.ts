@@ -15,7 +15,7 @@ import { startTui } from '@ewanc26/tui/session';
 import { oauth } from './auth.js';
 import { convertData, parseTwitterArchive } from './convert.js';
 import { PLATFORMS } from './offerings.js';
-import { publishRecords } from './publisher.js';
+import { logToolkitUse, publishRecords } from './publisher.js';
 import type { Platform } from './types.js';
 import { runWizard } from './wizard.js';
 
@@ -126,6 +126,11 @@ async function main({ values }: { values: CliValues }): Promise<void> {
     else log.success(`Published ${outcome.successCount} post(s).`);
     if (outcome.errorCount > 0) log.warn(`${outcome.errorCount} post(s) failed.`);
     if (outcome.cancelled) log.warn('Stopped before every post was published.');
+    if (account && !dryRun && !outcome.cancelled && outcome.successCount > 0) {
+      await logToolkitUse(account.client, outcome.successCount).catch((err: Error) =>
+        log.warn(`Failed to log toolkit usage: ${err.message}`),
+      );
+    }
   } finally {
     progress.finish();
     cancellation.dispose();

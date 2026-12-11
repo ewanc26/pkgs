@@ -1,5 +1,29 @@
 {
 	"framework": "sveltekit",
 	"installCommand": "cd ../.. && pnpm install --ignore-scripts --filter @ewanc26/jasper-web...",
-	"buildCommand": "cd ../.. && pnpm --filter @ewanc26/jasper-web... build"
+	"buildCommand": "cd ../.. && pnpm --filter @ewanc26/jasper-web... build",
+	"redirects": [
+		{
+			"source": "/",
+			"has": [
+				{
+					"type": "host",
+					"value": "jasper.croft.click"
+				}
+			],
+			"destination": "https://croft.click/jasper",
+			"permanent": true
+		},
+		{
+			"source": "/:path*",
+			"has": [
+				{
+					"type": "host",
+					"value": "jasper.croft.click"
+				}
+			],
+			"destination": "https://croft.click/jasper/:path*",
+			"permanent": true
+		}
+	]
 }

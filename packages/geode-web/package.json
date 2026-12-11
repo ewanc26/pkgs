@@ -1,0 +1,62 @@
+{
+  "name": "@ewanc26/geode-web",
+  "version": "0.1.0",
+  "description": "Web frontend for geode — import a ZIP of images as a Colibri Social emoji pack",
+  "author": "Ewan Croft",
+  "license": "AGPL-3.0-only",
+  "private": true,
+  "type": "module",
+  "keywords": [
+    "colibri",
+    "bluemoji",
+    "emoji",
+    "atproto",
+    "svelte",
+    "sveltekit"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ewanc26/pkgs.git",
+    "directory": "packages/geode-web"
+  },
+  "homepage": "https://github.com/ewanc26/pkgs/tree/main/packages/geode-web",
+  "bugs": {
+    "url": "https://github.com/ewanc26/pkgs/issues"
+  },
+  "scripts": {
+    "dev": "vite dev",
+    "build": "vite build",
+    "preview": "vite preview",
+    "prepare": "svelte-kit sync || echo ''",
+    "check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
+    "lint": "prettier --check .",
+    "format": "prettier --write ."
+  },
+  "imports": {
+    "#lib/*": "./src/lib/*"
+  },
+  "dependencies": {
+    "@atproto/lex": "^0.3.0",
+    "@atproto/oauth-client-browser": "^0.3.41",
+    "@bsky/sdk": "latest",
+    "@ewanc26/atproto": "workspace:*",
+    "@ewanc26/geode": "workspace:*",
+    "@ewanc26/landing-ui": "workspace:*",
+    "@lucide/svelte": "^0.575.0"
+  },
+  "devDependencies": {
+    "@sveltejs/adapter-vercel": "^7.0.5",
+    "@sveltejs/kit": "^3.4.0",
+    "@sveltejs/vite-plugin-svelte": "^7.0.0",
+    "@tailwindcss/vite": "^4.1.18",
+    "prettier": "^3.8.1",
+    "prettier-plugin-svelte": "^3.4.1",
+    "prettier-plugin-tailwindcss": "^0.7.2",
+    "svelte": "^5.57.1",
+    "svelte-check": "^4.3.6",
+    "tailwindcss": "^4.1.18",
+    "typescript": "^6.0.2",
+    "vercel": "^54.17.1",
+    "vite": "^8.1.6"
+  }
+}

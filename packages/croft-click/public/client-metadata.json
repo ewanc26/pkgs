@@ -1,0 +1,28 @@
+{
+	"client_id": "https://croft.click/client-metadata.json",
+	"client_name": "croft.click",
+	"client_uri": "https://croft.click",
+	"logo_uri": "https://croft.click/favicon.svg",
+	"tos_uri": "https://croft.click",
+	"policy_uri": "https://croft.click",
+	"redirect_uris": [
+		"https://croft.click/bismuth/convert",
+		"https://croft.click/geode/import",
+		"https://croft.click/jasper/import",
+		"https://croft.click/malachite/import",
+		"https://croft.click/opal/import",
+		"https://croft.click/rock-tumbl/convert",
+		"https://croft.click/tourmaline/share"
+	],
+	"scope": "atproto repo:click.croft.toolkit.use repo:app.bsky.feed.post repo:app.bsky.actor.profile repo:fm.teal.feed.play repo:fm.teal.alpha.feed.play repo:app.rocksky.scrobble repo:social.grain.photo repo:social.grain.gallery repo:social.grain.gallery.item repo:so.sprk.feed.post repo:so.sprk.story.post repo:blue.moji.collection.item repo:blue.moji.packs.pack repo:blue.moji.packs.packitem blob:*/* blob:image/* blob:image/png",
+	"grant_types": [
+		"authorization_code",
+		"refresh_token"
+	],
+	"response_types": [
+		"code"
+	],
+	"application_type": "web",
+	"token_endpoint_auth_method": "none",
+	"dpop_bound_access_tokens": true
+}

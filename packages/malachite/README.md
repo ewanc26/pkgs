@@ -4,7 +4,7 @@
 
 # malachite
 
-Import your music listening history to AT Protocol as `fm.teal.feed.play` records, from Last.fm, Spotify, Apple Music, YouTube Music, or ListenBrainz. Web interface at [malachite.croft.click](https://malachite.croft.click).
+Import your music listening history to AT Protocol as `fm.teal.feed.play` records, from Last.fm, Spotify, Apple Music, YouTube Music, or ListenBrainz. Web interface at [croft.click/malachite](https://croft.click/malachite).
 
 Full documentation at **[docs.ewancroft.uk](https://docs.ewancroft.uk/projects/malachite)**.
 
@@ -284,10 +284,10 @@ in on the web, to grant it.
 
 Part of the [croft.click](https://croft.click) toolkit — free, browser-based tools for moving your data onto the AT Protocol:
 
-- [Opal](https://opal.croft.click) — Convert Twitter, Mastodon, Threads, and Nostr posts to Bluesky.
-- [Jasper](https://jasper.croft.click) — Import Instagram photos, stories, and videos to Grain or Spark.
-- [Bismuth](https://bismuth.croft.click) — Convert ATProto richtext-block documents to Markdown.
-- [Tourmaline](https://tourmaline.croft.click) — Analyse your Teal.fm scrobbles and find your listener archetype.
+- [Opal](https://croft.click/opal) — Convert Twitter, Mastodon, Threads, and Nostr posts to Bluesky.
+- [Jasper](https://croft.click/jasper) — Import Instagram photos, stories, and videos to Grain or Spark.
+- [Bismuth](https://croft.click/bismuth) — Convert ATProto richtext-block documents to Markdown.
+- [Tourmaline](https://croft.click/tourmaline) — Analyse your Teal.fm scrobbles and find your listener archetype.
 
 ## Support
 

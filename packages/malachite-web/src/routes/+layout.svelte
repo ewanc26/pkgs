@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { asset, resolve } from '$app/paths';
 	import { LandingLayout } from '@ewanc26/landing-ui';
 	import '@ewanc26/landing-ui/landing.css';
 	import './layout.css';
@@ -10,11 +11,13 @@
 
 <LandingLayout
 	name="malachite"
-	logo="/logo/Malachite.svg"
+	logo={asset('logo/Malachite.svg')}
 	logoAlt="Malachite"
 	subtitle="Last.fm & Spotify → Teal"
 	footerTagline="privacy-first scrobble import"
 	footerSourceUrl="https://github.com/ewanc26/pkgs/tree/main/packages/malachite"
+	homeUrl={resolve('/')}
+	footerAboutUrl={resolve('/about')}
 	{webVersion}
 	{cliVersion}
 >

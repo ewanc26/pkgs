@@ -261,7 +261,9 @@ The export contains private media and personal posts. Keep it out of version
 control and shared storage, and delete it when you are done. Parsing and
 conversion are local. Publishing sends converted records to your own PDS, and
 `--upload-media` sends the referenced media files there as well; nothing is
-sent anywhere else.
+sent anywhere else. After publishing, one `click.croft.toolkit.use` record is
+written to your own repo, holding only the number of documents published and a
+time, for croft.click usage stats.
 
 ## Development
 

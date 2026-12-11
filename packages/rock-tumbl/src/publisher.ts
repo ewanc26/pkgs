@@ -196,6 +196,25 @@ export class StandardSitePublisher {
   }
 
   /**
+   * Record a run in the account's croft.click toolkit usage
+   * (`click.croft.toolkit.use`): only the number of documents and a time.
+   */
+  async logToolkitUse(documentsConverted: number): Promise<void> {
+    if (!this.client || !this.did) throw new Error('Not connected — call connect() first')
+    await this.send(() =>
+      (this.client as any).call(com.atproto.repo.createRecord, {
+        repo: this.did,
+        collection: 'click.croft.toolkit.use',
+        record: {
+          $type: 'click.croft.toolkit.use',
+          tool: { $type: 'click.croft.tools.rockTumbl', documentsConverted },
+          createdAt: new Date().toISOString(),
+        },
+      }),
+    )
+  }
+
+  /**
    * Upload raw bytes to the PDS and return the blob reference used in records.
    * `com.atproto.repo.uploadBlob` takes the bytes directly, with the blob's
    * MIME type in Content-Type — not a multipart form.

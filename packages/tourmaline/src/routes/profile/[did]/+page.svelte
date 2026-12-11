@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { resolve } from '$app/paths';
 	import { onMount } from 'svelte';
 	import { renderNoiseAvatar } from '@ewanc26/noise-avatar';
 	import { Loader2, Cpu, Sparkles, Music2, Users, LayoutGrid, Gem, Receipt, Ticket } from '@lucide/svelte';
@@ -80,7 +81,7 @@
 			totalMinutes: profile.totalMinutes
 		});
 		const params = new URLSearchParams({ handle: handle ?? '', did });
-		window.location.href = `/share?${params}`;
+		window.location.href = resolve(`/share?${params}`);
 	}
 
 	function shareFestival() {
@@ -91,7 +92,7 @@
 			artists: profile.topArtists.slice(0, 22).map((a) => ({ name: a.name, count: a.count }))
 		});
 		const params = new URLSearchParams({ handle: handle ?? '', did });
-		window.location.href = `/share?${params}`;
+		window.location.href = resolve(`/share?${params}`);
 	}
 
 	function formatTime(seconds: number): string {
@@ -213,7 +214,7 @@
 		</div>
 		{#if did}
 			<a
-				href="/compare?with={encodeURIComponent(handle ?? did)}"
+				href={resolve(`/compare?with=${encodeURIComponent(handle ?? did)}`)}
 				class="shrink-0 rounded border border-[var(--border)] px-3 py-1.5 text-xs text-[var(--text-muted)] transition-colors hover:border-[var(--accent)] hover:text-[var(--accent)]"
 			>
 				Compare with…
@@ -287,7 +288,7 @@
 		<div class="mb-8 tm-panel p-12 text-center">
 			<p class="text-sm text-[var(--text-muted)]">No scrobbles found for this user.</p>
 			<p class="mt-2 text-xs text-[var(--text-dim)]">Make sure the handle is correct and scrobbles are public.</p>
-			<a href="/" class="mt-6 inline-block text-sm text-[var(--accent)] hover:underline">Go back</a>
+			<a href={resolve('/')} class="mt-6 inline-block text-sm text-[var(--accent)] hover:underline">Go back</a>
 		</div>
 	{/if}
 

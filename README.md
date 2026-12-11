@@ -21,6 +21,8 @@ Full documentation at **[docs.ewancroft.uk](https://docs.ewancroft.uk/projects/p
 | [`@ewanc26/supporters`](./packages/supporters)                     | Ko-fi supporter display backed by AT Protocol                        |
 | [`@ewanc26/wafrn-theme`](./packages/wafrn-theme)                   | WAFRN CSS theme — Catppuccin terminal aesthetic                      |
 | [`@ewanc26/tangled-sync`](./packages/tangled-sync)                 | CLI for syncing GitHub repos to Tangled                              |
+| [`@ewanc26/geode`](./packages/geode)                               | Import a ZIP of images as a Colibri Social emoji pack (CLI)          |
+| [`geode-web`](./packages/geode-web)                                | Import a ZIP of images as a Colibri Social emoji pack (web frontend, private) |
 | [`malachite`](./packages/malachite)                                | Music listening history → AT Protocol scrobble importer (CLI)        |
 | [`malachite-web`](./packages/malachite-web)                        | Music listening history → AT Protocol scrobble importer (web frontend, private) |
 | [`nix-config-tools`](./packages/nix-config-tools)                  | Nix config management tools (Rust)                                   |
@@ -33,11 +35,13 @@ Several of these packages ship as free, browser-based apps — no accounts, no t
 
 | Tool                                              | What it does                                                       |
 | ------------------------------------------------- | ------------------------------------------------------------------ |
-| [Malachite](https://malachite.croft.click)        | Import Last.fm and Spotify listening history into Teal              |
-| [Opal](https://opal.croft.click)                  | Convert Twitter, Mastodon, Threads, and Nostr posts to Bluesky      |
-| [Jasper](https://jasper.croft.click)              | Import Instagram photos, stories, and videos to Grain or Spark      |
-| [Bismuth](https://bismuth.croft.click)            | Convert ATProto richtext-block documents to Markdown                |
-| [Tourmaline](https://tourmaline.croft.click)      | Analyse your Teal.fm scrobbles and find your listener archetype     |
+| [Malachite](https://croft.click/malachite)        | Import Last.fm and Spotify listening history into Teal              |
+| [Opal](https://croft.click/opal)                  | Convert Twitter, Mastodon, Threads, and Nostr posts to Bluesky      |
+| [Jasper](https://croft.click/jasper)              | Import Instagram photos, stories, and videos to Grain or Spark      |
+| [Bismuth](https://croft.click/bismuth)            | Convert ATProto richtext-block documents to Markdown                |
+| [Tourmaline](https://croft.click/tourmaline)      | Analyse your Teal.fm scrobbles and find your listener archetype     |
+| [rock-tumbl](https://croft.click/rock-tumbl)      | Convert Tumblr blog exports into Standard.site documents            |
+| [geode](https://croft.click/geode)                | Turn a ZIP of images into a Colibri Social emoji pack               |
 
 ## Support
 

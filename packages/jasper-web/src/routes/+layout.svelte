@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { resolve } from '$app/paths';
 	import { LandingLayout } from '@ewanc26/landing-ui';
 	import '@ewanc26/landing-ui/landing.css';
 	import './layout.css';
@@ -16,6 +17,8 @@
 	subtitle="Instagram → Grain & Spark"
 	footerTagline="your photos, your data"
 	footerSourceUrl="https://github.com/ewanc26/pkgs/tree/main/packages/jasper"
+	homeUrl={resolve('/')}
+	footerAboutUrl={resolve('/about')}
 	{webVersion}
 	{cliVersion}
 >

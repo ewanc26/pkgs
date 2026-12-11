@@ -1,4 +1,5 @@
 <script lang="ts" module>
+	import { resolve } from '$app/paths';
 	// Shared across every TrackPreview instance on the page: only one preview
 	// plays at a time, so starting a new one stops whatever was playing.
 	let currentAudio: HTMLAudioElement | null = null;
@@ -39,7 +40,7 @@
 		state = 'loading';
 		try {
 			const params = new URLSearchParams({ track, artist });
-			const res = await fetch(`/api/track-preview?${params}`);
+			const res = await fetch(resolve(`/api/track-preview?${params}`));
 			const data = await res.json();
 
 			if (!data.previewUrl) {

@@ -70,6 +70,7 @@ console.log(result.errors);   // parsing errors
 | `convertNostr(data)` | Parse Nostr event data |
 | `splitToThread(post)` | Split a long post into a Bluesky thread |
 | `publishRecords(agent, posts, dryRun, callbacks)` | Publish posts to AT Protocol |
+| `logToolkitUse(agent, postsImported)` | Write the `click.croft.toolkit.use` record (count and time only) the CLI and web app add after publishing |
 
 ---
 
@@ -91,10 +92,10 @@ License: AGPL-3.0-only
 
 Part of the [croft.click](https://croft.click) toolkit — free, browser-based tools for moving your data onto the AT Protocol:
 
-- [Malachite](https://malachite.croft.click) — Import Last.fm and Spotify listening history into Teal.
-- [Jasper](https://jasper.croft.click) — Import Instagram photos, stories, and videos to Grain or Spark.
-- [Bismuth](https://bismuth.croft.click) — Convert ATProto richtext-block documents to Markdown.
-- [Tourmaline](https://tourmaline.croft.click) — Analyse your Teal.fm scrobbles and find your listener archetype.
+- [Malachite](https://croft.click/malachite) — Import Last.fm and Spotify listening history into Teal.
+- [Jasper](https://croft.click/jasper) — Import Instagram photos, stories, and videos to Grain or Spark.
+- [Bismuth](https://croft.click/bismuth) — Convert ATProto richtext-block documents to Markdown.
+- [Tourmaline](https://croft.click/tourmaline) — Analyse your Teal.fm scrobbles and find your listener archetype.
 
 ## Support
 

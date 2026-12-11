@@ -177,10 +177,10 @@ License: AGPL-3.0-only
 
 Part of the [croft.click](https://croft.click) toolkit — free, browser-based tools for moving your data onto the AT Protocol:
 
-- [Malachite](https://malachite.croft.click) — Import Last.fm and Spotify listening history into Teal.
-- [Opal](https://opal.croft.click) — Convert Twitter, Mastodon, Threads, and Nostr posts to Bluesky.
-- [Jasper](https://jasper.croft.click) — Import Instagram photos, stories, and videos to Grain or Spark.
-- [Bismuth](https://bismuth.croft.click) — Convert ATProto richtext-block documents to Markdown.
+- [Malachite](https://croft.click/malachite) — Import Last.fm and Spotify listening history into Teal.
+- [Opal](https://croft.click/opal) — Convert Twitter, Mastodon, Threads, and Nostr posts to Bluesky.
+- [Jasper](https://croft.click/jasper) — Import Instagram photos, stories, and videos to Grain or Spark.
+- [Bismuth](https://croft.click/bismuth) — Convert ATProto richtext-block documents to Markdown.
 
 ## Support
 

@@ -1,6 +1,6 @@
 # Contributing to pkgs
 
-Thank you for wanting to help! This is a spare-time project with one core maintainer, and the recent attention on [Malachite](https://malachite.croft.click) has grown the issue queue faster than it can be worked through alone. Every contribution is genuinely appreciated: fixes, documentation, triaging fresh issues, and well-written bug reports all count.
+Thank you for wanting to help! This is a spare-time project with one core maintainer, and the recent attention on [Malachite](https://croft.click/malachite) has grown the issue queue faster than it can be worked through alone. Every contribution is genuinely appreciated: fixes, documentation, triaging fresh issues, and well-written bug reports all count.
 
 The workflow in this file applies to the whole monorepo. Each package in `packages/` has its own `CONTRIBUTING.md` with package-specific notes, so start there once you know which package you want to work on. If you want to help with Malachite in particular, read [packages/malachite/CONTRIBUTING.md](packages/malachite/CONTRIBUTING.md) first — it covers the CLI/web architecture, the dev-mode flags, and the rate-limiting contract in depth.
 
@@ -20,7 +20,8 @@ If an issue is a question or a design discussion, reply in the issue; if it's a 
 ## Repository layout
 
 - **TypeScript/Svelte packages** in `packages/*`, managed with [pnpm workspaces](https://pnpm.io/workspaces).
-- The browser-based [croft.click](https://croft.click) tools (Malachite, Opal, Jasper, Bismuth, Tourmaline) each pair an importer/CLI package with a `*-web` SvelteKit frontend.
+- The browser-based [croft.click](https://croft.click) tools (Malachite, Opal, Jasper, Bismuth, Tourmaline, rock-tumbl, geode) each pair an importer/CLI package with a `*-web` SvelteKit frontend.
+- Each web app's link-preview image is `static/og.svg`, served as `static/og.png` because link previews need a raster image. After changing an `og.svg`, run `node scripts/render-og.mjs` and commit the PNGs.
 - **Rust** tools (`nix-config-tools`) via Cargo + Nix flake. **Python** utilities (`llm-analyser`) alongside.
 - Documentation for all the projects lives in the [`docsite` repository](https://github.com/ewanc26/docsite): Markdown sources in `src/content/documentation/`, rendered at [docs.ewancroft.uk](https://docs.ewancroft.uk/projects/pkgs). Docs fixes and additions are PRs to that repo — it has its own [CONTRIBUTING.md](https://github.com/ewanc26/docsite/blob/main/CONTRIBUTING.md).
 - Web apps deploy to Vercel (some on Cloudflare) and sign users in with AT Protocol OAuth.

@@ -21,7 +21,7 @@ export const OAUTH_SCOPE =
 
 export const oauth = createCliOAuth({
   clientName: 'Malachite CLI',
-  clientUri: 'https://malachite.croft.click',
+  clientUri: 'https://croft.click/malachite',
   scope: OAUTH_SCOPE,
   port: 8765,
   storePath: () => path.join(getMalachiteStateDir(), 'oauth.json'),

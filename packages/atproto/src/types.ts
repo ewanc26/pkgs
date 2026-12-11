@@ -485,8 +485,13 @@ export interface ToolkitUseTourmaline {
 }
 
 export interface ToolkitUseRockTumbl {
-	$type: 'click.croft.tools.rock-tumbl';
+	$type: 'click.croft.tools.rockTumbl';
 	documentsConverted?: number;
+}
+
+export interface ToolkitUseGeode {
+	$type: 'click.croft.tools.geode';
+	recordsImported?: number;
 }
 
 export type ToolkitUseTool =
@@ -495,7 +500,8 @@ export type ToolkitUseTool =
 	| ToolkitUseBismuth
 	| ToolkitUseOpal
 	| ToolkitUseTourmaline
-	| ToolkitUseRockTumbl;
+	| ToolkitUseRockTumbl
+	| ToolkitUseGeode;
 
 export interface ToolkitUseRecord {
 	$type: 'click.croft.toolkit.use';

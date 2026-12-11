@@ -8,6 +8,8 @@ export default defineConfig({
   plugins: [
     tailwindcss(),
     sveltekit({
+      // Served at croft.click/tourmaline: croft.click proxies this path here.
+      paths: { base: "/tourmaline" },
       preprocess: vitePreprocess(),
       compilerOptions: {
         runes: ({ filename }) =>
