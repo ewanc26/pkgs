@@ -20,7 +20,7 @@ export default defineConfig([
   },
   // ── Tests (built for node --test) ───────────────────────────────────────
   {
-    entry: { 'tests/rock-tumbl.test': 'src/tests/rock-tumbl.test.ts' },
+    entry: { 'tests/rock-tumbl.test': 'src/tests/rock-tumbl.test.ts', 'tests/cover-image.test': 'src/tests/cover-image.test.ts' },
     format: ['esm'],
     dts: false,
     sourcemap: true,

@@ -153,6 +153,8 @@ export interface StandardPublicationValue {
 // ─── Conversion / publish options ───────────────────────────────────────────
 
 export interface ConvertOptions {
+  /** Uploaded cover image per post id (see pickCoverImages), set as the document's coverImage */
+  coverImages?: ReadonlyMap<string, AtProtoBlobRef>
   /** Source publication/site URL used as the document `site` field */
   site: string
   /** Default path prefix for document paths (e.g. "/posts/") */

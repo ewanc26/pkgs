@@ -120,13 +120,52 @@ export interface MediaUploadOptions {
   onProgress?: (done: number, total: number, path: string) => void
 }
 
+/** An uploaded file: its blob ref, and its size in bytes. */
+export interface UploadedBlob {
+  blob: AtProtoBlobRef
+  bytes: number
+}
+
 export interface MediaUploadResult {
   /** Local media path → public blob URL, for rewriting document HTML. */
   urlByPath: Map<string, string>
+  /** Local media path → blob ref, for setting cover images. */
+  blobByPath: Map<string, UploadedBlob>
   uploaded: number
   skipped: number
   failed: number
   bytes: number
+}
+
+/**
+ * The document lexicon's `coverImage` is the only blob field, and a blob is
+ * kept on the PDS only while a record references it. The lexicon asks for
+ * cover images under 1 MB.
+ */
+export const COVER_IMAGE_MAX_BYTES = 1_000_000
+
+/**
+ * Pick each post's cover image: its first image that was uploaded and is under
+ * COVER_IMAGE_MAX_BYTES. Other uploaded media is not referenced by any record,
+ * so the PDS collects it. Returns post id → blob ref.
+ */
+export function pickCoverImages(
+  posts: TumblrPost[],
+  blobByPath: ReadonlyMap<string, UploadedBlob>,
+): Map<string, AtProtoBlobRef> {
+  const covers = new Map<string, AtProtoBlobRef>()
+  for (const post of posts) {
+    for (const media of post.media) {
+      if (!media.localPath) continue
+      const uploaded = blobByPath.get(media.localPath)
+      if (!uploaded || uploaded.bytes >= COVER_IMAGE_MAX_BYTES) continue
+      const mimeType = media.mimeType ?? mimeFor(media.localPath) ?? ''
+      if (!mimeType.startsWith('image/')) continue
+      covers.set(post.id, uploaded.blob)
+      break
+    }
+  }
+  return covers
 }
 
 /**
@@ -154,6 +193,7 @@ export async function uploadArchiveMedia(
 
   const result: MediaUploadResult = {
     urlByPath: new Map(),
+    blobByPath: new Map(),
     uploaded: 0,
     skipped: 0,
     failed: 0,
@@ -187,7 +227,10 @@ export async function uploadArchiveMedia(
         const blob = await uploader.uploadBlob(data, mimeType, options.dryRun)
         const cid = blob.ref?.$link
         if (!cid) throw new Error('uploadBlob returned no CID')
-        if (!options.dryRun) result.urlByPath.set(path, uploader.getBlobUrl(cid))
+        if (!options.dryRun) {
+          result.urlByPath.set(path, uploader.getBlobUrl(cid))
+          result.blobByPath.set(path, { blob, bytes: data.byteLength })
+        }
         result.uploaded++
         result.bytes += data.byteLength
       } catch (err) {

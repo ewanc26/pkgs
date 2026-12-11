@@ -15,7 +15,7 @@ import { startTui } from '@ewanc26/tui/session'
 import { detectLayout, parseArchive } from './archive.js'
 import { oauth } from './auth.js'
 import { convertArchive, validateSite } from './convert.js'
-import { rewriteMediaReferences, uploadArchiveMedia } from './media.js'
+import { pickCoverImages, rewriteMediaReferences, uploadArchiveMedia } from './media.js'
 import { normalizePublicationUrl, publicationWellKnownBody, publicationWellKnownPath } from './publication.js'
 import { StandardSitePublisher } from './publisher.js'
 import { runWizard } from './wizard.js'
@@ -37,7 +37,7 @@ export const spec: CliSpec = {
     standardOptions.dryRun('Show what would be published without writing records'),
     standardOptions.yes('Publish without asking first'),
     { name: 'include-private', type: 'boolean', description: 'Include private and draft posts (left out by default)' },
-    { name: 'upload-media', type: 'boolean', description: 'Upload the media posts use and rewrite their links (with --publish)' },
+    { name: 'upload-media', type: 'boolean', description: 'Upload the media posts use and rewrite their links (with --publish). Only each post\'s cover image stays on the PDS (see the README)' },
     { name: 'max-media-bytes', type: 'string', value: 'n', description: 'Skip media files larger than this (default 5242880, 5 MiB)' },
     { name: 'create-publication', type: 'boolean', group: PUBLICATION, description: 'Create a site.standard.publication record for --site (with --publish)' },
     { name: 'publication-name', type: 'string', value: 'name', group: PUBLICATION, description: 'Its name (needed with --create-publication)' },
@@ -109,6 +109,7 @@ async function main({ values: given }: { values: CliValues }): Promise<void> {
   if (archive.posts.length === 0) return log.info('No posts to import.')
 
   let documentSite = site
+  let coverImages: ReturnType<typeof pickCoverImages> | undefined
   let publisher: StandardSitePublisher | undefined
   const cancellation = trackCancellation()
   try {
@@ -169,12 +170,18 @@ async function main({ values: given }: { values: CliValues }): Promise<void> {
           for (const post of archive.posts) {
             if (post.body) post.body = rewriteMediaReferences(post.body, media.urlByPath)
           }
+          coverImages = pickCoverImages(archive.posts, media.blobByPath)
+          const kept = new Set([...coverImages.values()].map((blob) => blob.ref.$link)).size
+          const notKept = media.uploaded - kept
+          if (notKept > 0) {
+            log.warn(`Only each post's cover image stays on the PDS. The other ${notKept} uploaded file(s) will be collected within hours, so their links will break (see the README, #249).`)
+          }
         }
       }
     }
 
     log.section('Converting')
-    const result = convertArchive(archive.posts, { site: documentSite, includePrivate: bool(values, 'include-private') })
+    const result = convertArchive(archive.posts, { site: documentSite, includePrivate: bool(values, 'include-private'), coverImages })
     log.keyValue('Converted', result.documents.length)
     log.keyValue('Skipped', result.skipped)
     for (const error of result.errors.slice(0, 5)) log.warn(error.message)
