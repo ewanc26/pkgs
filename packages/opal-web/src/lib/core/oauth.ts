@@ -7,8 +7,10 @@ import { createBrowserOAuth } from '@ewanc26/atproto/oauth';
 const oauth = createBrowserOAuth(
   {
     scope: 'atproto repo:app.bsky.feed.post repo:click.croft.toolkit.use',
-    devRedirectUri: 'http://127.0.0.1:5174/import',
-    productionMetadataUrl: 'https://opal.croft.click/client-metadata.json',
+    devRedirectUri: 'http://127.0.0.1:5174/opal/import',
+    // One OAuth client for every tool on croft.click: see croft-click/public/client-metadata.json.
+    productionMetadataUrl: 'https://croft.click/client-metadata.json',
+    productionRedirectUri: 'https://croft.click/opal/import',
   },
   import.meta.env.DEV,
 );

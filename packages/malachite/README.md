@@ -4,7 +4,7 @@
 
 # malachite
 
-Import your music listening history to AT Protocol as `fm.teal.feed.play` records, from Last.fm, Spotify, Apple Music, YouTube Music, or ListenBrainz. Web interface at [malachite.croft.click](https://malachite.croft.click).
+Import your music listening history to AT Protocol as `fm.teal.feed.play` records, from Last.fm, Spotify, Apple Music, YouTube Music, or ListenBrainz. Web interface at [croft.click/malachite](https://croft.click/malachite).
 
 Full documentation at **[docs.ewancroft.uk](https://docs.ewancroft.uk/projects/malachite)**.
 
@@ -164,6 +164,8 @@ lookups are paced (about one request a second for MusicBrainz), so a large
 library takes a while. Records still without an artist after the lookup are
 left as they are.
 
+A tidy run that you stop, or cancel at the confirmation, has already saved its plan: the `tidy-plan-….jsonl` file in the logs directory, one line per record with the before and after values. Apply that file without planning again with `-m tidy --apply-plan <file>`. Each record is checked against the repository as it is now: only those still as the plan saw them are written, and any already updated are skipped, so after a stop run the same command again. A plan written for another account is refused, and planning options are ignored.
+
 ## Publication rate limiting
 
 Malachite automatically learns the PDS write quota from response headers and
@@ -282,10 +284,10 @@ in on the web, to grant it.
 
 Part of the [croft.click](https://croft.click) toolkit — free, browser-based tools for moving your data onto the AT Protocol:
 
-- [Opal](https://opal.croft.click) — Convert Twitter, Mastodon, Threads, and Nostr posts to Bluesky.
-- [Jasper](https://jasper.croft.click) — Import Instagram photos, stories, and videos to Grain or Spark.
-- [Bismuth](https://bismuth.croft.click) — Convert ATProto richtext-block documents to Markdown.
-- [Tourmaline](https://tourmaline.croft.click) — Analyse your Teal.fm scrobbles and find your listener archetype.
+- [Opal](https://croft.click/opal) — Convert Twitter, Mastodon, Threads, and Nostr posts to Bluesky.
+- [Jasper](https://croft.click/jasper) — Import Instagram photos, stories, and videos to Grain or Spark.
+- [Bismuth](https://croft.click/bismuth) — Convert ATProto richtext-block documents to Markdown.
+- [Tourmaline](https://croft.click/tourmaline) — Analyse your Teal.fm scrobbles and find your listener archetype.
 
 ## Support
 

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { resolve } from '$app/paths';
 	import { onMount } from 'svelte';
 	import { fly } from 'svelte/transition';
 	import { cubicOut } from 'svelte/easing';
@@ -851,9 +852,9 @@
 	</div>
 
 	<footer>
-		<a href="/" class="inline-flex items-center gap-1"><ArrowLeft size={14} /> Home</a>
+		<a href={resolve('/')} class="inline-flex items-center gap-1"><ArrowLeft size={14} /> Home</a>
 		<span class="sep">·</span>
-		<a href="/about">About &amp; privacy</a>
+		<a href={resolve('/about')}>About &amp; privacy</a>
 		<span class="sep">·</span>
 		<a
 			href="https://github.com/ewanc26/pkgs/tree/main/packages/jasper"

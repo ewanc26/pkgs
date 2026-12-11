@@ -578,6 +578,20 @@ describe('documentRecordKey', () => {
     assert.notEqual(key, '..')
   })
 
+  it('produces keys that are valid TIDs', () => {
+    // A TID encodes 64 bits in 13 base-32 characters, so the top bit of the
+    // first character is clear and the first character is one of the first 16
+    // symbols. Anything else is rejected by the PDS with
+    // "Invalid record key ... Invalid TID string format".
+    const first = '234567abcdefghij'
+    for (let i = 0; i < 500; i++) {
+      const key = documentRecordKey(doc({ path: `/posts/post/${i}` }))
+      assert.equal(key.length, 13)
+      assert.ok(first.includes(key[0]), `key ${key} has an invalid TID first character`)
+      assert.match(key.slice(1), /^[234567abcdefghijklmnopqrstuvwxyz]{12}$/)
+    }
+  })
+
   it('changes when the path changes', () => {
     assert.notEqual(
       documentRecordKey(doc({ path: '/posts/post/1000' })),

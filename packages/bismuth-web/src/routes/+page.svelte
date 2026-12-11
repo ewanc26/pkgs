@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { resolve } from '$app/paths';
 	import { LandingPage } from '@ewanc26/landing-ui';
 	import { FileText } from '@lucide/svelte';
 	import logo from '#lib/assets/logo.svg';
@@ -13,7 +14,7 @@
 	logo={logo}
 	logoAlt="Bismuth"
 	eyebrow="Open source · Runs in your browser"
-	ctaHref="/convert"
+	ctaHref={resolve('/convert')}
 	ctaLabel="Open converter"
 	ctaSub="No sign-in needed. No data leaves your browser."
 	githubUrl="https://github.com/ewanc26/pkgs/tree/main/packages/bismuth"
@@ -28,10 +29,10 @@
 		{ title: 'Copy or download', description: 'Copy the Markdown to your clipboard or download it as a .md file.' }
 	]}
 	siblings={[
-		{ name: 'Malachite', url: 'https://malachite.croft.click', description: 'Import your music listening history into Teal.' },
-		{ name: 'Opal', url: 'https://opal.croft.click', description: 'Convert Twitter, Mastodon, Threads, and Nostr posts to Bluesky.' },
-		{ name: 'Jasper', url: 'https://jasper.croft.click', description: 'Import Instagram photos and videos to Grain or Spark.' },
-		{ name: 'Tourmaline', url: 'https://tourmaline.croft.click', description: 'Analyse your Teal.fm scrobbles and discover your listener archetype.' }
+		{ name: 'Malachite', url: 'https://croft.click/malachite', description: 'Import your music listening history into Teal.' },
+		{ name: 'Opal', url: 'https://croft.click/opal', description: 'Convert Twitter, Mastodon, Threads, and Nostr posts to Bluesky.' },
+		{ name: 'Jasper', url: 'https://croft.click/jasper', description: 'Import Instagram photos and videos to Grain or Spark.' },
+		{ name: 'Tourmaline', url: 'https://croft.click/tourmaline', description: 'Analyse your Teal.fm scrobbles and discover your listener archetype.' }
 	]}
 >
 	{#snippet heading()}

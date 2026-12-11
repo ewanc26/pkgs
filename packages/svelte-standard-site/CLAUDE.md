@@ -93,7 +93,7 @@ export ATPROTO_APP_PASSWORD="xxxx-xxxx-xxxx-xxxx"
 node scripts/test-publisher.js
 ```
 
-For integration testing, use `pds.rip` (throwaway test accounts).
+For integration testing, the recommended environment is Atmosphere in a Box (see "Test PDS writes in Atmosphere in a Box" in the root `CONTRIBUTING.md`). Identity resolution here goes through public services, which don't know sandbox accounts, so until it can be pointed at the sandbox, use `pds.rip` (throwaway test accounts).
 
 ## Design System
 

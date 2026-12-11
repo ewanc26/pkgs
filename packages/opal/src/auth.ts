@@ -14,7 +14,7 @@ export const OAUTH_SCOPE = 'atproto repo:app.bsky.feed.post repo:click.croft.too
 
 export const oauth = createCliOAuth({
   clientName: 'Opal CLI',
-  clientUri: 'https://opal.croft.click',
+  clientUri: 'https://croft.click/opal',
   scope: OAUTH_SCOPE,
   port: 8767,
   storePath: () => path.join(getToolStateDir('opal'), 'oauth.json'),

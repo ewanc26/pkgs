@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { asset, resolve } from '$app/paths';
 	import { onMount } from "svelte";
 	import { goto } from "$app/navigation";
 	import { LandingPage } from "@ewanc26/landing-ui";
@@ -108,7 +109,7 @@
 		error = "";
 
 		const encoded = encodeURIComponent(input);
-		goto(`/profile/${encoded}`);
+		goto(resolve('/profile/[did]', { did: encoded }));
 	}
 	onMount(() => {
 		return () => {
@@ -193,25 +194,25 @@
 	const siblings = [
 		{
 			name: "Malachite",
-			url: "https://malachite.croft.click",
+			url: "https://croft.click/malachite",
 			description:
 				"Import your music listening history into Teal.",
 		},
 		{
 			name: "Opal",
-			url: "https://opal.croft.click",
+			url: "https://croft.click/opal",
 			description:
 				"Convert Twitter, Mastodon, Threads, and Nostr posts to Bluesky.",
 		},
 		{
 			name: "Jasper",
-			url: "https://jasper.croft.click",
+			url: "https://croft.click/jasper",
 			description:
 				"Import Instagram photos and videos to Grain or Spark.",
 		},
 		{
 			name: "Bismuth",
-			url: "https://bismuth.croft.click",
+			url: "https://croft.click/bismuth",
 			description:
 				"Convert ATProto richtext-block documents to Markdown.",
 		},
@@ -224,11 +225,11 @@
 		name="description"
 		content="Discover what kind of listener you are. Analyses your Teal.fm scrobbles -- genres, moods, eras, obscurity, and a personality archetype."
 	/>
-	<link rel="canonical" href="https://tourmaline.croft.click" />
+	<link rel="canonical" href="https://croft.click/tourmaline" />
 
 	<!-- Open Graph -->
 	<meta property="og:type" content="website" />
-	<meta property="og:url" content="https://tourmaline.croft.click" />
+	<meta property="og:url" content="https://croft.click/tourmaline" />
 	<meta
 		property="og:title"
 		content="Tourmaline -- Teal.fm Scrobble Analyser"
@@ -237,7 +238,7 @@
 		property="og:description"
 		content="Discover what kind of listener you are. Analyses your Teal.fm scrobbles -- genres, moods, eras, obscurity, and a personality archetype."
 	/>
-	<meta property="og:image" content="https://tourmaline.croft.click/og.png" />
+	<meta property="og:image" content="https://croft.click/tourmaline/og.png" />
 
 	<!-- Twitter / X card -->
 	<meta name="twitter:card" content="summary_large_image" />
@@ -251,7 +252,7 @@
 	/>
 	<meta
 		name="twitter:image"
-		content="https://tourmaline.croft.click/og.png"
+		content="https://croft.click/tourmaline/og.png"
 	/>
 </svelte:head>
 
@@ -398,7 +399,7 @@
 
 <LandingPage
 	name="tourmaline"
-	logo="/logo.svg"
+	logo={asset('logo.svg')}
 	eyebrow="Open source | No sign-in needed"
 	heading={headingSnippet}
 	sub={subSnippet}

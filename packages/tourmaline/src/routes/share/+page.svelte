@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { resolve } from '$app/paths';
 	import { onMount } from 'svelte';
 	import type { Client } from '@atproto/lex';
 	import { initOAuth, signInWithOAuth } from '#lib/atproto/oauth.js';
@@ -40,7 +41,7 @@
 		const did = params.get('did');
 		const h = params.get('handle');
 		if (did || h) {
-			profileUrl = `/profile/${encodeURIComponent(did ?? h ?? '')}`;
+			profileUrl = resolve('/profile/[did]', { did: encodeURIComponent(did ?? h ?? '') });
 		}
 
 		// Try to restore an existing OAuth session

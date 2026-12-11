@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { asset, resolve } from '$app/paths';
 	import { LandingPage } from '@ewanc26/landing-ui';
 	import { Music2, Disc3, Layers2, RefreshCw, ListFilter, Waves, Sparkles } from '@lucide/svelte';
 </script>
@@ -9,11 +10,11 @@
 		name="description"
 		content="Import your music scrobbles from Last.fm, Spotify, Apple Music, YouTube Music, and ListenBrainz into Teal. Own your listening data instead of leaving it behind on closed platforms."
 	/>
-	<link rel="canonical" href="https://malachite.croft.click" />
+	<link rel="canonical" href="https://croft.click/malachite" />
 
 	<!-- Open Graph -->
 	<meta property="og:type" content="website" />
-	<meta property="og:url" content="https://malachite.croft.click" />
+	<meta property="og:url" content="https://croft.click/malachite" />
 	<meta property="og:title" content="Malachite — Import your music scrobbles to Teal" />
 	<meta
 		property="og:description"
@@ -30,10 +31,10 @@
 
 <LandingPage
 	name="malachite"
-	logo="/logo/Malachite.svg"
+	logo={asset('logo/Malachite.svg')}
 	logoAlt="The Malachite sigil: a circular emblem of concentric teal and green rings forming a sacred circle, overlaid with a pale green pentagram binding five points, centred on a single dot representing the listener as witness"
 	eyebrow="Open source · Runs in your browser"
-	ctaHref="/import"
+	ctaHref={resolve('/import')}
 	ctaLabel="Start importing"
 	ctaSub="No account needed. No data leaves your browser except to your own PDS."
 	githubUrl="https://github.com/ewanc26/pkgs/tree/main/packages/malachite"
@@ -55,10 +56,10 @@
 		{ title: 'Import', description: 'Malachite publishes your records to your PDS with automatic rate-limit handling.' }
 	]}
 	siblings={[
-		{ name: 'Opal', url: 'https://opal.croft.click', description: 'Convert Twitter, Mastodon, Threads, and Nostr posts to Bluesky.' },
-		{ name: 'Jasper', url: 'https://jasper.croft.click', description: 'Import Instagram photos and videos to Grain or Spark.' },
-		{ name: 'Bismuth', url: 'https://bismuth.croft.click', description: 'Convert ATProto richtext-block documents to Markdown.' },
-		{ name: 'Tourmaline', url: 'https://tourmaline.croft.click', description: 'Analyse your Teal.fm scrobbles and discover your listener archetype.' }
+		{ name: 'Opal', url: 'https://croft.click/opal', description: 'Convert Twitter, Mastodon, Threads, and Nostr posts to Bluesky.' },
+		{ name: 'Jasper', url: 'https://croft.click/jasper', description: 'Import Instagram photos and videos to Grain or Spark.' },
+		{ name: 'Bismuth', url: 'https://croft.click/bismuth', description: 'Convert ATProto richtext-block documents to Markdown.' },
+		{ name: 'Tourmaline', url: 'https://croft.click/tourmaline', description: 'Analyse your Teal.fm scrobbles and discover your listener archetype.' }
 	]}
 >
 	{#snippet heading()}

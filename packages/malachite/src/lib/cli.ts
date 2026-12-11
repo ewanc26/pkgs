@@ -46,7 +46,7 @@ import { startTui, stopTui, exit } from '../utils/tui.js';
 import { fileLink, percentOf, reportCancelled, reportOutcome, reportResume, reportWorking } from '@ewanc26/tui/status';
 import { fetchExistingRecords, fetchAllRecords, filterNewRecords, displaySyncStats, deduplicateInputRecords, analyzeDuplicates, displayDedupPlan, writeDedupPlan, removeDuplicateRecords, createRecordKey } from './sync.js';
 import { analyzeLegacyRecords, displayPolishPlan, migrateLegacyRecords, writePolishPlan } from './polish.js';
-import { applyTidyPlan, buildTidyPlan, displayTidyPlan, fillMissingArtistsWith, parseTidyFields, writeTidyPlan } from './tidy.js';
+import { applyTidyPlan, buildTidyPlan, displayTidyPlan, fillMissingArtistsWith, parseTidyFields, readTidyPlanFile, splitPendingTidyChanges, writeTidyPlan, type TidyChange } from './tidy.js';
 import { analyzeArtistNames, displayCleanupPlan, applyArtistCleanup, writeCleanupBackup } from './cleanup.js';
 import { ensureRockskyAccess, crossPostToRocksky, analyzeRockskyDuplicates } from './rocksky.js';
 import { LogLevel, log } from '../utils/logger.js';
@@ -124,6 +124,7 @@ export const spec: CliSpec = {
     { name: 'apple-artist-overrides', type: 'string', value: 'file', group: APPLE, description: 'JSON list of artists for Apple plays nothing else attributes: [{"title", "album"?, "artist"}]' },
     { name: 'tidy-fields', type: 'string', value: 'list', group: DELETE, description: 'Fixes tidy plans, comma-separated (default: artists,albums,mbids,album-fill,album-context,album-names)' },
     { name: 'tidy-artist-mbids', type: 'boolean', group: DELETE, description: 'With tidy, also update records whose only change would be an added artist MBID (off by default: a write per record for a field sites rarely show)' },
+    { name: 'apply-plan', type: 'string', value: 'file', group: DELETE, description: 'With tidy: write a plan saved by an earlier run (its tidy-plan-*.jsonl file) instead of planning again. Records already updated are skipped, so after a stop run the same command again' },
     { name: 'fill-artists', type: 'boolean', group: DELETE, description: 'With tidy, look up artists for records that have none (MusicBrainz, one request a second, as --enrich does on import)' },
     { name: 'musicbrainz-batch-size', type: 'string', value: 'n', group: APPLE, description: 'Tracks per batched MusicBrainz recording search for tidy and --enrich (default 5, max 25); bigger is faster unless many of your tracks have lots of versions' },
     { name: 'recording-lookup', type: 'string', value: 'service', group: APPLE, description: 'Where tidy and --enrich look up recordings: musicbrainz (default) or listenbrainz, the ListenBrainz MBID mapper (50 tracks a request; plays with no artist still go to MusicBrainz)' },
@@ -162,6 +163,7 @@ export const spec: CliSpec = {
     { note: 'Remove duplicates (shows the plan first)', command: 'malachite -m deduplicate' },
     { note: 'Fix artist names YouTube left as "- Topic"', command: 'malachite -m cleanup' },
     { note: 'Preview metadata fixes for records already in Teal', command: 'malachite -m tidy --dry-run' },
+    { note: 'Apply a tidy plan saved by an earlier run, without planning again', command: 'malachite -m tidy --apply-plan <tidy-plan.jsonl>' },
     { note: 'Also catch duplicates whose artist is spelled differently', command: 'malachite -m deduplicate --canonical-artists --dry-run' },
   ],
   notes: [
@@ -199,9 +201,12 @@ export function toArgs(values: CliValues): CommandLineArgs {
   }
   const mode =
     str('mode') ??
-    (bool('remove-duplicates') ? 'deduplicate' : bool('combined') ? 'combined' : bool('sync') ? 'sync' : bool('spotify') ? 'spotify' : undefined);
+    (str('apply-plan') ? 'tidy' : bool('remove-duplicates') ? 'deduplicate' : bool('combined') ? 'combined' : bool('sync') ? 'sync' : bool('spotify') ? 'spotify' : undefined);
   if (mode && !MODES.some((m) => m.value === mode.toLowerCase())) {
     throw new CliUsageError(`Unknown mode "${mode}". Choose one of: ${MODES.map((m) => m.value).join(', ')}.`);
+  }
+  if (str('apply-plan') && mode && mode.toLowerCase() !== 'tidy') {
+    throw new CliUsageError('--apply-plan only works with -m tidy.');
   }
   const batch = str('musicbrainz-batch-size');
   if (batch !== undefined && !(Number.isInteger(Number(batch)) && Number(batch) > 0)) {
@@ -230,6 +235,7 @@ export function toArgs(values: CliValues): CommandLineArgs {
     'artist-overrides': str('artist-overrides'),
     'allow-musicbrainz-gaps': bool('allow-musicbrainz-gaps'),
     'match-primary-artist': bool('match-primary-artist'),
+    'apply-plan': str('apply-plan'),
     'tidy-fields': str('tidy-fields'),
     'tidy-artist-mbids': bool('tidy-artist-mbids'),
     'fill-artists': bool('fill-artists'),
@@ -442,6 +448,41 @@ export async function runInteractiveMode(): Promise<CommandLineArgs | null> {
   // records still ask once the plan has been shown.
   if (needs.files) args.yes = true;
   return args;
+}
+
+/**
+ * Write tidy changes to Teal, paced to the write budget, and report how it
+ * went. A fresh tidy and --apply-plan both end here.
+ */
+async function writeTidyChanges(client: Client, changes: TidyChange[]): Promise<void> {
+  // An UPDATE costs 2 points: Bluesky's PDS allows 5,000 an hour and
+  // 35,000 a day. Tidy paces at 80% of the daily budget (~14,000 updates a
+  // day), leaving the rest for other writes such as live scrobbles.
+  const days = (changes.length * 2) / (35_000 * 0.8);
+  if (days > 1) {
+    log.info(`Paced to the daily write budget this takes about ${days.toFixed(1)} days (~14,000 updates a day); leave it running.`);
+  }
+  const result = await applyTidyPlan(client, { changes }, {
+    onProgress: (done, total) => {
+      log.progress(`Updated ${done.toLocaleString()} / ${total.toLocaleString()}…`);
+      reportWorking(`Tidy: ${done.toLocaleString()} / ${total.toLocaleString()} updated`, percentOf(done, total));
+    },
+    ...terminalWaitCallbacks(),
+    limiter: createWriteLimiter(client.assertDid),
+    signal: cancelSignal(),
+  });
+  if (result.cancelled) {
+    const left = changes.length - result.updated - result.failed;
+    log.warn(`Tidy stopped by user: ${result.updated.toLocaleString()} updated, ${left.toLocaleString()} left. Run the same command again to continue.`);
+    reportCancelled(`Tidy stopped: ${result.updated.toLocaleString()} updated, ${left.toLocaleString()} left`);
+  } else {
+    log.success(`Updated ${result.updated.toLocaleString()} record(s) in Teal.`);
+    reportOutcome(`Tidy: ${result.updated.toLocaleString()} record(s) updated` +
+      (result.failed > 0 ? `, ${result.failed.toLocaleString()} failed` : ''));
+  }
+  if (result.failed > 0) {
+    log.warn(`${result.failed.toLocaleString()} update(s) failed (changed since the plan, or rejected); run the same command again to retry them.`);
+  }
 }
 
 /** An Apple Music play that would be published without an artist. */
@@ -820,6 +861,55 @@ async function main({ values }: { values: CliValues }): Promise<void> {
       return;
     }
 
+    if (mode === 'tidy' && args['apply-plan']) {
+      client = await authenticate(args.handle);
+      log.section('Apply Saved Tidy Plan');
+      if (args['tidy-fields'] || args['fill-artists'] || args['tidy-artist-mbids']) {
+        log.warn('Planning options (--tidy-fields, --fill-artists, --tidy-artist-mbids) are ignored with --apply-plan: the plan is already made.');
+      }
+      const changes = await readTidyPlanFile(args['apply-plan'], client.assertDid);
+      if (changes.length === 0) {
+        log.success('The plan has no changes.');
+        reportOutcome('Nothing to tidy');
+        return;
+      }
+      log.info(`Read ${changes.length.toLocaleString()} change(s) from ${fileLink(args['apply-plan'])}`);
+      log.info('Reading the repository to skip changes already applied or changed since the plan...');
+      // A fresh CAR read, not the cache: the CIDs must be the repository's now.
+      const current = new Map(
+        (await fetchAllRecords(client, cfg))
+          .filter(record => record.uri.includes(`/${RECORD_TYPE}/`))
+          .map(record => [record.uri, { cid: record.cid, value: record.value }] as const),
+      );
+      const split = splitPendingTidyChanges(changes, current);
+      log.info(`${split.pending.length.toLocaleString()} to apply, ${split.applied.toLocaleString()} already applied, ${split.changed.toLocaleString()} changed since the plan and ${split.missing.toLocaleString()} deleted (the last two are left alone).`);
+      if (split.pending.length === 0) {
+        log.success('Nothing left to apply.');
+        reportOutcome('Saved tidy plan: nothing left to apply');
+        return;
+      }
+      if (dryRun) {
+        log.info('DRY RUN: nothing was written to Teal.');
+        reportOutcome(`Saved tidy plan: ${split.pending.length.toLocaleString()} record(s) would change`);
+        return;
+      }
+      if (!args.yes) {
+        log.warn(`This will update ${split.pending.length.toLocaleString()} record(s) in Teal in place (same rkeys).`);
+        log.blank();
+        if (isNonInteractive()) {
+          throw new Error('Tidy mode requires confirmation. Pass -y/--yes to proceed, or run interactively.');
+        }
+        if (!(await confirm('Are you sure you want to continue?', false))) {
+          log.info('Tidy cancelled by user.');
+          reportCancelled('Tidy cancelled');
+          await exit(0);
+        }
+        confirmedForResume(args);
+      }
+      await writeTidyChanges(client, split.pending);
+      return;
+    }
+
     if (mode === 'tidy') {
       const fields = parseTidyFields(args['tidy-fields']);
       // Checked before signing in, so a missing ListenBrainz token fails at once.
@@ -882,40 +972,14 @@ async function main({ values }: { values: CliValues }): Promise<void> {
         }
         if (!(await confirm('Are you sure you want to continue?', false))) {
           log.info('Tidy cancelled by user.');
+          log.info(`To apply this plan later without planning again: ${spec.name} -m tidy --apply-plan "${planFile}"`);
           reportCancelled('Tidy cancelled');
           await exit(0);
         }
         confirmedForResume(args);
       }
 
-      // An UPDATE costs 2 points: Bluesky's PDS allows 5,000 an hour and
-      // 35,000 a day. Tidy paces at 80% of the daily budget (~14,000 updates a
-      // day), leaving the rest for other writes such as live scrobbles.
-      const days = (plan.changes.length * 2) / (35_000 * 0.8);
-      if (days > 1) {
-        log.info(`Paced to the daily write budget this takes about ${days.toFixed(1)} days (~14,000 updates a day); leave it running.`);
-      }
-      const result = await applyTidyPlan(client, plan, {
-        onProgress: (done, total) => {
-          log.progress(`Updated ${done.toLocaleString()} / ${total.toLocaleString()}…`);
-          reportWorking(`Tidy: ${done.toLocaleString()} / ${total.toLocaleString()} updated`, percentOf(done, total));
-        },
-        ...terminalWaitCallbacks(),
-        limiter: createWriteLimiter(client.assertDid),
-        signal: cancelSignal(),
-      });
-      if (result.cancelled) {
-        const left = plan.changes.length - result.updated - result.failed;
-        log.warn(`Tidy stopped by user: ${result.updated.toLocaleString()} updated, ${left.toLocaleString()} left. Run tidy again to continue.`);
-        reportCancelled(`Tidy stopped: ${result.updated.toLocaleString()} updated, ${left.toLocaleString()} left`);
-      } else {
-        log.success(`Updated ${result.updated.toLocaleString()} record(s) in Teal.`);
-        reportOutcome(`Tidy: ${result.updated.toLocaleString()} record(s) updated` +
-          (result.failed > 0 ? `, ${result.failed.toLocaleString()} failed` : ''));
-      }
-      if (result.failed > 0) {
-        log.warn(`${result.failed.toLocaleString()} update(s) failed (changed since the plan, or rejected); run tidy again to retry them.`);
-      }
+      await writeTidyChanges(client, plan.changes);
       return;
     }
 

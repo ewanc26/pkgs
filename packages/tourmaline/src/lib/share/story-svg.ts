@@ -124,6 +124,6 @@ export function renderStorySvg(card: StoryCardData): string {
 	${bodySvg}
 
 	<!-- Footer -->
-	<text x="${WIDTH / 2}" y="${footerY}" font-family="'JetBrains Mono', monospace" font-size="10" fill="${DIM}" text-anchor="middle">${esc(card.displayName ?? "")} · tourmaline.croft.click</text>
+	<text x="${WIDTH / 2}" y="${footerY}" font-family="'JetBrains Mono', monospace" font-size="10" fill="${DIM}" text-anchor="middle">${esc(card.displayName ?? "")} · croft.click/tourmaline</text>
 </svg>`;
 }

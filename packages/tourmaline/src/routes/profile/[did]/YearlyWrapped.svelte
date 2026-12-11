@@ -31,7 +31,7 @@
 			`🔀 ${profile.uniqueArtists.toLocaleString()} unique artists`,
 			`📊 Diversity score: ${profile.diversityScore}/100`,
 			``,
-			`https://tourmaline.croft.click/profile/${encodeURIComponent(profile.handle ?? profile.did)}`
+			`https://croft.click/tourmaline/profile/${encodeURIComponent(profile.handle ?? profile.did)}`
 		];
 		return lines.join('\n');
 	}

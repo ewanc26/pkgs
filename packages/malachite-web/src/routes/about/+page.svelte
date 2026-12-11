@@ -1,15 +1,16 @@
 <script lang="ts">
+  import { resolve } from '$app/paths';
   import { ArrowLeft } from '@lucide/svelte';
 </script>
 
 <svelte:head>
   <title>About — Malachite</title>
   <meta name="description" content="Privacy policy, CLI usage, rate limit details, credits, and licence information for Malachite." />
-  <link rel="canonical" href="https://malachite.croft.click/about" />
+  <link rel="canonical" href="https://croft.click/malachite/about" />
 
   <!-- Open Graph -->
   <meta property="og:type" content="website" />
-  <meta property="og:url" content="https://malachite.croft.click/about" />
+  <meta property="og:url" content="https://croft.click/malachite/about" />
   <meta property="og:title" content="About — Malachite" />
   <meta property="og:description" content="Privacy policy, CLI usage, rate limit details, credits, and licence information for Malachite." />
 
@@ -21,7 +22,7 @@
 
 <main>
 
-  <a href="/" class="back inline-flex items-center gap-1"><ArrowLeft size={13} /> Back</a>
+  <a href={resolve('/')} class="back inline-flex items-center gap-1"><ArrowLeft size={13} /> Back</a>
 
   <h1>About Malachite</h1>
 

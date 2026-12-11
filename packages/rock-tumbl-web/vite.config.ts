@@ -10,6 +10,11 @@ const cliPkg = JSON.parse(readFileSync(resolve('../rock-tumbl/package.json'), 'u
 
 export default defineConfig({
 	plugins: [tailwindcss(), sveltekit({
+			// Served at croft.click/rock-tumbl: croft.click proxies this path here.
+			paths: { base: '/rock-tumbl' },
+			// The upload arrives through croft.click's proxy, so its Origin is croft.click,
+			// not the host this deployment sees.
+			csrf: { trustedOrigins: ['https://croft.click'] },
 			adapter: adapter({ runtime: 'nodejs22.x' })
 		})],
 

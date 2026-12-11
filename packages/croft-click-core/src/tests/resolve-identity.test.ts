@@ -5,7 +5,7 @@
 
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { resolveIdentity } from '../auth.js';
+import { identityEndpoints, resolveIdentity } from '../auth.js';
 
 const DID = 'did:plc:abc123';
 const PDS = 'https://pds.example';
@@ -63,5 +63,80 @@ describe('resolveIdentity', () => {
   it('reports the failure when both paths fail', async () => {
     const { fetch } = stubFetch({});
     await assert.rejects(resolveIdentity('nobody.example', { resolverBase: 'https://slingshot.test', fetch }));
+  });
+});
+
+describe('identityEndpoints', () => {
+  it('defaults to the public network', () => {
+    assert.deepEqual(identityEndpoints({}), {
+      plcUrl: 'https://plc.directory',
+      handleResolver: 'https://public.api.bsky.app',
+      custom: false,
+    });
+  });
+
+  it('reads ATPROTO_PLC_URL and ATPROTO_HANDLE_RESOLVER, without trailing slashes', () => {
+    assert.deepEqual(
+      identityEndpoints({ ATPROTO_PLC_URL: 'https://plc.atmosbox.test/', ATPROTO_HANDLE_RESOLVER: ' https://pds1.atmosbox.test ' }),
+      { plcUrl: 'https://plc.atmosbox.test', handleResolver: 'https://pds1.atmosbox.test', custom: true },
+    );
+  });
+
+  it('rejects a value that is not an http(s) URL', () => {
+    assert.throws(() => identityEndpoints({ ATPROTO_PLC_URL: 'plc.atmosbox.test' }), /ATPROTO_PLC_URL must be an http\(s\) URL/);
+    assert.throws(() => identityEndpoints({ ATPROTO_HANDLE_RESOLVER: 'ftp://x.test' }), /ATPROTO_HANDLE_RESOLVER/);
+  });
+});
+
+describe('resolveIdentity on another network', () => {
+  const LOCAL_PLC = 'https://plc.atmosbox.test';
+  const LOCAL_PDS = 'https://pds1.atmosbox.test';
+  const localDoc = {
+    ...didDoc,
+    alsoKnownAs: ['at://user1.pds1.atmosbox.test'],
+    service: [{ id: '#atproto_pds', type: 'AtprotoPersonalDataServer', serviceEndpoint: LOCAL_PDS }],
+  };
+
+  async function withEnv<T>(env: Record<string, string>, run: () => Promise<T>): Promise<T> {
+    const saved = Object.fromEntries(Object.keys(env).map((k) => [k, process.env[k]]));
+    Object.assign(process.env, env);
+    try {
+      return await run();
+    } finally {
+      for (const [k, v] of Object.entries(saved)) {
+        if (v === undefined) delete process.env[k];
+        else process.env[k] = v;
+      }
+    }
+  }
+
+  it('resolves a handle and DID through the configured services and skips Slingshot', async () => {
+    const { fetch, calls } = stubFetch({
+      [`${LOCAL_PDS}/xrpc/com.atproto.identity.resolveHandle`]: () => json({ did: DID }),
+      [`${LOCAL_PLC}/${DID}`]: () => json(localDoc),
+    });
+    const id = await withEnv({ ATPROTO_PLC_URL: LOCAL_PLC, ATPROTO_HANDLE_RESOLVER: LOCAL_PDS }, () =>
+      resolveIdentity('user1.pds1.atmosbox.test', { fetch }));
+    assert.deepEqual(id, { did: DID, handle: 'user1.pds1.atmosbox.test', pds: LOCAL_PDS });
+    assert.deepEqual(calls, [
+      `${LOCAL_PDS}/xrpc/com.atproto.identity.resolveHandle?handle=user1.pds1.atmosbox.test`,
+      `${LOCAL_PLC}/${DID}`,
+    ]);
+  });
+
+  it('takes the services as options too', async () => {
+    const { fetch, calls } = stubFetch({ [`${LOCAL_PLC}/${DID}`]: () => json(localDoc) });
+    const id = await resolveIdentity(DID, { plcUrl: `${LOCAL_PLC}/`, fetch });
+    assert.equal(id.pds, LOCAL_PDS);
+    assert.deepEqual(calls, [`${LOCAL_PLC}/${DID}`]);
+  });
+
+  it('still uses a Slingshot base that is passed explicitly', async () => {
+    const { fetch, calls } = stubFetch({
+      'https://slingshot.test/': () => json({ did: DID, handle: 'alice.example', pds: PDS }),
+    });
+    await withEnv({ ATPROTO_PLC_URL: LOCAL_PLC }, () =>
+      resolveIdentity('alice.example', { resolverBase: 'https://slingshot.test', fetch }));
+    assert.equal(calls.length, 1);
   });
 });

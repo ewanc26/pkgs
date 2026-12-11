@@ -35,13 +35,15 @@ Several of these packages ship as free, browser-based apps — no accounts, no t
 
 | Tool                                              | What it does                                                       |
 | ------------------------------------------------- | ------------------------------------------------------------------ |
-| [Malachite](https://malachite.croft.click)        | Import Last.fm and Spotify listening history into Teal              |
-| [Opal](https://opal.croft.click)                  | Convert Twitter, Mastodon, Threads, and Nostr posts to Bluesky      |
-| [Jasper](https://jasper.croft.click)              | Import Instagram photos, stories, and videos to Grain or Spark      |
-| [Bismuth](https://bismuth.croft.click)            | Convert ATProto richtext-block documents to Markdown                |
-| [Tourmaline](https://tourmaline.croft.click)      | Analyse your Teal.fm scrobbles and find your listener archetype     |
-| [rock-tumbl](https://rock-tumbl.croft.click)      | Convert Tumblr blog exports into Standard.site documents            |
-| [geode](https://geode.croft.click)                | Turn a ZIP of images into a Colibri Social emoji pack               |
+| [Malachite](https://croft.click/malachite)        | Import Last.fm and Spotify listening history into Teal              |
+| [Opal](https://croft.click/opal)                  | Convert Twitter, Mastodon, Threads, and Nostr posts to Bluesky      |
+| [Jasper](https://croft.click/jasper)              | Import Instagram photos, stories, and videos to Grain or Spark      |
+| [Bismuth](https://croft.click/bismuth)            | Convert ATProto richtext-block documents to Markdown                |
+| [Tourmaline](https://croft.click/tourmaline)      | Analyse your Teal.fm scrobbles and find your listener archetype     |
+| [rock-tumbl](https://croft.click/rock-tumbl)      | Convert Tumblr blog exports into Standard.site documents            |
+| [geode](https://croft.click/geode)                | Turn a ZIP of images into a Colibri Social emoji pack               |
+| [`@ewanc26/geode`](./packages/geode)                               | Import a ZIP of images as a Colibri Social emoji pack (CLI)          |
+| [`geode-web`](./packages/geode-web)                                | Import a ZIP of images as a Colibri Social emoji pack (web frontend, private) |
 
 ## Support
 

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { resolve } from '$app/paths';
 	import { Check, X, ArrowLeft } from '@lucide/svelte';
 </script>
 
@@ -11,7 +12,7 @@
 
 	<!-- Back link -->
 	<a
-		href="/"
+		href={resolve('/')}
 		class="mb-6 inline-flex items-center gap-1.5 text-xs text-[var(--text-dim)] hover:text-[var(--accent)] transition-colors"
 	>
 		<ArrowLeft size={12} />

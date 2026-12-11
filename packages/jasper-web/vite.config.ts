@@ -30,6 +30,8 @@ const jasperBrowserModules: Plugin = {
 
 export default defineConfig({
 	plugins: [jasperBrowserModules, tailwindcss(), sveltekit({
+			// Served at croft.click/jasper: croft.click proxies this path here.
+			paths: { base: '/jasper' },
 			adapter: adapter({ runtime: 'nodejs22.x' })
 		})],
 

@@ -111,6 +111,8 @@ export interface CommandLineArgs {
   'apple-storefront'?: string;
   /** Tidy: which fixes to plan, comma-separated (artists, albums, mbids). */
   'tidy-fields'?: string;
+  /** Tidy: a saved plan file to write instead of planning again. */
+  'apply-plan'?: string;
   /** Tidy: also update records whose only change is an artist MBID. */
   'tidy-artist-mbids'?: boolean;
   'fill-artists'?: boolean;

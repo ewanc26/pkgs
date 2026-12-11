@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { resolve } from '$app/paths';
 	import { LandingPage } from '@ewanc26/landing-ui';
 	import { Lock, RefreshCw, Smile, Sparkles } from '@lucide/svelte';
 	import logo from '#lib/assets/logo.svg';
@@ -10,7 +11,7 @@
 <svelte:head>
 	<title>geode — Import a ZIP as a Colibri emoji pack</title>
 	<meta name="description" content={DESCRIPTION} />
-	<link rel="canonical" href="https://geode.croft.click" />
+	<link rel="canonical" href="https://croft.click/geode" />
 	<meta property="og:description" content={DESCRIPTION} />
 	<meta name="twitter:description" content={DESCRIPTION} />
 </svelte:head>
@@ -20,7 +21,7 @@
 	{logo}
 	logoAlt="geode"
 	eyebrow="Open source · Runs in your browser"
-	ctaHref="/import"
+	ctaHref={resolve('/import')}
 	ctaLabel="Import a pack"
 	ctaSub="Your images go straight from your browser to your own PDS."
 	githubUrl="https://github.com/ewanc26/pkgs/tree/main/packages/geode"
@@ -37,10 +38,10 @@
 		{ title: 'Import', description: 'geode uploads each image and adds it to the pack. Find it in Colibri under Settings → My emoji packs.' }
 	]}
 	siblings={[
-		{ name: 'Malachite', url: 'https://malachite.croft.click', description: 'Import your music listening history into Teal.' },
-		{ name: 'Opal', url: 'https://opal.croft.click', description: 'Convert Twitter, Mastodon, Threads, and Nostr posts to Bluesky.' },
-		{ name: 'Jasper', url: 'https://jasper.croft.click', description: 'Import Instagram photos, stories, and videos to Grain or Spark.' },
-		{ name: 'rock-tumbl', url: 'https://rock-tumbl.croft.click', description: 'Convert Tumblr blog exports into Standard.site documents.' }
+		{ name: 'Malachite', url: 'https://croft.click/malachite', description: 'Import your music listening history into Teal.' },
+		{ name: 'Opal', url: 'https://croft.click/opal', description: 'Convert Twitter, Mastodon, Threads, and Nostr posts to Bluesky.' },
+		{ name: 'Jasper', url: 'https://croft.click/jasper', description: 'Import Instagram photos, stories, and videos to Grain or Spark.' },
+		{ name: 'rock-tumbl', url: 'https://croft.click/rock-tumbl', description: 'Convert Tumblr blog exports into Standard.site documents.' }
 	]}
 >
 	{#snippet heading()}

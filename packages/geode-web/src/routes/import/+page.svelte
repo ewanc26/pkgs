@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { asset, resolve } from '$app/paths';
 	import { onMount } from 'svelte';
 	import { fly } from 'svelte/transition';
 	import { cubicOut } from 'svelte/easing';
@@ -263,13 +264,13 @@
 <svelte:head>
 	<title>Import — geode</title>
 	<meta name="description" content="Import a ZIP of images as a Colibri Social emoji pack." />
-	<link rel="canonical" href="https://geode.croft.click/import" />
+	<link rel="canonical" href="https://croft.click/geode/import" />
 	<meta name="robots" content="noindex" />
 </svelte:head>
 
 <main>
 	<header>
-		<img src="/logo.svg" alt="geode" width={48} height={48} class="logo-img" />
+		<img src={asset('logo.svg')} alt="geode" width={48} height={48} class="logo-img" />
 		<p class="tagline">Turn a ZIP of images into a Colibri Social emoji pack</p>
 		{#if client}
 			<button class="btn-secondary" onclick={signOut}>Sign out</button>
@@ -447,9 +448,9 @@
 	</div>
 
 	<footer>
-		<a href="/" class="inline-flex items-center gap-1"><ArrowLeft size={13} /> Home</a>
+		<a href={resolve('/')} class="inline-flex items-center gap-1"><ArrowLeft size={13} /> Home</a>
 		<span class="sep">·</span>
-		<a href="/about">About &amp; privacy</a>
+		<a href={resolve('/about')}>About &amp; privacy</a>
 		<span class="sep">·</span>
 		<a href={GITHUB} target="_blank" rel="noopener" class="inline-flex items-center gap-1"><ExternalLink size={13} /> GitHub</a>
 	</footer>
