@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
- * Render each web app's og.svg to og.png, beside it: static/ for the SvelteKit
- * apps, public/ for croft-click.
+ * Render each web app's og.svg to og.png, beside it in static/ (or public/
+ * for an app that hasn't moved yet).
  *
  * Link previews on Bluesky, X, Facebook, Discord and Slack need a raster
  * image, so the OG tags point at og.png and og.svg stays the source. Run this

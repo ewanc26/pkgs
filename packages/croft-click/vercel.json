@@ -1,18 +1,22 @@
 {
-  "git": {
-    "deploymentEnabled": {
-      "*": false,
-      "**": false,
-      "main": true
-    }
-  },
-	"framework": "react-router",
+	"git": {
+		"deploymentEnabled": {
+			"*": false,
+			"**": false,
+			"main": true
+		}
+	},
+	"framework": "sveltekit",
 	"installCommand": "cd ../.. && pnpm install --ignore-scripts --filter @ewanc26/croft-click...",
 	"buildCommand": "cd ../.. && pnpm --filter @ewanc26/croft-click... build",
 	"rewrites": [
 		{
 			"source": "/bismuth",
-			"destination": "https://pkgs-bismuth-web.vercel.app/bismuth"
+			"destination": "https://pkgs-bismuth-web.vercel.app/bismuth/"
+		},
+		{
+			"source": "/bismuth/",
+			"destination": "https://pkgs-bismuth-web.vercel.app/bismuth/"
 		},
 		{
 			"source": "/bismuth/:path*",
@@ -20,7 +24,11 @@
 		},
 		{
 			"source": "/geode",
-			"destination": "https://pkgs-geode-web.vercel.app/geode"
+			"destination": "https://pkgs-geode-web.vercel.app/geode/"
+		},
+		{
+			"source": "/geode/",
+			"destination": "https://pkgs-geode-web.vercel.app/geode/"
 		},
 		{
 			"source": "/geode/:path*",
@@ -28,7 +36,11 @@
 		},
 		{
 			"source": "/jasper",
-			"destination": "https://pkgs-pied.vercel.app/jasper"
+			"destination": "https://pkgs-pied.vercel.app/jasper/"
+		},
+		{
+			"source": "/jasper/",
+			"destination": "https://pkgs-pied.vercel.app/jasper/"
 		},
 		{
 			"source": "/jasper/:path*",
@@ -36,7 +48,11 @@
 		},
 		{
 			"source": "/malachite",
-			"destination": "https://pkgs-malachite-web.vercel.app/malachite"
+			"destination": "https://pkgs-malachite-web.vercel.app/malachite/"
+		},
+		{
+			"source": "/malachite/",
+			"destination": "https://pkgs-malachite-web.vercel.app/malachite/"
 		},
 		{
 			"source": "/malachite/:path*",
@@ -44,7 +60,11 @@
 		},
 		{
 			"source": "/opal",
-			"destination": "https://pkgs-opal-web.vercel.app/opal"
+			"destination": "https://pkgs-opal-web.vercel.app/opal/"
+		},
+		{
+			"source": "/opal/",
+			"destination": "https://pkgs-opal-web.vercel.app/opal/"
 		},
 		{
 			"source": "/opal/:path*",
@@ -52,7 +72,11 @@
 		},
 		{
 			"source": "/rock-tumbl",
-			"destination": "https://pkgs-rock-tumbl-web.vercel.app/rock-tumbl"
+			"destination": "https://pkgs-rock-tumbl-web.vercel.app/rock-tumbl/"
+		},
+		{
+			"source": "/rock-tumbl/",
+			"destination": "https://pkgs-rock-tumbl-web.vercel.app/rock-tumbl/"
 		},
 		{
 			"source": "/rock-tumbl/:path*",
@@ -60,7 +84,11 @@
 		},
 		{
 			"source": "/tourmaline",
-			"destination": "https://tourmaline-three.vercel.app/tourmaline"
+			"destination": "https://tourmaline-three.vercel.app/tourmaline/"
+		},
+		{
+			"source": "/tourmaline/",
+			"destination": "https://tourmaline-three.vercel.app/tourmaline/"
 		},
 		{
 			"source": "/tourmaline/:path*",
