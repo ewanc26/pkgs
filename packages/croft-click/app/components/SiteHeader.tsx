@@ -3,8 +3,8 @@ export function SiteHeader() {
 		<header className="sticky top-4 z-20 px-4">
 			<div className="mx-auto flex h-14 w-full max-w-4xl items-center justify-between gap-2 rounded-full border border-line bg-bg/75 pr-1.5 pl-3 sm:gap-4 sm:pl-4 shadow-[0_18px_40px_-24px_rgb(0_0_0_/_0.9)] backdrop-blur-xl">
 				<a href="/" className="group flex items-center gap-2.5">
-					<span className="grid h-7 w-7 place-items-center rounded-lg bg-text text-bg transition group-hover:bg-accent-bright">
-						<img src="/favicon.svg" alt="" width={16} height={16} />
+					<span className="grid h-7 w-7 place-items-center rounded-lg border border-line bg-surface-2 transition group-hover:border-accent">
+						<img src="/logo.svg" alt="" width={20} height={20} />
 					</span>
 					<span className="font-semibold tracking-tight text-text">croft.click</span>
 				</a>
