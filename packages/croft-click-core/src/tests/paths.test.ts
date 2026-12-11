@@ -22,8 +22,8 @@ afterEach(() => {
 });
 
 describe('getEwanc26RootDir', () => {
-  it('uses ~/.ewanc26 without XDG_STATE_HOME', () => {
-    assert.equal(getEwanc26RootDir({}), path.join(home, '.ewanc26'));
+  it('uses ~/.local/state/ewanc26 without XDG_STATE_HOME', () => {
+    assert.equal(getEwanc26RootDir({}), path.join(home, '.local', 'state', 'ewanc26'));
   });
 
   it('uses $XDG_STATE_HOME/ewanc26 when it is set', () => {
@@ -32,8 +32,9 @@ describe('getEwanc26RootDir', () => {
   });
 
   it('ignores an empty or relative XDG_STATE_HOME, as the spec says', () => {
-    assert.equal(getEwanc26RootDir({ XDG_STATE_HOME: '' }), path.join(home, '.ewanc26'));
-    assert.equal(getEwanc26RootDir({ XDG_STATE_HOME: 'state' }), path.join(home, '.ewanc26'));
+    const fallback = path.join(home, '.local', 'state', 'ewanc26');
+    assert.equal(getEwanc26RootDir({ XDG_STATE_HOME: '' }), fallback);
+    assert.equal(getEwanc26RootDir({ XDG_STATE_HOME: 'state' }), fallback);
   });
 
   it('prefers EWANC26_STATE_DIR over XDG_STATE_HOME', () => {
@@ -67,12 +68,15 @@ describe('getToolStateDir', () => {
     assert.equal(fs.existsSync(path.join(xdg, 'ewanc26', 'malachite')), true);
   });
 
-  it('leaves ~/.ewanc26 alone without XDG_STATE_HOME', () => {
+  it('moves ~/.ewanc26/<tool> to the XDG default when XDG_STATE_HOME is unset', () => {
     const legacy = path.join(home, '.ewanc26', 'malachite');
     fs.mkdirSync(legacy, { recursive: true });
 
-    assert.equal(getToolStateDir('malachite', {}), legacy);
-    assert.equal(fs.existsSync(legacy), true);
+    const dir = getToolStateDir('malachite', {});
+
+    assert.equal(dir, path.join(home, '.local', 'state', 'ewanc26', 'malachite'));
+    assert.equal(fs.existsSync(dir), true);
+    assert.equal(fs.existsSync(legacy), false);
   });
 
   it("never moves ~/.ewanc26/<tool> into an explicit EWANC26_STATE_DIR", () => {

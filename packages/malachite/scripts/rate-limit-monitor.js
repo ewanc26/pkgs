@@ -20,10 +20,10 @@ function getMalachiteStateDir() {
   const home = process.env.HOME || process.env.USERPROFILE || '';
   const xdgState = process.env.XDG_STATE_HOME;
   const root = process.env.EWANC26_STATE_DIR
-    || (xdgState && path.isAbsolute(xdgState) ? path.join(xdgState, 'ewanc26') : path.join(home, '.ewanc26'));
+    || (xdgState && path.isAbsolute(xdgState) ? path.join(xdgState, 'ewanc26') : path.join(home, '.local', 'state', 'ewanc26'));
   const target = path.join(root, 'malachite');
 
-  // The CLI moves ~/.ewanc26/malachite (when XDG_STATE_HOME is set), legacy
+  // The CLI moves ~/.ewanc26/malachite (unless EWANC26_STATE_DIR is set), legacy
   // ~/.malachite and the transitional ~/.pkgs/malachite into place on its
   // first run after the update; fall back to those paths here so the monitor
   // still works if it's run before that.
