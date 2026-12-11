@@ -76,8 +76,8 @@ export interface BatchCalculation {
  *
  * 3. ADAPTIVE SCALING (checked in this order — earlier rules win):
  *    - 2+ consecutive failures -> *0.67 scale down
- *    - Network 50%+ slower -> *0.8 scale down
- *    - Network 30%+ faster -> *1.15 scale up
+ *    - Network 50%+ slower -> *0.8 scale down (batches of a similar size only)
+ *    - Network 30%+ faster -> *1.15 scale up (batches of a similar size only)
  *    - 5+ consecutive successes -> *1.25 scale up
  */
 export class DynamicBatchCalculator {
@@ -271,6 +271,7 @@ export class DynamicBatchCalculator {
    * RULES (checked in this order — earlier rules win):
    * 1. Scale down *0.67 after 2 consecutive failures
    * 2. Scale down *0.8 if recent batches are 50%+ slower
+   *    (rules 2 and 3 only when the window's batch sizes are within 25%)
    * 3. Scale up *1.15 if recent batches are 30%+ faster
    * 4. Scale up *1.25 after 5 consecutive successes
    * 5. Return 1.0 (no change) for stable performance
@@ -298,7 +299,14 @@ export class DynamicBatchCalculator {
     // all-successful while still measurably slowing down — that degrading
     // trend is exactly the early-warning signal this calculator exists to
     // catch, and it must not be masked by a naive success streak.
-    if (this.metrics.recentBatchDurations.length >= 5) {
+    //
+    // A batch takes longer the more records it holds, so the trend is only read
+    // across batches of a similar size. Once the batch size has been resized
+    // (say 16 → 25), raw durations rise with no change in the connection, which
+    // would read as "degrading", shrink the batch, and oscillate.
+    const sizes = this.metrics.recentBatchSizes;
+    const similarSizes = Math.max(...sizes) <= Math.min(...sizes) * 1.25;
+    if (this.metrics.recentBatchDurations.length >= 5 && similarSizes) {
       const recentAvg = this.metrics.recentBatchDurations.slice(-3).reduce((a, b) => a + b) / 3;
       const olderAvg = this.metrics.recentBatchDurations.slice(0, 3).reduce((a, b) => a + b) / 3;
 
