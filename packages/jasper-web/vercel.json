@@ -1,4 +1,11 @@
 {
+  "git": {
+    "deploymentEnabled": {
+      "*": false,
+      "**": false,
+      "main": true
+    }
+  },
 	"framework": "sveltekit",
 	"installCommand": "cd ../.. && pnpm install --ignore-scripts --filter @ewanc26/jasper-web...",
 	"buildCommand": "cd ../.. && pnpm --filter @ewanc26/jasper-web... build",
