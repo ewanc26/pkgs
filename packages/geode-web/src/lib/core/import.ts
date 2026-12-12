@@ -6,7 +6,9 @@
 import type { Client } from '@atproto/lex';
 import {
 	EmojiPublisher,
+	isImagePath,
 	readEmojiArchive,
+	readEmojiImage,
 	type AtprotoSession,
 	type EmojiArchive,
 	type ExistingState,
@@ -28,8 +30,10 @@ function sessionOf(client: Client): AtprotoSession {
 	return client.agent as unknown as AtprotoSession;
 }
 
+/** Reads a ZIP of images, or one image as a single emoji, the same as the CLI. */
 export function readZip(file: File, prefix: string): Promise<EmojiArchive> {
-	return readEmojiArchive(file, { prefix: prefix.trim() || undefined });
+	const options = { prefix: prefix.trim() || undefined };
+	return isImagePath(file.name) ? readEmojiImage(file, file.name, options) : readEmojiArchive(file, options);
 }
 
 /** The emoji, packs and pack entries already in the account, to plan against. */

@@ -33,7 +33,7 @@
 	]}
 	steps={[
 		{ title: 'Sign in with ATProto', description: 'Use the account you use on Colibri. Nothing is stored by geode.' },
-		{ title: 'Drop in a ZIP', description: 'PNG, WebP or GIF images of up to 128 KB each; anything else is skipped and listed.' },
+		{ title: 'Drop in a ZIP or image', description: 'PNG, WebP or GIF images of up to 128 KB each; anything else is skipped and listed. One image becomes one emoji.' },
 		{ title: 'Review', description: 'Name the pack and see which emoji are new, already there, or clash with one you have.' },
 		{ title: 'Import', description: 'geode uploads each image and adds it to the pack. Find it in Colibri under Settings → My emoji packs.' }
 	]}
