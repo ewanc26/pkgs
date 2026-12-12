@@ -10,6 +10,7 @@ import { runAccountCommand, signIn } from '@ewanc26/tui/accounts'
 import { CliUsageError, packageVersion, parseCli, runCli, standardOptions, type CliSpec, type CliValues } from '@ewanc26/tui/cli'
 import { log } from '@ewanc26/tui/log'
 import { interruptHandler, reportProgress, trackCancellation } from '@ewanc26/tui/progress'
+import { reportCancelled, reportFailure, reportOutcome, reportResume } from '@ewanc26/tui/status'
 import { confirm, isNonInteractive } from '@ewanc26/tui/prompt'
 import { startTui } from '@ewanc26/tui/session'
 import { detectLayout, parseArchive } from './archive.js'
@@ -18,6 +19,7 @@ import { convertArchive, validateSite } from './convert.js'
 import { pickCoverImages, pickMediaBlobs, rewriteMediaReferences, uploadArchiveMedia } from './media.js'
 import { normalizePublicationUrl, publicationWellKnownBody, publicationWellKnownPath } from './publication.js'
 import { StandardSitePublisher } from './publisher.js'
+import { restartArgv, selfCommand } from './restart.js'
 import { runWizard } from './wizard.js'
 
 const PUBLICATION = 'Publication'
@@ -120,6 +122,10 @@ async function main({ values: given }: { values: CliValues }): Promise<void> {
         const question = `Publish ${archive.posts.length} post(s) as ${account.handle ?? account.did}?`
         if (!(await confirm(question, false, '--yes'))) return log.info('Nothing was published.')
       }
+      // If the terminal restarts mid-publish, this brings the same publish back.
+      if (!dryRun) {
+        reportResume(restartArgv(process.argv.slice(2), selfCommand(process.argv[1], process.execPath)))
+      }
       const waits = reportProgress('Publishing', cancellation.isCancelled)
       publisher = new StandardSitePublisher({
         session: account.session,
@@ -214,6 +220,9 @@ async function main({ values: given }: { values: CliValues }): Promise<void> {
     if (dryRun) log.success(`Preview only: ${published} document(s) would be published.`)
     else log.success(`Published ${published} document(s).`)
     if (failed) log.warn(`${failed} document(s) failed.`)
+    if (cancellation.isCancelled()) reportCancelled(`Stopped after ${published} document(s)`)
+    else if (failed) reportFailure(`${failed} document(s) failed`)
+    else reportOutcome(dryRun ? `Preview: ${published} document(s)` : `Published ${published} document(s)`)
     if (!dryRun && published > 0 && !cancellation.isCancelled()) {
       await publisher.logToolkitUse(published).catch((error: Error) =>
         log.warn(`Failed to log toolkit usage: ${error.message}`),
