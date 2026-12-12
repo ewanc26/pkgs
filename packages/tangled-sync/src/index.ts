@@ -9,6 +9,8 @@ import { packageVersion, runCli, standardOptions, type CliSpec, type CliValues }
 import { log } from "@ewanc26/tui/log";
 import { confirm, isNonInteractive, select } from "@ewanc26/tui/prompt";
 import { startTui, stopTui } from "@ewanc26/tui/session";
+import { reportFailure, reportOutcome, reportResume } from "@ewanc26/tui/status";
+import { restartArgv, selfCommand } from "./restart.js";
 import fs from "fs";
 import path from "path";
 import { execSync } from "child_process";
@@ -272,6 +274,14 @@ async function main({ values }: { values: CliValues }) {
   // run with the terminal restored or Ctrl+C could not interrupt it.
   await stopTui();
 
+  // If the terminal restarts mid-sync, this brings the same sync back. Repos
+  // already synced are skipped on a rerun, so it picks up where it stopped.
+  if (!DRY_RUN) {
+    const given = process.argv.slice(2);
+    const flags = FORCE_SYNC && !given.includes("--force") ? [...given, "--force"] : given;
+    reportResume(restartArgv(flags, selfCommand(process.argv[1], process.execPath)));
+  }
+
   log.section("Tangled Sync");
   if (FORCE_SYNC) {
     log.info("Force sync enabled - will process all repos");
@@ -368,6 +378,8 @@ async function main({ values }: { values: CliValues }) {
   if (!FORCE_SYNC) log.keyValue("Repos skipped", skippedRepos.length);
   if (errorCount > 0) log.keyValue("Errors", errorCount);
   if (errorCount > 0) process.exitCode = 1;
+  if (errorCount > 0) reportFailure(`${errorCount} repo(s) failed`);
+  else reportOutcome(DRY_RUN ? `Preview: ${reposToProcess.length} repo(s)` : `Synced ${syncedCount} repo(s)`);
 }
 
 const updateExit = await handleSelfUpdate({ packageName: '@ewanc26/tangled-sync', from: import.meta.url });
