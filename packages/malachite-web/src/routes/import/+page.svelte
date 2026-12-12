@@ -14,8 +14,7 @@
 		saveImportState,
 		loadImportState,
 		clearImportState,
-		saveResumeOffset,
-		loadResumeOffset
+		importFingerprint
 	} from '#lib/core/web-cache.js';
 	import type { ImportMode, LogEntry } from '#lib/types.js';
 
@@ -80,6 +79,7 @@
 		recordsProcessed: number;
 		totalRecords: number;
 		timestamp: number;
+		fingerprint: string;
 	};
 	let savedImportState = $state<SavedState | null>(null);
 
@@ -141,9 +141,20 @@
 		importError = null;
 		result = null;
 
-		// Consume resume offset (stored in sessionStorage by handleResume).
-		// Cleared automatically once read.
-		const startIndex = loadResumeOffset();
+		// Resume only the import the saved progress belongs to: the same mode,
+		// options and files. A dry run never reads or writes progress.
+		const fingerprint = importFingerprint(
+			mode,
+			{ reverseOrder, songsOnly },
+			[...lastfmFiles, ...spotifyFiles, ...appleFiles, ...youtubeFiles, ...listenbrainzFiles]
+		);
+		const saved = dryRun ? null : loadImportState();
+		let startIndex = 0;
+		if (saved && saved.mode === mode && saved.fingerprint === fingerprint) {
+			startIndex = saved.recordsProcessed;
+		} else if (saved && !dryRun) {
+			addLog('warn', 'The saved progress was for a different import, so this one starts from the beginning.');
+		}
 
 		goTo(4);
 		try {
@@ -160,13 +171,14 @@
 					onLog: addLog,
 					onProgress: (p) => {
 						progress = p;
-						// Persist progress to sessionStorage for tab-close recovery.
-						if (mode) {
+						// Persist progress so an interrupted import can resume after the tab closes.
+						if (mode && !dryRun) {
 							saveImportState({
 								mode,
 								recordsProcessed: p.recordsProcessed,
 								totalRecords: p.totalRecords,
-								timestamp: Date.now()
+								timestamp: Date.now(),
+								fingerprint
 							});
 						}
 					},
@@ -176,9 +188,9 @@
 				},
 				startIndex
 			);
-			// Import finished (or cancelled) — clear saved state so we don't
-			// prompt to resume next time.
-			clearImportState();
+			// A finished real import clears its progress. A stopped one keeps it so
+			// the next visit can resume; a dry run never touches it.
+			if (!dryRun && !result.cancelled) clearImportState();
 			savedImportState = null;
 
 			const n = result.success.toLocaleString();
@@ -226,7 +238,6 @@
 	function handleResume() {
 		const s = savedImportState;
 		if (!s) return;
-		saveResumeOffset(s.recordsProcessed);
 		mode = s.mode;
 		if (mode) sessionStorage.setItem(KEY_MODE, mode);
 		savedImportState = null; // hide banner

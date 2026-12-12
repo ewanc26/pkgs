@@ -784,11 +784,10 @@ export async function runImport(
         state.failedTimestamps.push(timestamp);
       }
 
-      // Save state periodically (every 10 posts)
-      if (state.importedTimestamps.length % 10 === 0) {
-        saveBrowserImportState(state);
-        onStateUpdate?.(state);
-      }
+      // Save after every post. A save every 10 would let a crash lose up to 9
+      // imported posts from the checkpoint, and the resume would publish them again.
+      saveBrowserImportState(state);
+      onStateUpdate?.(state);
     };
 
     for (let i = 0; i < postsToProcess.length; i++) {

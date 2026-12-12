@@ -324,10 +324,8 @@ async function runImport(options: {
       importState.failedTimestamps.push(timestamp);
     }
 
-    // Save state periodically (every 10 posts)
-    if (importState.importedTimestamps.length % 10 === 0) {
-      await saveImportState(importState);
-    }
+    // Save after every post, so a crash cannot lose imported posts from the checkpoint.
+    await saveImportState(importState);
   };
 
   // Ctrl+C finishes the current post and saves.
