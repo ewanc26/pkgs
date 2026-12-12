@@ -122,6 +122,12 @@ export interface StandardDocumentValue {
   bskyPostRef?: unknown
   coverImage?: unknown
   preferences?: unknown
+  /**
+   * Blobs the document's media links point at. Not part of the Standard.site
+   * record: publishDocument writes them to a sidecar record so the PDS keeps
+   * them (see MEDIA_REFS_COLLECTION in publisher.ts).
+   */
+  mediaBlobs?: AtProtoBlobRef[]
 }
 
 // ─── Standard.site publication value ────────────────────────────────────────
@@ -155,6 +161,8 @@ export interface StandardPublicationValue {
 export interface ConvertOptions {
   /** Uploaded cover image per post id (see pickCoverImages), set as the document's coverImage */
   coverImages?: ReadonlyMap<string, AtProtoBlobRef>
+  /** Uploaded media blobs per post id (see pickMediaBlobs), kept on the PDS through the sidecar record */
+  mediaBlobs?: ReadonlyMap<string, AtProtoBlobRef[]>
   /** Source publication/site URL used as the document `site` field */
   site: string
   /** Default path prefix for document paths (e.g. "/posts/") */

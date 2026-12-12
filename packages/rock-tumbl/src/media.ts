@@ -169,6 +169,33 @@ export function pickCoverImages(
 }
 
 /**
+ * Every uploaded media blob each post links to, deduplicated by CID. These are
+ * written to the PDS through a sidecar record (see MEDIA_REFS_COLLECTION in
+ * publisher.ts), which keeps them referenced. Returns post id → blob refs.
+ */
+export function pickMediaBlobs(
+  posts: TumblrPost[],
+  blobByPath: ReadonlyMap<string, UploadedBlob>,
+): Map<string, AtProtoBlobRef[]> {
+  const byPost = new Map<string, AtProtoBlobRef[]>()
+  for (const post of posts) {
+    const seen = new Set<string>()
+    const blobs: AtProtoBlobRef[] = []
+    for (const media of post.media) {
+      if (!media.localPath) continue
+      const uploaded = blobByPath.get(media.localPath)
+      if (!uploaded) continue
+      const cid = uploaded.blob.ref.$link
+      if (seen.has(cid)) continue
+      seen.add(cid)
+      blobs.push(uploaded.blob)
+    }
+    if (blobs.length) byPost.set(post.id, blobs)
+  }
+  return byPost
+}
+
+/**
  * Upload every locally available media file referenced by `posts`, deduplicated
  * by archive path. Remote Tumblr URLs are left untouched.
  */
