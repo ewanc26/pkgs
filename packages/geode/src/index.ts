@@ -3,6 +3,7 @@
  *
  * Public API:
  *   readEmojiArchive(zip)        — read the emoji out of a ZIP (a Blob; works in browsers)
+ *   readEmojiImage(file, path)   — read one image as a single emoji
  *   planImport(files, existing)  — decide what to write, given what the account has
  *   EmojiPublisher               — read the account's emoji and carry out a plan
  *
@@ -12,6 +13,7 @@
 export {
   isClutter,
   readEmojiArchive,
+  readEmojiImage,
   type EmojiArchive,
   type EmojiFile,
   type ReadOptions,

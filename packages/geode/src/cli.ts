@@ -12,7 +12,7 @@ import { log } from '@ewanc26/tui/log'
 import { interruptHandler, reportProgress, trackCancellation } from '@ewanc26/tui/progress'
 import { confirm, isNonInteractive } from '@ewanc26/tui/prompt'
 import { startTui } from '@ewanc26/tui/session'
-import { readEmojiArchive } from './archive.js'
+import { isImagePath, readEmojiArchive, readEmojiImage } from './archive.js'
 import { oauth } from './auth.js'
 import { checkPackName, packNameFor } from './emoji.js'
 import { planImport, summarisePlan } from './plan.js'
@@ -23,10 +23,10 @@ const MAX_DESCRIPTION_LENGTH = 300
 
 export const spec: CliSpec = {
   name: 'geode',
-  summary: 'Import a ZIP of images as a Colibri Social emoji pack',
-  usage: ['-i <emoji.zip> [options]'],
+  summary: 'Import a ZIP of images, or a single image, as a Colibri Social emoji pack',
+  usage: ['-i <emoji.zip or image> [options]'],
   options: [
-    standardOptions.input('ZIP of PNG, WebP or GIF images, one emoji each, named after its file'),
+    standardOptions.input('A ZIP of PNG, WebP or GIF images (one emoji each), or one image to import as a single emoji'),
     { name: 'pack-name', short: 'n', type: 'string', value: 'name', description: 'Pack name (default: the ZIP’s file name)' },
     { name: 'description', type: 'string', value: 'text', description: 'Pack description' },
     { name: 'prefix', type: 'string', value: 'text', description: 'Put this in front of every emoji name, e.g. blob_' },
@@ -39,6 +39,7 @@ export const spec: CliSpec = {
     { note: 'Preview an import (signs in to compare with your emoji; writes nothing)', command: 'geode -i blobcats.zip --dry-run' },
     { note: 'Sign in once (opens your browser)', command: 'geode --login --handle you.bsky.social' },
     { note: 'Import as a named pack', command: 'geode -i blobcats.zip --pack-name "Blob cats" --prefix blob_' },
+    { note: 'Import one image as a single emoji, in a pack named after it', command: 'geode -i party-parrot.gif' },
   ],
   notes: [
     'Each image must be a PNG, WebP or GIF of up to 128 KB; others are skipped. Names become lowercase letters, digits and underscores, so “Party Parrot.gif” is :party_parrot:.',
@@ -85,8 +86,10 @@ async function main({ values: given }: { values: CliValues }): Promise<void> {
   const pack = packFlags(values)
   const dryRun = bool(values, 'dry-run')
 
-  log.section('Reading ZIP')
-  const archive = await readEmojiArchive(await openAsBlob(input), { prefix: str(values, 'prefix') })
+  log.section(isImagePath(input) ? 'Reading image' : 'Reading ZIP')
+  const file = await openAsBlob(input)
+  const options = { prefix: str(values, 'prefix') }
+  const archive = isImagePath(input) ? await readEmojiImage(file, input, options) : await readEmojiArchive(file, options)
   log.keyValue('Emoji', archive.emojis.length)
   log.keyValue('Skipped', archive.skipped.length)
   for (const file of archive.skipped.slice(0, 10)) log.warn(`Skipped ${file.path}: ${file.reason}`)
