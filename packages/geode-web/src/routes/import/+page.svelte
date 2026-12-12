@@ -302,18 +302,18 @@
 					</StepCard>
 				{:else if step === 1}
 					<StepCard
-						eyebrow="02 · ZIP"
+						eyebrow="02 · Emoji"
 						title="Add your emoji"
-						description="A ZIP of PNG, WebP or GIF images of up to 128 KB each. Each becomes an emoji named after its file."
+						description="A ZIP of PNG, WebP or GIF images of up to 128 KB each, or one image. Each becomes an emoji named after its file."
 					>
 						<FileDrop
-							label="Emoji ZIP"
-							accept=".zip,application/zip"
-							accepts={(file) => /\.zip$/i.test(file.name)}
+							label="Emoji ZIP or image"
+							accept=".zip,application/zip,.png,.apng,.gif,.webp,image/png,image/gif,image/webp"
+							accepts={(file) => /\.(zip|png|apng|gif|webp)$/i.test(file.name)}
 							disabled={reading}
 							onchange={(files) => handleZip(files[0])}
 						/>
-						{#if reading}<p class="section-sub step-note">Reading the ZIP and your emoji…</p>{/if}
+						{#if reading}<p class="section-sub step-note">Reading your emoji…</p>{/if}
 						{#if readError}<div class="alert alert-error step-alert" role="alert">{readError}</div>{/if}
 					</StepCard>
 				{:else if step === 2 && archive}

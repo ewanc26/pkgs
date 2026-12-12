@@ -13,6 +13,7 @@
 export {
   isClutter,
   readEmojiArchive,
+  isImagePath,
   readEmojiImage,
   type EmojiArchive,
   type EmojiFile,
