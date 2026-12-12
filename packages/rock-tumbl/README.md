@@ -131,9 +131,10 @@ period of a few hours. The Standard.site document only references its
 `rock-tumbl` also writes a sidecar record, `click.croft.rockTumbl.mediaRefs`,
 with the same record key as each document. It lists every blob the document's
 media links use, so the PDS keeps them all while the document exists. The
-sidecar is written only with `--publish --upload-media`, and it is not part of
-the Standard.site lexicon, so other readers will ignore it. This fixes
-[#249](https://github.com/ewanc26/pkgs/issues/249).
+sidecar is written before the document, so if it fails the post is not
+published and a re-run retries it. A republish with no media removes the old
+sidecar. The sidecar is not part of the Standard.site lexicon, so other readers
+will ignore it. This fixes [#249](https://github.com/ewanc26/pkgs/issues/249).
 
 Publish without media upload (documents only):
 

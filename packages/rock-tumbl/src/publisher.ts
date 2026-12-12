@@ -178,13 +178,20 @@ export class StandardSitePublisher {
     if (doc.coverImage) value.coverImage = doc.coverImage
     if (doc.preferences) value.preferences = doc.preferences
 
+    const documentUri = `at://${this.did}/${DOCUMENT_COLLECTION}/${rkey}`
+
     if (dryRun) {
       this.config.onLog?.(
         'info',
         `[DRY RUN] Would write ${DOCUMENT_COLLECTION}/${rkey}: ${doc.title}`,
       )
-      return { uri: `at://${this.did}/${DOCUMENT_COLLECTION}/${rkey}`, cid: 'dry-run' }
+      return { uri: documentUri, cid: 'dry-run' }
     }
+
+    // The media references go first. If this fails, the post is not published
+    // and a re-run retries both writes. Writing the document first could leave
+    // a published post whose media the PDS later deletes.
+    await this.writeMediaRefs(rkey, documentUri, doc)
 
     const response = await this.send(() =>
       (this.client as any).call(com.atproto.repo.putRecord, {
@@ -201,23 +208,69 @@ export class StandardSitePublisher {
 
     this.config.onLog?.('info', `Wrote ${uri}`)
 
-    if (doc.mediaBlobs?.length) {
+    return { uri, cid }
+  }
+
+  /**
+   * Keep a document's uploaded media on the PDS. A document with media gets a
+   * sidecar record that lists its blobs. A document without media drops any
+   * sidecar left by an earlier publish, so its blobs can be collected.
+   */
+  private async writeMediaRefs(rkey: string, documentUri: string, doc: StandardDocumentValue): Promise<void> {
+    const client = this.client as any
+
+    if (!doc.mediaBlobs?.length) {
+      if (await this.mediaRefsExist(rkey)) {
+        await this.send(() =>
+          client.call(com.atproto.repo.deleteRecord, {
+            repo: this.did,
+            collection: MEDIA_REFS_COLLECTION,
+            rkey,
+          }),
+        )
+        this.config.onLog?.('info', `Removed media references for ${rkey}: no media now`)
+      }
+      return
+    }
+
+    try {
       await this.send(() =>
-        (this.client as any).call(com.atproto.repo.putRecord, {
+        client.call(com.atproto.repo.putRecord, {
           repo: this.did,
           collection: MEDIA_REFS_COLLECTION,
           rkey,
           record: {
             $type: MEDIA_REFS_COLLECTION,
-            document: uri,
+            document: documentUri,
             blobs: doc.mediaBlobs,
           },
         }),
       )
-      this.config.onLog?.('info', `Kept ${doc.mediaBlobs.length} media blob(s) for ${rkey}`)
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : String(error)
+      throw new Error(
+        `Could not save the media references for "${doc.title}" (${rkey}), so the post was not published. Run the same command again. ${reason}`,
+      )
     }
+    this.config.onLog?.('info', `Kept ${doc.mediaBlobs.length} media blob(s) for ${rkey}`)
+  }
 
-    return { uri, cid }
+  private async mediaRefsExist(rkey: string): Promise<boolean> {
+    try {
+      await this.send(() =>
+        (this.client as any).call(com.atproto.repo.getRecord, {
+          repo: this.did,
+          collection: MEDIA_REFS_COLLECTION,
+          rkey,
+        }),
+      )
+      return true
+    } catch (error) {
+      const code = String((error as any)?.error ?? '')
+      const message = error instanceof Error ? error.message : ''
+      if (code === 'RecordNotFound' || message.includes('RecordNotFound')) return false
+      throw error
+    }
   }
 
   /**

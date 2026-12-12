@@ -185,7 +185,9 @@ async function main({ values: given }: { values: CliValues }): Promise<void> {
     for (const warning of result.warnings.slice(0, 5)) log.warn(warning)
     const output = str(values, 'output')
     if (output) {
-      await writeFile(output, JSON.stringify(result.documents, null, 2), 'utf-8')
+      // mediaBlobs is written to a sidecar record, not the document, so keep it out of the export.
+      const documents = result.documents.map(({ mediaBlobs: _mediaBlobs, ...document }) => document)
+      await writeFile(output, JSON.stringify(documents, null, 2), 'utf-8')
       log.success(`Wrote ${output}`)
     }
 
