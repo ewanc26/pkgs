@@ -24,6 +24,7 @@ export default defineConfig([
       'tests/rock-tumbl.test': 'src/tests/rock-tumbl.test.ts',
       'tests/cover-image.test': 'src/tests/cover-image.test.ts',
       'tests/media-refs.test': 'src/tests/media-refs.test.ts',
+      'tests/restart.test': 'src/tests/restart.test.ts',
     },
     format: ['esm'],
     dts: false,
