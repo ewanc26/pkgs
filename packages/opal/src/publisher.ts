@@ -11,7 +11,7 @@
 import type { Client } from '@atproto/lex';
 import { com } from '@bsky/sdk/lexicons';
 import type { MicroblogPost, Facet } from './types.js';
-import { generateTID } from '@ewanc26/tid';
+import { deterministicRkeys } from '@ewanc26/tid';
 import {
   RateLimiter,
   retryWithBackoff,
@@ -205,9 +205,9 @@ export async function publishRecords(
   for (const [originalId, ref] of alreadyPublished) publishedMap.set(originalId, ref);
   successCount = posts.filter((post) => alreadyPublished.has(post.originalId)).length;
 
-  // Record keys come from each post's timestamp, in input order, so a resumed
-  // run gets the same key for every post as the run that first wrote it.
-  const rkeys = posts.map((post) => generateTID(post.createdAt));
+  // Record keys come from each post's timestamp, in input order, with a fixed
+  // clock, so a resumed run (a new process) gets the same key for every post.
+  const rkeys = deterministicRkeys(posts.map((post) => post.createdAt));
 
   onLog('info', `Publishing ${total.toLocaleString()} posts to ATProto…`);
 
@@ -411,6 +411,38 @@ export async function publishRecords(
  * Record an import in the account's croft.click toolkit usage
  * (`click.croft.toolkit.use`): only the number of posts published and a time.
  */
+/**
+ * The posts already in the account, by original id, for a resumed run. A post
+ * is found by its record key, which is the same on every run (see
+ * deterministicRkeys), so this works after a restart without any saved state.
+ */
+export async function findPublishedPosts(
+  agent: Client,
+  did: `did:${string}:${string}`,
+  posts: MicroblogPost[],
+): Promise<Map<string, { uri: string; cid: string }>> {
+  const rkeys = deterministicRkeys(posts.map((post) => post.createdAt));
+  const byRkey = new Map<string, { uri: string; cid: string }>();
+  let cursor: string | undefined;
+  do {
+    const page: com.atproto.repo.listRecords.$OutputBody = await agent.call(com.atproto.repo.listRecords, {
+      repo: did,
+      collection: RECORD_TYPE,
+      limit: 100,
+      cursor,
+    });
+    for (const record of page.records) byRkey.set(record.uri.split('/').pop()!, { uri: record.uri, cid: record.cid });
+    cursor = page.cursor;
+  } while (cursor);
+
+  const found = new Map<string, { uri: string; cid: string }>();
+  posts.forEach((post, i) => {
+    const ref = byRkey.get(rkeys[i]!);
+    if (ref) found.set(post.originalId, ref);
+  });
+  return found;
+}
+
 export async function logToolkitUse(agent: Client, postsImported: number): Promise<void> {
   await agent.call(com.atproto.repo.createRecord, {
     repo: agent.assertDid!,
