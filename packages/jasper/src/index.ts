@@ -10,6 +10,8 @@ import { CliUsageError, packageVersion, runCli, type CliValues } from "@ewanc26/
 import { interruptHandler, reportProgress, trackCancellation } from "@ewanc26/tui/progress";
 import { chooseOutcome, confirm, inputPath, isNonInteractive, select } from "@ewanc26/tui/prompt";
 import { startTui } from "@ewanc26/tui/session";
+import { reportCancelled, reportFailure, reportOutcome, reportResume } from "@ewanc26/tui/status";
+import { restartArgv, selfCommand } from "./lib/restart.js";
 import { countFlag, spec, targetFlag } from "./lib/cli.js";
 import { TARGETS } from "./core/offerings.js";
 import { log } from "./utils/logger.js";
@@ -268,6 +270,11 @@ async function runImport(options: {
     `Found ${existing.size} existing ${options.target === "spark" ? "posts" : "photos"}${existingStories.size > 0 ? `, ${existingStories.size} stories` : ""}`,
   );
   log.blank();
+
+  // If the terminal restarts mid-import, this brings the same import back.
+  if (!options.dryRun) {
+    reportResume(restartArgv(process.argv.slice(2), selfCommand(process.argv[1], process.execPath)));
+  }
 
   // Create rate-limited publisher
   const cancellation = trackCancellation();
@@ -666,6 +673,9 @@ async function runImport(options: {
   log.success(`Imported: ${imported}`);
   if (skipped > 0) log.info(`Skipped (duplicates/videos): ${skipped}`);
   if (failed > 0) log.error(`Failed: ${failed}`);
+  if (stopped) reportCancelled(`Stopped after ${imported} post(s)`);
+  else if (failed > 0) reportFailure(`${failed} post(s) failed`);
+  else reportOutcome(options.dryRun ? `Preview: ${postsToImport} post(s)` : `Imported ${imported} post(s)`);
 
   if (!options.dryRun && imported > 0 && !stopped) {
     try {
