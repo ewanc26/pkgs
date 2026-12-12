@@ -40,6 +40,11 @@ export interface ReadOptions {
 
 const IMAGE_EXTENSION = /\.(png|apng|gif|webp)$/i
 
+/** Whether a path names an image file rather than a ZIP. */
+export function isImagePath(path: string): boolean {
+  return IMAGE_EXTENSION.test(path)
+}
+
 /** Paths that are archive clutter rather than content: macOS resource forks and folder files. */
 export function isClutter(path: string): boolean {
   const parts = path.split('/')
@@ -102,5 +107,37 @@ export async function readEmojiArchive(zipFile: Blob, options: ReadOptions = {})
   } finally {
     await zip.close()
   }
+  return result
+}
+
+/**
+ * Reading one image file as a single emoji, named after the file. Takes the
+ * file as a Blob, like `readEmojiArchive`. Images that don't pass the same
+ * checks as a ZIP entry are listed as skipped, with the reason.
+ */
+export async function readEmojiImage(file: Blob, path: string, options: ReadOptions = {}): Promise<EmojiArchive> {
+  const maxBytes = options.maxBytes ?? MAX_EMOJI_BYTES
+  const result: EmojiArchive = { emojis: [], skipped: [], renamed: [] }
+  const skip = (reason: string) => result.skipped.push({ path, reason })
+  if (!IMAGE_EXTENSION.test(path)) {
+    skip('not a PNG, WebP or GIF')
+    return result
+  }
+  if (file.size > maxBytes) {
+    skip(`larger than ${maxBytes} bytes`)
+    return result
+  }
+  const name = emojiNameFor(path, options.prefix)
+  if (!name) {
+    skip('no usable name (needs 2 or more letters, digits or underscores)')
+    return result
+  }
+  const bytes = new Uint8Array(await file.arrayBuffer())
+  const mimeType = sniffImage(bytes)
+  if (!mimeType) {
+    skip('not a PNG, WebP or GIF')
+    return result
+  }
+  result.emojis.push({ path, name, mimeType, bytes, cid: await blobCid(bytes) })
   return result
 }

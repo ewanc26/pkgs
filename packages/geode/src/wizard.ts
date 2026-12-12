@@ -5,7 +5,7 @@ import { MAX_PACK_NAME_LENGTH, packNameFor } from './emoji.js'
 
 /** The command-line arguments equivalent to the answers given. */
 export async function runWizard(): Promise<string[]> {
-  const zip = await inputPath('ZIP of emoji images (you can drag it in):', {
+  const zip = await inputPath('ZIP of emoji images, or a single image (you can drag it in):', {
     validate: (path) => (!path ? 'Enter the path to your ZIP' : existsSync(path) ? null : `Nothing found at ${path}`),
   })
   const action = await chooseOutcome('Colibri', { file: false })

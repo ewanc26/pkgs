@@ -4,7 +4,8 @@ Import a ZIP of images as a [Colibri Social](https://colibri.social) custom
 emoji pack.
 
 Every PNG, WebP or GIF in the ZIP becomes one emoji, named after its file, and
-all of them go into one pack. The emoji and pack are written to your own
+all of them go into one pack. You can also import a single image: it becomes one
+emoji in a pack named after the file (or `--pack-name`). The emoji and pack are written to your own
 account as [Bluemoji](https://colibri.social/docs/users/integrations/bluemoji)
 records, the same records Colibri writes when you upload emoji under
 **Settings → My emoji packs**, so they also work in other apps that read
@@ -36,12 +37,12 @@ pnpm dlx @ewanc26/geode --help
 ## CLI
 
 ```bash
-geode --input <emoji.zip> [options]
+geode --input <emoji.zip or image> [options]
 ```
 
 | Option | Description |
 | --- | --- |
-| `--input`, `-i` | The ZIP (required) |
+| `--input`, `-i` | A ZIP of images, or one image to import as a single emoji (required) |
 | `--pack-name`, `-n` | Pack name, up to 64 characters (default: the ZIP's file name) |
 | `--description` | Pack description, up to 300 characters |
 | `--prefix` | Put this in front of every emoji name, e.g. `blob_` |
@@ -64,6 +65,9 @@ geode -i blobcats.zip --dry-run
 
 # Import as a named pack, with every name starting blob_
 geode -i blobcats.zip --pack-name "Blob cats" --prefix blob_
+
+# Import one image as a single emoji
+geode -i party-parrot.gif --prefix blob_
 ```
 
 ### Running it again

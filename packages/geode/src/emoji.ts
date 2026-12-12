@@ -44,7 +44,7 @@ export function uniqueName(name: string, taken: ReadonlySet<string>): string {
 /** A pack name from the ZIP's file name. */
 export function packNameFor(path: string): string {
   const base = path.replace(/\\/g, '/').split('/').pop() ?? ''
-  const name = base.replace(/\.zip$/i, '').replace(/^\.+/, '').replace(/[_-]+/g, ' ').trim()
+  const name = base.replace(/\.(zip|png|apng|gif|webp)$/i, '').replace(/^\.+/, '').replace(/[_-]+/g, ' ').trim()
   return (name || 'Emoji').slice(0, MAX_PACK_NAME_LENGTH).trim()
 }
 

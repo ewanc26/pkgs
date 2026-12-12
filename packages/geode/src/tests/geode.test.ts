@@ -1,7 +1,7 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { BlobWriter, Uint8ArrayReader, ZipWriter } from '@zip.js/zip.js'
-import { readEmojiArchive, type EmojiFile } from '../archive.js'
+import { isImagePath, readEmojiArchive, readEmojiImage, type EmojiFile } from '../archive.js'
 import { BLUEMOJI, itemRecord, packItemRecord, packRecord } from '../bluemoji.js'
 import { blobCid, checkPackName, emojiNameFor, packNameFor, sniffImage, uniqueName } from '../emoji.js'
 import { emptyState, planImport, summarisePlan, type ExistingState } from '../plan.js'
@@ -99,6 +99,30 @@ describe('reading a ZIP', () => {
       ['pack/fake.png', 'pack/huge.png', 'pack/readme.txt', 'pack/x.png'],
     )
     assert.equal(archive.emojis[1]!.cid, await blobCid(PNG))
+  })
+})
+
+describe('reading a single image', () => {
+  it('imports one image as one emoji, named after the file', async () => {
+    const archive = await readEmojiImage(new Blob([PNG]), 'pics/Party Parrot.png', { prefix: 'blob_' })
+    assert.deepEqual(archive.skipped, [])
+    assert.equal(archive.emojis.length, 1)
+    assert.equal(archive.emojis[0]!.name, 'blob_party_parrot')
+    assert.equal(archive.emojis[0]!.mimeType, 'image/png')
+    assert.equal(archive.emojis[0]!.cid, await blobCid(PNG))
+  })
+
+  it('skips a file that is not a real image, a non-image name, or one that is too large', async () => {
+    assert.equal((await readEmojiImage(new Blob([PNG]), 'notes.txt')).skipped[0]!.reason, 'not a PNG, WebP or GIF')
+    assert.equal((await readEmojiImage(new Blob(['not really']), 'fake.png')).skipped[0]!.reason, 'not a PNG, WebP or GIF')
+    assert.match((await readEmojiImage(new Blob([PNG]), 'big.png', { maxBytes: 4 })).skipped[0]!.reason, /larger than/)
+    assert.equal((await readEmojiImage(new Blob([PNG]), 'x.png')).emojis.length, 0)
+  })
+
+  it('tells an image path from a ZIP path, and names the pack without its extension', () => {
+    assert.equal(isImagePath('party-parrot.GIF'), true)
+    assert.equal(isImagePath('blobcats.zip'), false)
+    assert.equal(packNameFor('/downloads/party-parrot.gif'), 'party parrot')
   })
 })
 
