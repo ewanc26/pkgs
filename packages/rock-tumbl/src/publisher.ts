@@ -21,6 +21,14 @@ import type { AtProtoBlobRef, StandardDocumentValue } from './types.js'
 
 const DOCUMENT_COLLECTION = 'site.standard.document'
 
+/**
+ * Sidecar record listing the blobs a document's media links point at, keyed
+ * like the document. The PDS keeps a blob while any record references it, and
+ * the Standard.site document only references its cover image, so without this
+ * record uploaded media is garbage-collected (#249).
+ */
+export const MEDIA_REFS_COLLECTION = 'click.croft.rockTumbl.mediaRefs'
+
 // AT Protocol's base-32 alphabet, shared with TIDs. Using it keeps generated
 // record keys the same shape and character set as the TIDs other clients use.
 const S32 = '234567abcdefghijklmnopqrstuvwxyz'
@@ -192,6 +200,23 @@ export class StandardSitePublisher {
     if (!uri || !cid) throw new Error(`Publish returned no uri/cid for ${doc.title}`)
 
     this.config.onLog?.('info', `Wrote ${uri}`)
+
+    if (doc.mediaBlobs?.length) {
+      await this.send(() =>
+        (this.client as any).call(com.atproto.repo.putRecord, {
+          repo: this.did,
+          collection: MEDIA_REFS_COLLECTION,
+          rkey,
+          record: {
+            $type: MEDIA_REFS_COLLECTION,
+            document: uri,
+            blobs: doc.mediaBlobs,
+          },
+        }),
+      )
+      this.config.onLog?.('info', `Kept ${doc.mediaBlobs.length} media blob(s) for ${rkey}`)
+    }
+
     return { uri, cid }
   }
 

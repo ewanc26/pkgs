@@ -53,7 +53,7 @@ rock-tumbl --input <archive.zip|export-dir> --site <publication-url|at-uri> [opt
 | `--publication-name` | Publication name (required with `--create-publication`) |
 | `--publication-description` | Publication description |
 | `--well-known-out` | Write the verification body to a file |
-| `--upload-media` | Upload referenced local media, rewrite document links, and keep each post's cover image (requires `--publish`; see [Media](#media)) |
+| `--upload-media` | Upload referenced local media, rewrite document links, and keep the media on the PDS through a sidecar record (requires `--publish`; see [Media](#media)) |
 | `--max-media-bytes` | Skip media files larger than this (default 5242880, 5 MiB) |
 | `--include-private` | Include private and draft posts (excluded by default) |
 | `--handle` | Account to publish as. Needed the first time, or when several accounts are signed in |
@@ -125,16 +125,15 @@ from the export, uploads each unique file once to your PDS with
 Files larger than `--max-media-bytes` are skipped with a warning and their
 references stay relative. Raise the limit if your PDS accepts larger blobs.
 
-**Only each post's cover image is kept on the PDS.** The PDS deletes an
-uploaded blob that no record references, after a grace period of a few hours.
-The document record has one blob field, `coverImage`, and the Standard.site
-lexicon has no field for images inside the body. So `rock-tumbl` sets each
-post's `coverImage` to its first image that uploaded and is under 1 MB
-(the lexicon's limit). Every other uploaded file stays in the PDS's temporary
-storage, which does not serve it, so its link in the document will not load.
-A warning reports how many. This is a known
-limitation, tracked in [#249](https://github.com/ewanc26/pkgs/issues/249), until
-Standard.site has a way to reference several blobs from one document.
+The PDS deletes an uploaded blob that no record references, after a grace
+period of a few hours. The Standard.site document only references its
+`coverImage`, and the lexicon has no field for images inside the body. So
+`rock-tumbl` also writes a sidecar record, `click.croft.rockTumbl.mediaRefs`,
+with the same record key as each document. It lists every blob the document's
+media links use, so the PDS keeps them all while the document exists. The
+sidecar is written only with `--publish --upload-media`, and it is not part of
+the Standard.site lexicon, so other readers will ignore it. This fixes
+[#249](https://github.com/ewanc26/pkgs/issues/249).
 
 Publish without media upload (documents only):
 
@@ -245,10 +244,10 @@ Standard.site treats a record as valid only when the domain points back to it:
   the export's relative `media/...` references. With it, each unique local file
   is uploaded once. Files above `--max-media-bytes` (5 MiB by default) are
   skipped with a warning, and remote Tumblr URLs are left as-is.
-- **Only one image per post survives on the PDS.** Images other than a post's
-  cover image (see [Media](#media)) are never served, because nothing references
-  them, so their links do not load. Tracked in
-  [#249](https://github.com/ewanc26/pkgs/issues/249).
+- **Media survives on the PDS only through the sidecar record.** Each
+  document's uploaded media is referenced by `click.croft.rockTumbl.mediaRefs`
+  (see [Media](#media)), so the PDS keeps it. Blob retention on other PDSes and
+  the PDS's grace period were not tested beyond the sandbox run.
 - **No permanent Tumblr permalink in HTML-only exports.** The current export
   does not include a canonical post URL, so `postUrl` is empty and provenance
   text is omitted. Older `posts.xml` exports retain it.

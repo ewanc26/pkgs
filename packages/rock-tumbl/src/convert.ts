@@ -44,6 +44,8 @@ export function convertArchive(
       const doc = postToDocument(post, site, pathPrefix, seenPaths, warnings)
       const cover = options.coverImages?.get(post.id)
       if (cover) doc.coverImage = cover
+      const media = options.mediaBlobs?.get(post.id)
+      if (media?.length) doc.mediaBlobs = media
       documents.push(doc)
     } catch (err) {
       errors.push({
