@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import type { Client } from '@atproto/lex';
 import { logToolkitUse, publishRecords } from '../publisher.js';
 import type { MicroblogPost } from '../types.js';
-import { resetTidClock } from '@ewanc26/tid';
+import { generateNextTID, resetTidClock } from '@ewanc26/tid';
+import { findPublishedPosts } from '../publisher.js';
 
 const posts = Array.from({ length: 3 }, (_, n) => ({
   originalId: `post-${n}`,
@@ -65,6 +66,40 @@ describe('opal publisher resume', () => {
 
     assert.deepEqual(sent.flat().map((w) => w.text), ['Post 1', 'Post 2']);
     assert.equal(result.errorCount, 0);
+  });
+});
+
+describe('opal restart after a terminal restart', () => {
+  it('keeps every record key even when the TID clock has moved on', async () => {
+    resetTidClock();
+    const first: { rkey: string; text: string }[][] = [];
+    await publishRecords(fakeAgent(first), posts, false, quiet);
+    const keys = first.flat().map((w) => w.rkey);
+
+    // A restarted process can have generated other TIDs first; the keys must not move.
+    generateNextTID();
+    generateNextTID();
+    const later: { rkey: string; text: string }[][] = [];
+    await publishRecords(fakeAgent(later), posts, false, quiet);
+    assert.deepEqual(later.flat().map((w) => w.rkey), keys);
+  });
+
+  it('finds the posts already in the account by their record key', async () => {
+    resetTidClock();
+    const first: { rkey: string; text: string }[][] = [];
+    await publishRecords(fakeAgent(first), posts, false, quiet);
+    const keyByText = new Map(first.flat().map((w) => [w.text, w.rkey]));
+    // The account holds posts 0 and 2 only.
+    const records = [posts[0], posts[2]].map((post) => ({
+      uri: `at://did:plc:test/app.bsky.feed.post/${keyByText.get(post.text)}`,
+      cid: `cid-${post.originalId}`,
+      value: {},
+    }));
+    const agent = { call: async () => ({ records, cursor: undefined }) } as unknown as Client;
+
+    const found = await findPublishedPosts(agent, 'did:plc:test', posts);
+    assert.deepEqual([...found.keys()].sort(), ['post-0', 'post-2']);
+    assert.equal(found.get('post-2')!.cid, 'cid-post-2');
   });
 });
 

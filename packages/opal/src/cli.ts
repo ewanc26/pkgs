@@ -10,12 +10,14 @@ import { runAccountCommand, signIn } from '@ewanc26/tui/accounts';
 import { CliUsageError, packageVersion, runCli, standardOptions, type CliSpec, type CliValues } from '@ewanc26/tui/cli';
 import { log } from '@ewanc26/tui/log';
 import { interruptHandler, reportProgress, trackCancellation } from '@ewanc26/tui/progress';
+import { reportCancelled, reportFailure, reportOutcome, reportResume } from '@ewanc26/tui/status';
 import { confirm, isNonInteractive } from '@ewanc26/tui/prompt';
 import { startTui } from '@ewanc26/tui/session';
 import { oauth } from './auth.js';
 import { convertData, parseTwitterArchive } from './convert.js';
 import { PLATFORMS } from './offerings.js';
-import { logToolkitUse, publishRecords } from './publisher.js';
+import { findPublishedPosts, logToolkitUse, publishRecords } from './publisher.js';
+import { restartArgv, selfCommand } from './restart.js';
 import type { Platform } from './types.js';
 import { runWizard } from './wizard.js';
 
@@ -102,11 +104,21 @@ async function main({ values }: { values: CliValues }): Promise<void> {
     }
   }
 
+  // A real publish, resumed after a restart, skips posts already in the account.
+  let alreadyPublished = new Map<string, { uri: string; cid: string }>();
+  if (account && !dryRun) {
+    alreadyPublished = await findPublishedPosts(account.client, account.did as `did:${string}:${string}`, result.posts);
+    if (alreadyPublished.size > 0) log.info(`${alreadyPublished.size} post(s) are already published; skipping them.`);
+    // If the terminal restarts mid-publish, this brings the same publish back.
+    reportResume(restartArgv(process.argv.slice(2), selfCommand(process.argv[1], process.execPath)));
+  }
+
   log.section(dryRun ? 'Preview' : 'Publishing');
   const cancellation = trackCancellation();
   const progress = reportProgress('Publishing', cancellation.isCancelled);
   try {
     const outcome = await publishRecords(account?.client ?? (null as never), result.posts, dryRun, {
+      alreadyPublished,
       onProgress: (p) => {
         progress.update(p.recordsProcessed, p.totalRecords);
         if (p.waiting) progress.onWait(p.waiting);
@@ -126,6 +138,9 @@ async function main({ values }: { values: CliValues }): Promise<void> {
     else log.success(`Published ${outcome.successCount} post(s).`);
     if (outcome.errorCount > 0) log.warn(`${outcome.errorCount} post(s) failed.`);
     if (outcome.cancelled) log.warn('Stopped before every post was published.');
+    if (outcome.cancelled) reportCancelled(`Stopped after ${outcome.successCount} post(s)`);
+    else if (outcome.errorCount > 0) reportFailure(`${outcome.errorCount} post(s) failed`);
+    else reportOutcome(dryRun ? `Preview: ${outcome.successCount} post(s)` : `Published ${outcome.successCount} post(s)`);
     if (account && !dryRun && !outcome.cancelled && outcome.successCount > 0) {
       await logToolkitUse(account.client, outcome.successCount).catch((err: Error) =>
         log.warn(`Failed to log toolkit usage: ${err.message}`),
