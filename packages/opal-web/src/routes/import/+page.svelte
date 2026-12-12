@@ -7,6 +7,7 @@
 	import { PLATFORMS, type Platform, type ConvertResult, type PublishProgress } from '@ewanc26/opal';
 	import { initOAuth, signInWithOAuth } from '#lib/core/oauth.js';
 	import { parseExport, runImport } from '#lib/core/import.js';
+	import { loadCheckpoint, saveCheckpoint, type PublishedRef } from '#lib/core/checkpoint.js';
 	import { ArrowLeft, ExternalLink } from '@lucide/svelte';
 	import {
 		CliNote,
@@ -159,6 +160,14 @@
 		goTo(4);
 
 		const postsToImport = convertResult.posts.filter((_, i) => selectedPosts.has(i));
+		const did = agent.assertDid ?? '';
+
+		// A real run resumes from its checkpoint, and saves each batch it publishes.
+		// A dry run publishes nothing, so it neither reads nor writes one.
+		const published = new Map<string, PublishedRef>(dryRun ? [] : loadCheckpoint(did, postsToImport));
+		if (published.size > 0) {
+			addLog('info', `Resuming: ${published.size.toLocaleString()} post(s) were already published by an earlier run.`);
+		}
 
 		try {
 			result = await runImport(
@@ -170,6 +179,13 @@
 					onProgress: (p) => { progress = p; },
 					isCancelled: () => cancelled,
 					retryNow: retry.consume,
+					alreadyPublished: published,
+					onPublished: (batch) => {
+						for (const { originalId, uri, cid } of batch) published.set(originalId, { uri, cid });
+						if (!dryRun && !saveCheckpoint(did, postsToImport, published)) {
+							addLog('warn', 'Could not save progress in this browser. A reload will start this import again.');
+						}
+					},
 				},
 			);
 

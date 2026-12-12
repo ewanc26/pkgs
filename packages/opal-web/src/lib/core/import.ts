@@ -19,6 +19,10 @@ export interface ImportCallbacks {
   isCancelled: () => boolean;
   /** Polled during a quota wait; true once ends it and retries. */
   retryNow: () => boolean;
+  /** Posts an earlier run already published, so this run skips them. */
+  alreadyPublished?: ReadonlyMap<string, { uri: string; cid: string }>;
+  /** Called after each batch that publishes, so progress can be checkpointed. */
+  onPublished?: (published: { originalId: string; uri: string; cid: string }[]) => void;
 }
 
 /**
@@ -44,7 +48,7 @@ export async function runImport(
   agent: Client,
   posts: MicroblogPost[],
   dryRun: boolean,
-  { onLog, onProgress, isCancelled, retryNow }: ImportCallbacks,
+  { onLog, onProgress, isCancelled, retryNow, alreadyPublished, onPublished }: ImportCallbacks,
 ): Promise<ImportResult> {
   onLog('info', `Publishing ${posts.length.toLocaleString()} posts to ATProto…`);
 
@@ -53,11 +57,16 @@ export async function runImport(
     onLog,
     isCancelled,
     retryNow,
+    alreadyPublished,
+    onPublished,
   });
 
-  if (!dryRun && !res.cancelled && res.successCount > 0) {
+  // Toolkit usage counts only the posts this run published, not resumed ones.
+  const resumed = posts.filter((post) => alreadyPublished?.has(post.originalId)).length;
+  const publishedNow = res.successCount - resumed;
+  if (!dryRun && !res.cancelled && publishedNow > 0) {
     try {
-      await logToolkitUse(agent, res.successCount);
+      await logToolkitUse(agent, publishedNow);
     } catch (err) {
       onLog('warn', `Failed to log toolkit usage: ${(err as Error).message}`);
     }

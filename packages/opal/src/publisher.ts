@@ -42,6 +42,13 @@ export interface PublisherCallbacks {
   isCancelled: () => boolean;
   /** Polled during a quota wait; return true once to end the wait and retry. */
   retryNow?: () => boolean;
+  /**
+   * Posts already published by an earlier run, keyed by originalId. They are
+   * skipped, and their URIs and CIDs are used to resolve thread references.
+   */
+  alreadyPublished?: ReadonlyMap<string, { uri: string; cid: string }>;
+  /** Called after each batch that published posts, so a run can be resumed. */
+  onPublished?: (published: { originalId: string; uri: string; cid: string }[]) => void;
 }
 
 function cancellableSleep(ms: number, isCancelled: () => boolean): Promise<void> {
@@ -194,6 +201,13 @@ export async function publishRecords(
 
   // Track all published posts so thread continuations can reference them
   const publishedMap = new Map<string, { uri: string; cid: string }>();
+  const alreadyPublished = callbacks.alreadyPublished ?? new Map();
+  for (const [originalId, ref] of alreadyPublished) publishedMap.set(originalId, ref);
+  successCount = posts.filter((post) => alreadyPublished.has(post.originalId)).length;
+
+  // Record keys come from each post's timestamp, in input order, so a resumed
+  // run gets the same key for every post as the run that first wrote it.
+  const rkeys = posts.map((post) => generateTID(post.createdAt));
 
   onLog('info', `Publishing ${total.toLocaleString()} posts to ATProto…`);
 
@@ -242,13 +256,15 @@ export async function publishRecords(
       // opal-internal: targets not yet in publishedMap are deferred to the next
       // batch so the parent's URI+CID is available.
       const batch: { post: MicroblogPost; rkey: string; record: Record<string, unknown> }[] = [];
+      while (i < total && alreadyPublished.has(posts[i].originalId)) i++;
       const batchStart = i;
       while (i < total && batch.length < batchLimit && dependenciesMet(posts[i], publishedMap)) {
         const post = posts[i];
-        const rkey = generateTID(post.createdAt);
+        const rkey = rkeys[i];
         const record = toPostRecord(post, publishedMap);
         batch.push({ post, rkey, record });
         i++;
+        while (i < total && alreadyPublished.has(posts[i].originalId)) i++;
       }
 
       // Edge case: a post's dependency isn't met (shouldn't happen with correct
@@ -256,7 +272,7 @@ export async function publishRecords(
       // first.
       if (batch.length === 0 && i < total) {
         const post = posts[i];
-        const rkey = generateTID(post.createdAt);
+        const rkey = rkeys[i];
         const record = toPostRecord(post, publishedMap);
         batch.push({ post, rkey, record });
         i++;
@@ -321,12 +337,15 @@ export async function publishRecords(
 
         // Extract results and build publishedMap for thread reference resolution
         const results = response.results ?? [];
+        const publishedInBatch: { originalId: string; uri: string; cid: string }[] = [];
         for (let j = 0; j < Math.min(results.length, batch.length); j++) {
           const result = results[j] as { uri?: string; cid?: string } | undefined;
           if (result?.uri && result?.cid) {
             publishedMap.set(batch[j].post.originalId, { uri: result.uri, cid: result.cid });
+            publishedInBatch.push({ originalId: batch[j].post.originalId, uri: result.uri, cid: result.cid });
           }
         }
+        if (publishedInBatch.length) callbacks.onPublished?.(publishedInBatch);
 
         const batchSuccessCount = results.length;
         successCount += batchSuccessCount;
