@@ -19,6 +19,19 @@ export function parseSpotifyJsonContent(records: SpotifyRecord[]): SpotifyRecord
 }
 
 /**
+ * When a Spotify play started. Spotify's `ts` is when the play ended (its
+ * "stream ended" time, in UTC), and `ms_played` is how long it lasted, so the
+ * start is `ts` minus `ms_played`. A missing, non-numeric or non-positive
+ * `ms_played` leaves `ts` as the start: a zero-length play starts when it ends.
+ */
+export function spotifyPlayStart(ts: string, msPlayed: number): string {
+  const endIso = canonicalizeTimestamp(ts);
+  const endMs = Date.parse(endIso);
+  if (!Number.isFinite(endMs) || !Number.isFinite(msPlayed) || msPlayed <= 0) return endIso;
+  return canonicalizeTimestamp(new Date(endMs - msPlayed).toISOString());
+}
+
+/**
  * Convert a Spotify record to an ATProto play record.
  *
  * @param clientAgent  The `submissionClientAgent` string for this runtime.
@@ -37,10 +50,11 @@ export function convertSpotifyToPlayRecord(r: SpotifyRecord, clientAgent: string
     // Left off when unknown rather than filled with a placeholder, so
     // MusicBrainz enrichment can still see it as a gap to fill.
     ...(artistName ? { artists: [{ artistName: normalizeName(artistName) }] } : {}),
-    // Spotify timestamps arrive as ISO 8601 without milliseconds; canonicalise
-    // so they collide with millisecond-bearing copies of the same instant and
-    // publish byte-identical timestamps (Bug 1).
-    playedTime: canonicalizeTimestamp(r.ts),
+    // `playedTime` is the datetime playback began (the lexicon's definition),
+    // but Spotify's `ts` is when it ended, so the start is derived from
+    // `ms_played`. Canonicalised so copies of the same instant from other
+    // clients collide and publish byte-identical timestamps (Bug 1).
+    playedTime: spotifyPlayStart(r.ts, r.ms_played),
     submissionClientAgent: clientAgent,
     musicServiceUri: 'https://open.spotify.com/',
   };

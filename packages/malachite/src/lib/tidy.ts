@@ -17,6 +17,10 @@
  * - album-names: retitle albums to MusicBrainz's title for their release MBID
  *            ("Лiрика" with a Latin "i" → "Лірика"), so one album isn't split
  *            across spellings. Only spellings of the same title are changed.
+ * - play-start: move Spotify plays from the time they ended (what Spotify
+ *            exports as `ts`) to the time they started, `ms_played` earlier.
+ *            Needs the Spotify export, since `ms_played` isn't kept in Teal.
+ *            Opt-in: it is not in the default fields.
  *
  * The plan is built read-only; {@link applyTidyPlan} then writes it back.
  */
@@ -40,12 +44,15 @@ import {
   canonicalizeReleaseTitles,
   MusicBrainzReleaseResolver,
   type MusicBrainzRecordingReleases,
+  canonicalizeTimestamp,
   normalizeString,
   releaseTitleSkeleton,
   type RecordingReleasesEvent,
   type ReleaseTitleEvent,
   type RecordingLookupClient,
   type RecordingLookupEvent,
+  type SpotifyRecord,
+  spotifyPlayStart,
   stripReleaseSuffix,
 } from '@ewanc26/croft-click-core';
 import type { PlayRecord } from '../types.js';
@@ -55,10 +62,16 @@ import { writePlanFile } from './plan-file.js';
 import * as fs from 'node:fs';
 import * as readline from 'node:readline';
 
-export const TIDY_FIELDS = ['artists', 'albums', 'mbids', 'album-fill', 'album-context', 'album-names'] as const;
+export const TIDY_FIELDS = ['artists', 'albums', 'mbids', 'album-fill', 'album-context', 'album-names', 'play-start'] as const;
 export type TidyField = (typeof TIDY_FIELDS)[number];
 
-type ChangedField = 'artists' | 'releaseName' | 'recordingMbId' | 'releaseMbId';
+/** Fields tidy runs unless told otherwise. play-start is opt-in: it needs a Spotify export. */
+const DEFAULT_TIDY_FIELDS = TIDY_FIELDS.filter((field) => field !== 'play-start');
+
+type ChangedField = 'artists' | 'releaseName' | 'recordingMbId' | 'releaseMbId' | 'playedTime';
+
+/** The service a Spotify import stamps on each play (`musicServiceUri`). */
+export const SPOTIFY_SERVICE_URI = 'https://open.spotify.com/';
 
 export interface TidyRecord {
   uri: string;
@@ -95,11 +108,30 @@ export interface TidyPlan {
   albumsFixedFromSessions: number;
   /** Plays retitled to MusicBrainz's album title. */
   albumTitlesRenamed: number;
+  /** Present when play-start ran with a Spotify export. */
+  playStarts?: PlayStartSummary;
   unavailable: number;
+}
+
+/** What the play-start step found, beyond the changes it planned. */
+export interface PlayStartSummary {
+  /** Spotify plays moved to their start time. */
+  restored: number;
+  /** Spotify plays whose export rows give more than one start for them. */
+  ambiguous: number;
+  /** Spotify plays with no export row at their stored time (other exports, or nothing to match). */
+  unmatched: number;
+  /** Spotify plays already moved: an export row starts at their stored time. */
+  alreadyRestored: number;
 }
 
 export interface TidyOptions {
   fields: ReadonlySet<TidyField>;
+  /**
+   * The rows of a Spotify extended streaming history export, for play-start.
+   * `ms_played` is only in the export, so this is needed for that field.
+   */
+  playStarts?: SpotifyRecord[];
   /**
    * Also update records whose only change would be an added or corrected
    * artist MBID. Off by default: it costs a write per record for a field the
@@ -128,7 +160,7 @@ export interface TidyOptions {
 
 /** Parse `--tidy-fields artists,albums` (default: every field). */
 export function parseTidyFields(value: string | undefined): Set<TidyField> {
-  if (!value?.trim()) return new Set(TIDY_FIELDS);
+  if (!value?.trim()) return new Set(DEFAULT_TIDY_FIELDS);
   const fields = new Set<TidyField>();
   for (const raw of value.split(',')) {
     const field = raw.trim().toLowerCase();
@@ -149,6 +181,7 @@ function changedFields(before: PlayRecord, after: PlayRecord): ChangedField[] {
   if (before.releaseName !== after.releaseName) fields.push('releaseName');
   if (before.recordingMbId !== after.recordingMbId) fields.push('recordingMbId');
   if (before.releaseMbId !== after.releaseMbId) fields.push('releaseMbId');
+  if (before.playedTime !== after.playedTime) fields.push('playedTime');
   return fields;
 }
 
@@ -394,8 +427,75 @@ function sessionContext(values: PlayRecord[]) {
 }
 
 /** Work out every change tidy would make, without writing anything. */
+/**
+ * Move Spotify plays from their end time to their start time
+ * ({@link spotifyPlayStart}), using only the export and the stored times. The
+ * record's rkey plays no part, so the order plays were published in doesn't matter.
+ *
+ * A play is still at its end if an export row ends at its stored time, and
+ * already moved if an export row starts there. Anything else is left alone:
+ * - both, or export rows that give different starts: ambiguous;
+ * - neither: not in this export;
+ * - a zero-length play, which starts when it ends: nothing to move.
+ * Checking for "already moved" first means a rerun can't move a play twice.
+ */
+export function restorePlayStarts(
+  records: TidyRecord[],
+  exportRows: SpotifyRecord[],
+): { values: PlayRecord[]; summary: PlayStartSummary } {
+  const byEnd = new Map<string, SpotifyRecord[]>();
+  const byStart = new Map<string, SpotifyRecord[]>();
+  const add = (index: Map<string, SpotifyRecord[]>, key: string, row: SpotifyRecord) => {
+    const group = index.get(key);
+    if (group) group.push(row);
+    else index.set(key, [row]);
+  };
+  for (const row of exportRows) {
+    if (!row.master_metadata_track_name) continue;
+    const track = normalizeString(row.master_metadata_track_name);
+    add(byEnd, `${canonicalizeTimestamp(row.ts)}|${track}`, row);
+    add(byStart, `${spotifyPlayStart(row.ts, row.ms_played)}|${track}`, row);
+  }
+
+  const summary: PlayStartSummary = { restored: 0, ambiguous: 0, unmatched: 0, alreadyRestored: 0 };
+  const values = records.map(({ value }) => {
+    if (value.musicServiceUri !== SPOTIFY_SERVICE_URI) return value;
+    const stored = canonicalizeTimestamp(value.playedTime);
+    const key = `${stored}|${normalizeString(value.trackName)}`;
+    const atEnd = byEnd.get(key) ?? [];
+    const atStart = byStart.get(key) ?? [];
+
+    const starts = new Set(atEnd.map((row) => spotifyPlayStart(row.ts, row.ms_played)));
+    if (starts.size === 1 && starts.has(stored)) return value;
+
+    if (atStart.length > 0) {
+      if (atEnd.length > 0) summary.ambiguous++;
+      else summary.alreadyRestored++;
+      return value;
+    }
+    if (atEnd.length === 0) {
+      summary.unmatched++;
+      return value;
+    }
+    if (starts.size > 1) {
+      summary.ambiguous++;
+      return value;
+    }
+    summary.restored++;
+    return { ...value, playedTime: [...starts][0]! };
+  });
+  return { values, summary };
+}
+
 export async function buildTidyPlan(records: TidyRecord[], opts: TidyOptions): Promise<TidyPlan> {
   let values = records.map((record) => record.value);
+  let playStarts: PlayStartSummary | undefined;
+  // First, so the album steps that group plays by time see the corrected start times.
+  if (opts.fields.has('play-start') && opts.playStarts) {
+    const result = restorePlayStarts(records, opts.playStarts);
+    values = result.values;
+    playStarts = result.summary;
+  }
   let artistSpellings = 0;
   let artistsResolved = 0;
   let unavailable = 0;
@@ -539,7 +639,7 @@ export async function buildTidyPlan(records: TidyRecord[], opts: TidyOptions): P
     unavailable += result.unavailable;
   }
 
-  const counts: Record<ChangedField, number> = { artists: 0, releaseName: 0, recordingMbId: 0, releaseMbId: 0 };
+  const counts: Record<ChangedField, number> = { artists: 0, releaseName: 0, recordingMbId: 0, releaseMbId: 0, playedTime: 0 };
   const changes: TidyChange[] = [];
   let artistMbidOnlySkipped = 0;
   records.forEach((record, i) => {
@@ -569,6 +669,7 @@ export async function buildTidyPlan(records: TidyRecord[], opts: TidyOptions): P
     albumsFilledFromMusicBrainz,
     albumsFixedFromSessions,
     albumTitlesRenamed,
+    playStarts,
     unavailable,
   };
 }
@@ -595,6 +696,13 @@ export function displayTidyPlan(plan: TidyPlan, dryRun = true): void {
   }
   log.info(`  recording MBIDs:     ${formatLocaleNumber(plan.counts.recordingMbId)}`);
   log.info(`  release MBIDs (art): ${formatLocaleNumber(plan.counts.releaseMbId)}`);
+  if (plan.playStarts) {
+    const ps = plan.playStarts;
+    log.info(`  play start times:    ${formatLocaleNumber(plan.counts.playedTime)}`);
+    if (ps.alreadyRestored > 0) log.info(`    already moved to their start (left alone): ${formatLocaleNumber(ps.alreadyRestored)}`);
+    if (ps.unmatched > 0) log.info(`    Spotify plays not in this export (left alone): ${formatLocaleNumber(ps.unmatched)}`);
+    if (ps.ambiguous > 0) log.warn(`    ${formatLocaleNumber(ps.ambiguous)} play(s) match export rows that disagree, or match both an end and a start (left alone)`);
+  }
   if (plan.artistSpellings > 0) {
     log.info(`Artist spellings resolved on MusicBrainz: ${formatLocaleNumber(plan.artistsResolved)} of ${formatLocaleNumber(plan.artistSpellings)}`);
   }

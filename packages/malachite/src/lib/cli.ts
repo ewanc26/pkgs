@@ -46,7 +46,7 @@ import { startTui, stopTui, exit } from '../utils/tui.js';
 import { fileLink, percentOf, reportCancelled, reportOutcome, reportResume, reportWorking } from '@ewanc26/tui/status';
 import { fetchExistingRecords, fetchAllRecords, filterNewRecords, displaySyncStats, deduplicateInputRecords, analyzeDuplicates, displayDedupPlan, writeDedupPlan, removeDuplicateRecords, createRecordKey } from './sync.js';
 import { analyzeLegacyRecords, displayPolishPlan, migrateLegacyRecords, writePolishPlan } from './polish.js';
-import { applyTidyPlan, buildTidyPlan, displayTidyPlan, fillMissingArtistsWith, parseTidyFields, readTidyPlanFile, splitPendingTidyChanges, writeTidyPlan, type TidyChange } from './tidy.js';
+import { applyTidyPlan, buildTidyPlan, displayTidyPlan, fillMissingArtistsWith, parseTidyFields, readTidyPlanFile, splitPendingTidyChanges, writeTidyPlan, type TidyChange, type TidyField } from './tidy.js';
 import { analyzeArtistNames, displayCleanupPlan, applyArtistCleanup, writeCleanupBackup } from './cleanup.js';
 import { ensureRockskyAccess, crossPostToRocksky, analyzeRockskyDuplicates } from './rocksky.js';
 import { LogLevel, log } from '../utils/logger.js';
@@ -122,7 +122,8 @@ export const spec: CliSpec = {
     { name: 'enrich', type: 'boolean', group: APPLE, description: 'Look missing artists up on MusicBrainz (one a second, so slow for big imports)' },
     { name: 'apple-storefront', type: 'string', value: 'codes', group: APPLE, description: 'Apple storefronts to search with --enrich, e.g. "ru,am" (default: the countries in --apple-daily-tracks, most-played first, else US)' },
     { name: 'apple-artist-overrides', type: 'string', value: 'file', group: APPLE, description: 'JSON list of artists for Apple plays nothing else attributes: [{"title", "album"?, "artist"}]' },
-    { name: 'tidy-fields', type: 'string', value: 'list', group: DELETE, description: 'Fixes tidy plans, comma-separated (default: artists,albums,mbids,album-fill,album-context,album-names)' },
+    { name: 'tidy-fields', type: 'string', value: 'list', group: DELETE, description: 'Fixes tidy plans, comma-separated (default: artists,albums,mbids,album-fill,album-context,album-names; play-start is opt-in)' },
+    { name: 'spotify-export', type: 'string', value: 'path', group: DELETE, description: 'With tidy: a Spotify extended streaming history export (file or folder). Moves Spotify plays from the time they ended to the time they started, using ms_played. On its own it runs only play-start' },
     { name: 'tidy-artist-mbids', type: 'boolean', group: DELETE, description: 'With tidy, also update records whose only change would be an added artist MBID (off by default: a write per record for a field sites rarely show)' },
     { name: 'apply-plan', type: 'string', value: 'file', group: DELETE, description: 'With tidy: write a plan saved by an earlier run (its tidy-plan-*.jsonl file) instead of planning again. Records already updated are skipped, so after a stop run the same command again' },
     { name: 'fill-artists', type: 'boolean', group: DELETE, description: 'With tidy, look up artists for records that have none (MusicBrainz, one request a second, as --enrich does on import)' },
@@ -163,6 +164,7 @@ export const spec: CliSpec = {
     { note: 'Remove duplicates (shows the plan first)', command: 'malachite -m deduplicate' },
     { note: 'Fix artist names YouTube left as "- Topic"', command: 'malachite -m cleanup' },
     { note: 'Preview metadata fixes for records already in Teal', command: 'malachite -m tidy --dry-run' },
+    { note: 'Preview moving Spotify plays to their start times (needs the export)', command: 'malachite -m tidy --spotify-export spotify-export/ --dry-run' },
     { note: 'Apply a tidy plan saved by an earlier run, without planning again', command: 'malachite -m tidy --apply-plan <tidy-plan.jsonl>' },
     { note: 'Also catch duplicates whose artist is spelled differently', command: 'malachite -m deduplicate --canonical-artists --dry-run' },
   ],
@@ -208,6 +210,9 @@ export function toArgs(values: CliValues): CommandLineArgs {
   if (str('apply-plan') && mode && mode.toLowerCase() !== 'tidy') {
     throw new CliUsageError('--apply-plan only works with -m tidy.');
   }
+  if (str('spotify-export') && mode?.toLowerCase() !== 'tidy') {
+    throw new CliUsageError('--spotify-export only works with -m tidy.');
+  }
   const batch = str('musicbrainz-batch-size');
   if (batch !== undefined && !(Number.isInteger(Number(batch)) && Number(batch) > 0)) {
     throw new CliUsageError('--musicbrainz-batch-size must be a whole number of tracks.');
@@ -237,6 +242,7 @@ export function toArgs(values: CliValues): CommandLineArgs {
     'match-primary-artist': bool('match-primary-artist'),
     'apply-plan': str('apply-plan'),
     'tidy-fields': str('tidy-fields'),
+    'spotify-export': str('spotify-export'),
     'tidy-artist-mbids': bool('tidy-artist-mbids'),
     'fill-artists': bool('fill-artists'),
     'unresolved-apple': unresolvedApple,
@@ -864,8 +870,8 @@ async function main({ values }: { values: CliValues }): Promise<void> {
     if (mode === 'tidy' && args['apply-plan']) {
       client = await authenticate(args.handle);
       log.section('Apply Saved Tidy Plan');
-      if (args['tidy-fields'] || args['fill-artists'] || args['tidy-artist-mbids']) {
-        log.warn('Planning options (--tidy-fields, --fill-artists, --tidy-artist-mbids) are ignored with --apply-plan: the plan is already made.');
+      if (args['tidy-fields'] || args['fill-artists'] || args['tidy-artist-mbids'] || args['spotify-export']) {
+        log.warn('Planning options (--tidy-fields, --fill-artists, --tidy-artist-mbids, --spotify-export) are ignored with --apply-plan: the plan is already made.');
       }
       const changes = await readTidyPlanFile(args['apply-plan'], client.assertDid);
       if (changes.length === 0) {
@@ -911,7 +917,16 @@ async function main({ values }: { values: CliValues }): Promise<void> {
     }
 
     if (mode === 'tidy') {
-      const fields = parseTidyFields(args['tidy-fields']);
+      // --spotify-export on its own runs only play-start: the other fields make
+      // MusicBrainz lookups across the whole library, which the export doesn't need.
+      const fields = args['spotify-export'] && !args['tidy-fields']
+        ? new Set<TidyField>(['play-start'])
+        : parseTidyFields(args['tidy-fields']);
+      if (fields.has('play-start') && !args['spotify-export']) {
+        throw new CliUsageError('--tidy-fields play-start needs --spotify-export <file>: ms_played is only in the Spotify export.');
+      }
+      // Read before signing in, so a bad path fails at once.
+      const playStarts = args['spotify-export'] ? parseSpotifyJson(args['spotify-export']) : undefined;
       // Checked before signing in, so a missing ListenBrainz token fails at once.
       const recordingClient = createRecordingClient(args);
       client = await authenticate(args.handle);
@@ -921,11 +936,15 @@ async function main({ values }: { values: CliValues }): Promise<void> {
       if (args['fill-artists'] && !fields.has('artists')) {
         log.warn('--fill-artists does nothing unless artists is in --tidy-fields.');
       }
+      if (args['spotify-export'] && !fields.has('play-start')) {
+        log.warn('--spotify-export does nothing unless play-start is in --tidy-fields.');
+      }
       // Legacy fm.teal.alpha records are polish's job; tidy only fixes current ones.
       const existing = (await fetchAllRecords(client, cfg))
         .filter(record => record.uri.includes(`/${RECORD_TYPE}/`));
       const plan = await buildTidyPlan(existing, {
         fields,
+        playStarts,
         artistMbidOnly: args['tidy-artist-mbids'] ?? false,
         artistFiller: args['fill-artists']
           ? (values) => fillMissingArtists(values, args, recordingClient, musicBrainzReporter)

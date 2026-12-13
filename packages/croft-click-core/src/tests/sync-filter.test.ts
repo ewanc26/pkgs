@@ -53,7 +53,7 @@ describe("filterNewRecords", () => {
     assert.equal(filterNewRecords([incoming], existingMap(existing)).length, 1);
   });
 
-  it("drops a Spotify end-time record that matches a Last.fm start-time record", () => {
+  it("drops a cross-source record offset by the track length (end-time vs start-time stamps)", () => {
     const lastfm = play({
       domain: "last.fm",
       playedTime: "2024-01-01T10:00:00Z",
