@@ -489,6 +489,15 @@ export function restorePlayStarts(
   return { values, summary };
 }
 
+/**
+ * How many Spotify plays in `records` are still at their end time, by the same
+ * rule the repair uses. A Spotify import calls this before publishing: a
+ * re-import would publish such plays a second time.
+ */
+export function spotifyPlaysStillAtEnd(records: TidyRecord[], exportRows: SpotifyRecord[]): number {
+  return restorePlayStarts(records, exportRows).summary.restored;
+}
+
 /** Work out every change tidy would make, without writing anything. */
 export async function buildTidyPlan(records: TidyRecord[], opts: TidyOptions): Promise<TidyPlan> {
   let values = records.map((record) => record.value);

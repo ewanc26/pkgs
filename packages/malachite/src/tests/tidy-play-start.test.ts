@@ -9,7 +9,7 @@ import {
   type PlayRecord,
   type SpotifyRecord,
 } from '@ewanc26/croft-click-core';
-import { buildTidyPlan, parseTidyFields, restorePlayStarts, SPOTIFY_SERVICE_URI, type TidyRecord } from '../lib/tidy.js';
+import { buildTidyPlan, parseTidyFields, restorePlayStarts, SPOTIFY_SERVICE_URI, spotifyPlaysStillAtEnd, type TidyRecord } from '../lib/tidy.js';
 
 const AGENT = 'malachite-test/0 ( https://example.invalid )';
 const DID = 'did:plc:test';
@@ -188,6 +188,22 @@ describe('tidy play-start and re-importing the export', () => {
     const incoming = convertSpotifyToPlayRecord(row(), AGENT);
     assert.ok(incoming);
     assert.equal(filterNewRecords([incoming], existing).length, 1);
+  });
+});
+
+describe('spotifyPlaysStillAtEnd (the Spotify import check)', () => {
+  it('counts unmoved plays that the export would move', () => {
+    assert.equal(spotifyPlaysStillAtEnd([published('2021-06-15T20:00:00Z')], [row()]), 1);
+  });
+
+  it('counts nothing once the plays are moved', () => {
+    const play = published('2021-06-15T20:00:00Z');
+    const moved = { ...play, value: restorePlayStarts([play], [row()]).values[0]! };
+    assert.equal(spotifyPlaysStillAtEnd([moved], [row()]), 0);
+  });
+
+  it('counts nothing for an export that does not cover the stored plays', () => {
+    assert.equal(spotifyPlaysStillAtEnd([published('2021-06-15T20:00:00Z')], [row({ ts: '2020-01-01T00:00:00Z' })]), 0);
   });
 });
 
