@@ -1,6 +1,7 @@
 /**
  * Web-specific caching for the malachite import wizard.
- * Uses sessionStorage for records cache (per-tab, survives page reload)
+ * Uses sessionStorage for records cache (per-tab, survives page reload),
+ * localStorage for import progress (survives closing the tab),
  * and localStorage for credentials (persists across sessions).
  *
  * All operations are wrapped in try-catch so cache failures never block
@@ -9,29 +10,32 @@
 
 import type { ImportMode } from '#lib/types.js';
 
-// ─── Import state (sessionStorage) ─────────────────────────────────────────
+// ─── Import state (localStorage) ───────────────────────────────────────────
+// Kept in localStorage, not sessionStorage, so an import survives closing the
+// tab (#123). It is keyed to one import by a fingerprint of its files and options.
 
 const KEY_IMPORT_STATE = 'malachite:import-state';
-const KEY_RESUME      = 'malachite:resume';
 
 export interface SavedImportState {
   mode: ImportMode;
   recordsProcessed: number;
   totalRecords: number;
   timestamp: number;
+  /** Identifies the files and options the progress belongs to. See importFingerprint. */
+  fingerprint: string;
 }
 
 export function saveImportState(state: SavedImportState): void {
   try {
-    sessionStorage.setItem(KEY_IMPORT_STATE, JSON.stringify(state));
+    localStorage.setItem(KEY_IMPORT_STATE, JSON.stringify(state));
   } catch {
-    // sessionStorage full or unavailable — silently ignore.
+    // localStorage full or unavailable — silently ignore.
   }
 }
 
 export function loadImportState(): SavedImportState | null {
   try {
-    const raw = sessionStorage.getItem(KEY_IMPORT_STATE);
+    const raw = localStorage.getItem(KEY_IMPORT_STATE);
     if (!raw) return null;
     return JSON.parse(raw) as SavedImportState;
   } catch {
@@ -40,20 +44,31 @@ export function loadImportState(): SavedImportState | null {
 }
 
 export function clearImportState(): void {
-  try { sessionStorage.removeItem(KEY_IMPORT_STATE); } catch { /* ignore */ }
+  try { localStorage.removeItem(KEY_IMPORT_STATE); } catch { /* ignore */ }
 }
 
-/** Resume offset — the number of records already published in a previous session. */
-export function saveResumeOffset(offset: number): void {
-  try { sessionStorage.setItem(KEY_RESUME, String(offset)); } catch { /* ignore */ }
-}
-
-export function loadResumeOffset(): number {
-  try { return Number(sessionStorage.getItem(KEY_RESUME)) || 0; } finally { clearResumeOffset(); }
-}
-
-export function clearResumeOffset(): void {
-  try { sessionStorage.removeItem(KEY_RESUME); } catch { /* ignore */ }
+/**
+ * Identifies one import: its mode, the options that change which records are
+ * imported and in what order, and the files. A resume only applies when the
+ * fingerprint matches, so a different export never skips records.
+ */
+export function importFingerprint(
+  mode: ImportMode,
+  options: { reverseOrder: boolean; songsOnly: boolean },
+  files: File[],
+): string {
+  const parts = [
+    mode,
+    options.reverseOrder ? 'reverse' : 'forward',
+    options.songsOnly ? 'songs' : 'all',
+    ...files.map((f) => `${f.name}:${f.size}:${f.lastModified}`),
+  ].join('|');
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < parts.length; i++) {
+    hash ^= parts.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193) >>> 0;
+  }
+  return `${files.length}:${hash.toString(16)}`;
 }
 
 // ─── Records cache (sessionStorage, 24h TTL) ──────────────────────────────
