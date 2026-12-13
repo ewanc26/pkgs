@@ -121,7 +121,10 @@ export interface PlayStartSummary {
   ambiguous: number;
   /** Spotify plays with no export row at their stored time (other exports, or nothing to match). */
   unmatched: number;
-  /** Spotify plays already moved: an export row starts at their stored time. */
+  /**
+   * Spotify plays probably already moved: an export row starts at their stored
+   * time. Not proof, since the play's own row may be missing from the export.
+   */
   alreadyRestored: number;
 }
 
@@ -426,18 +429,17 @@ function sessionContext(values: PlayRecord[]) {
   };
 }
 
-/** Work out every change tidy would make, without writing anything. */
 /**
  * Move Spotify plays from their end time to their start time
  * ({@link spotifyPlayStart}), using only the export and the stored times. The
  * record's rkey plays no part, so the order plays were published in doesn't matter.
  *
  * A play is still at its end if an export row ends at its stored time, and
- * already moved if an export row starts there. Anything else is left alone:
+ * probably already moved if an export row starts there. Anything else is left alone:
  * - both, or export rows that give different starts: ambiguous;
  * - neither: not in this export;
  * - a zero-length play, which starts when it ends: nothing to move.
- * Checking for "already moved" first means a rerun can't move a play twice.
+ * Checking for "probably already moved" first means a rerun can't move a play twice.
  */
 export function restorePlayStarts(
   records: TidyRecord[],
@@ -487,6 +489,7 @@ export function restorePlayStarts(
   return { values, summary };
 }
 
+/** Work out every change tidy would make, without writing anything. */
 export async function buildTidyPlan(records: TidyRecord[], opts: TidyOptions): Promise<TidyPlan> {
   let values = records.map((record) => record.value);
   let playStarts: PlayStartSummary | undefined;
@@ -699,7 +702,7 @@ export function displayTidyPlan(plan: TidyPlan, dryRun = true): void {
   if (plan.playStarts) {
     const ps = plan.playStarts;
     log.info(`  play start times:    ${formatLocaleNumber(plan.counts.playedTime)}`);
-    if (ps.alreadyRestored > 0) log.info(`    already moved to their start (left alone): ${formatLocaleNumber(ps.alreadyRestored)}`);
+    if (ps.alreadyRestored > 0) log.info(`    probably already moved to their start (left alone): ${formatLocaleNumber(ps.alreadyRestored)}`);
     if (ps.unmatched > 0) log.info(`    Spotify plays not in this export (left alone): ${formatLocaleNumber(ps.unmatched)}`);
     if (ps.ambiguous > 0) log.warn(`    ${formatLocaleNumber(ps.ambiguous)} play(s) match export rows that disagree, or match both an end and a start (left alone)`);
   }

@@ -129,6 +129,14 @@ describe('tidy play-start', () => {
     assert.equal(plan.summary.unmatched, 1);
   });
 
+  it('leaves an unmoved play alone when a back-to-back play starts at its time, counting it as probably moved', () => {
+    // The export has only B (20:00:00 to 20:03:00); A is unmoved at 20:00:00 but its own row is missing.
+    const a = published('2021-06-15T20:00:00Z');
+    const plan = restorePlayStarts([a], [row({ ts: '2021-06-15T20:03:00Z', ms_played: 180000 })]);
+    assert.equal(plan.values[0]!.playedTime, '2021-06-15T20:00:00.000Z');
+    assert.equal(plan.summary.alreadyRestored, 1);
+  });
+
   it('moves every play the same way whatever order they were published in', () => {
     const plays = [
       published('2021-06-15T21:00:00Z', { trackName: 'Other' }),
