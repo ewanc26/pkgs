@@ -11,6 +11,7 @@ import { parseLastFmCsv, convertToPlayRecord, fetchLastFmToTempFile } from '../l
 import * as fs from 'fs';
 import * as path from 'path';
 import { parseSpotifyJson, convertSpotifyToPlayRecord } from '../lib/spotify.js';
+import type { SpotifyRecord } from '../lib/spotify.js';
 import {
   parseAppleMusicCsv,
   parseAppleMusicDailyTracksCsv,
@@ -46,7 +47,7 @@ import { startTui, stopTui, exit } from '../utils/tui.js';
 import { fileLink, percentOf, reportCancelled, reportOutcome, reportResume, reportWorking } from '@ewanc26/tui/status';
 import { fetchExistingRecords, fetchAllRecords, filterNewRecords, displaySyncStats, deduplicateInputRecords, analyzeDuplicates, displayDedupPlan, writeDedupPlan, removeDuplicateRecords, createRecordKey } from './sync.js';
 import { analyzeLegacyRecords, displayPolishPlan, migrateLegacyRecords, writePolishPlan } from './polish.js';
-import { applyTidyPlan, buildTidyPlan, displayTidyPlan, fillMissingArtistsWith, parseTidyFields, readTidyPlanFile, splitPendingTidyChanges, writeTidyPlan, type TidyChange, type TidyField } from './tidy.js';
+import { applyTidyPlan, buildTidyPlan, displayTidyPlan, fillMissingArtistsWith, parseTidyFields, readTidyPlanFile, splitPendingTidyChanges, spotifyPlaysStillAtEnd, writeTidyPlan, type TidyChange, type TidyField } from './tidy.js';
 import { analyzeArtistNames, displayCleanupPlan, applyArtistCleanup, writeCleanupBackup } from './cleanup.js';
 import { ensureRockskyAccess, crossPostToRocksky, analyzeRockskyDuplicates } from './rocksky.js';
 import { LogLevel, log } from '../utils/logger.js';
@@ -1162,6 +1163,9 @@ async function main({ values }: { values: CliValues }): Promise<void> {
 
     log.section('Loading Records');
     let records: PlayRecord[];
+    // Set by a Spotify import, which checks the existing records for plays
+    // still at their end time before publishing (see below).
+    let spotifyExportRows: SpotifyRecord[] | undefined;
     let rawRecordCount: number;
     const isDebug = log.getLevel() <= LogLevel.DEBUG;
     const artistResolver = args['canonical-artists'] ? createArtistResolver(args) : undefined;
@@ -1191,6 +1195,7 @@ async function main({ values }: { values: CliValues }): Promise<void> {
     } else if (mode === 'spotify') {
       log.info('Importing from Spotify export...');
       const spotifyRecords = parseSpotifyJson(args.input!);
+      spotifyExportRows = spotifyRecords;
       rawRecordCount = spotifyRecords.length;
       records = spotifyRecords.map(record => convertSpotifyToPlayRecord(record, cfg, isDebug)).filter((r): r is PlayRecord => r !== null);
     } else if (mode === 'apple') {
@@ -1293,6 +1298,20 @@ async function main({ values }: { values: CliValues }): Promise<void> {
           log.warn(`Removed ${formatLocaleNumber(canonicalDedup.duplicates)} duplicate(s) that only differed in artist spelling`);
         }
         log.blank();
+      }
+
+      if (spotifyExportRows) {
+        if (!carSyncOk) {
+          log.warn('⚠️  Could not read existing records, so Spotify plays still at their end time cannot be checked.');
+        } else {
+          const atEnd = spotifyPlaysStillAtEnd([...existingMap.values()], spotifyExportRows);
+          if (atEnd > 0) {
+            throw new Error(
+              `${atEnd.toLocaleString()} Spotify play(s) in Teal are still stored at their end time, so importing again would publish them a second time. ` +
+              `Move them to their start first: malachite -m tidy --tidy-fields play-start --spotify-export <export>`,
+            );
+          }
+        }
       }
 
       records = filterNewRecords(records, existingMap);
