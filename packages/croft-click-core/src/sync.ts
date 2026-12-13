@@ -255,8 +255,9 @@ export function filterNewRecords(
   const crossMs = opts?.crossSourceWindowMs ?? CROSS_SOURCE_WINDOW_MS;
   const windowIndex = buildWindowIndex(existing);
 
-  // Cross-source tier: the same listen reported by a different service is offset
-  // by about the track length (end- vs start-time stamps), far beyond windowMs.
+  // Cross-source tier: the same listen reported by a different service can sit
+  // far beyond windowMs (for example, an end-time stamp from a service that
+  // reports when a play finished, against a start-time stamp here).
   // Matches are one-to-one so real repeats still get through.
   const byTrack = new Map<string, ExistingRecord[]>();
   if (crossMs > 0) {

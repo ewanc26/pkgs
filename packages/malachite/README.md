@@ -71,6 +71,7 @@ rex.set("resume.trust.malachite", {
     ["--apple-storefront"] = { "keep", values = 1 },
     ["--apple-artist-overrides"] = { "keep", values = 1 },
     ["--tidy-fields"] = { "keep", values = 1 },
+    ["--spotify-export"] = { "keep", values = 1 },
     ["--tidy-artist-mbids"] = "keep",
     ["--musicbrainz-batch-size"] = { "keep", values = 1 },
     ["--recording-lookup"] = { "keep", values = 1 },
@@ -163,6 +164,10 @@ the release title before using a release MBID. It is opt-in because the
 lookups are paced (about one request a second for MusicBrainz), so a large
 library takes a while. Records still without an artist after the lookup are
 left as they are.
+
+Spotify plays already in Teal were published with their end time, because Spotify's export records when each play ended. Teal's `playedTime` is when playback began. To move them to their start times, run `-m tidy --spotify-export <export> --dry-run` (add `-y` only after reviewing the plan). `<export>` is the Spotify extended streaming history file or folder, since the export is the only place `ms_played` is kept. The start is the end time minus `ms_played`. Each play is written back under its existing rkey, so its URI and any likes stay the same. Only plays whose stored time matches an export row are moved. Plays already moved are left alone, and a rerun won't move them twice. `play-start` is opt-in: it isn't in the default `--tidy-fields`. `--spotify-export` on its own runs only `play-start`; pass `--tidy-fields` to combine it with other fields.
+
+Run this before re-importing a Spotify export with the current version. A re-import compares start times, so it wouldn't match plays still stored at their end time, and any play longer than the 60-second dedup window would be published a second time. Afterwards, `-m deduplicate` will catch any copies that other sources already made.
 
 A tidy run that you stop, or cancel at the confirmation, has already saved its plan: the `tidy-plan-….jsonl` file in the logs directory, one line per record with the before and after values. Apply that file without planning again with `-m tidy --apply-plan <file>`. Each record is checked against the repository as it is now: only those still as the plan saw them are written, and any already updated are skipped, so after a stop run the same command again. A plan written for another account is refused, and planning options are ignored.
 
