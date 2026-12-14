@@ -36,6 +36,11 @@ import {
   uploadSparkVideo,
   publishSparkVideoPost,
 } from "./lib/spark-video-publisher.js";
+import {
+  applyCaptionFixes,
+  listSparkPosts,
+  planCaptionFixes,
+} from "./lib/caption-backfill.js";
 import { RateLimitedPublisher } from "./lib/rate-limited-publisher.js";
 import { config, DEFAULT_DAILY_LIMIT, TARGET_CONFIGS } from "./core/config.js";
 import {
@@ -69,10 +74,19 @@ import { com } from '@bsky/sdk/lexicons'
 async function runInteractive(): Promise<void> {
   const choice = await select("Jasper: what would you like to do?", [
     { value: "import", label: "Import an Instagram export" },
+    { value: "fix-captions", label: "Add missing captions to Spark posts" },
     { value: "login", label: "Sign in" },
     { value: "accounts", label: "List signed-in accounts" },
     { value: "logout", label: "Sign out" },
   ]);
+  if (choice === "fix-captions") {
+    const input = await inputPath("Instagram export the posts came from, a ZIP or folder:", {
+      validate: (answer) => (answer && fs.existsSync(path.resolve(answer)) ? null : "Enter a file or folder that exists"),
+    });
+    const outcome = await chooseOutcome("Spark", { file: false });
+    await runFixCaptions({ input, dryRun: outcome === "preview", yes: false });
+    return;
+  }
   if (choice !== "import") {
     await runAccountCommand(oauth, spec.name, { [choice]: true });
     return;
@@ -707,6 +721,45 @@ async function runImport(options: {
   }
 }
 
+/**
+ * Add captions to Spark posts published without one (Jasper 0.9.5 and
+ * earlier dropped single-photo captions), taking them from the export.
+ */
+async function runFixCaptions(options: {
+  input: string;
+  dryRun: boolean;
+  yes: boolean;
+  handle?: string;
+}): Promise<void> {
+  log.section("Adding missing captions to Spark posts");
+  const posts = await parseExport(path.resolve(options.input));
+  const account = await signIn(oauth, spec.name, options.handle);
+
+  log.progress("Reading your Spark posts...");
+  const published = await listSparkPosts(account.client);
+  const fixes = planCaptionFixes(published, posts);
+  log.success(`${fixes.length} of ${published.length} Spark post(s) are missing a caption the export has`);
+  if (fixes.length === 0) return reportOutcome("No captions to add");
+
+  for (const fix of fixes.slice(0, 10)) {
+    const text = String((fix.value.caption as { text: string }).text);
+    log.raw(`  ${fix.createdAt}: ${text.replace(/\s+/g, " ").substring(0, 50)}`);
+  }
+  if (fixes.length > 10) log.raw(`  ...and ${fixes.length - 10} more`);
+  log.blank();
+
+  if (options.dryRun) return reportOutcome(`Preview: ${fixes.length} caption(s) to add`);
+  if (!options.yes && !(await confirm(`Add ${fixes.length} caption(s)?`, false, "--yes"))) {
+    return reportCancelled("No captions added");
+  }
+
+  const publisher = new RateLimitedPublisher(account.client);
+  const done = await applyCaptionFixes(publisher.getClient(), fixes, (n) =>
+    log.progress(`Updated ${n}/${fixes.length}`),
+  );
+  reportOutcome(`Added ${done} caption(s)`);
+}
+
 async function main({ values }: { values: CliValues }): Promise<void> {
   if (await runAccountCommand(oauth, spec.name, values)) return;
 
@@ -738,6 +791,11 @@ async function main({ values }: { values: CliValues }): Promise<void> {
     limit: countFlag(values, "limit"),
     alt: typeof values.alt === "string" ? values.alt : undefined,
   };
+
+  if (values["fix-captions"]) {
+    if (!input) throw new CliUsageError("--fix-captions needs the export the posts came from: -i <export>.");
+    return runFixCaptions({ input, dryRun: common.dryRun, yes: common.yes, handle: common.handle });
+  }
 
   if (values.resume && !input) {
     const states = await listImportStates();

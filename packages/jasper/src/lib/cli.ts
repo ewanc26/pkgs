@@ -23,6 +23,7 @@ export const spec: CliSpec = {
     { name: "limit", type: "string", value: "n", description: "Import at most n posts" },
     { name: "reverse", type: "boolean", description: "Newest posts first (default oldest first)" },
     { name: "alt", type: "string", value: "text", description: "Alt text for every photo (default: the caption)" },
+    { name: "fix-captions", type: "boolean", description: "Add captions missing from Spark posts already imported (needs -i)" },
     { name: "daily-limit", type: "string", value: "n", group: DAILY, description: "Most posts to import a day (default 100)" },
     { name: "resume", type: "boolean", group: DAILY, description: "Carry on an import that stopped" },
     { name: "session", type: "string", value: "n", group: DAILY, description: "Which import to resume when several are pending (see --list-imports)" },
@@ -35,6 +36,7 @@ export const spec: CliSpec = {
     { note: "Import to Spark", command: "jasper -i instagram-export.zip --target spark" },
     { note: "Preview the first 50 posts", command: "jasper -i instagram-export.zip --limit 50 --dry-run" },
     { note: "Sign in once (opens your browser)", command: "jasper --login --handle you.bsky.social" },
+    { note: "Add captions older versions left off Spark posts", command: "jasper -i instagram-export.zip --fix-captions" },
     { note: "Carry on tomorrow", command: "jasper --resume" },
   ],
   notes: [
