@@ -15,7 +15,6 @@ import {
   ImportState,
   updateImportState,
   completeImport,
-  getResumeStartIndex,
 } from '../utils/import-state.js';
 
 /** Consecutive 429 responses tolerated before the import stops (#192). */
@@ -241,10 +240,15 @@ export async function publishRecordsWithApplyWrites(
   let errorCount = 0;
   const startTime = Date.now();
 
-  // Resume support
-  let startIndex = importState ? getResumeStartIndex(importState) : 0;
-  if (importState && startIndex > 0) {
-    log.info(`Resuming from record ${startIndex + 1} (${(startIndex / totalRecords * 100).toFixed(1)}% complete)`);
+  // Resume is handled before publishing: the existing-records filter only queues
+  // records missing from Teal, and rkeys are deterministic, so a restart safely
+  // re-sends nothing. We never slice by a saved index (that double-skipped when
+  // the filtered list shrank, #283).
+  if (importState && importState.processedRecords > 0) {
+    log.info(
+      `Resuming: ${importState.processedRecords.toLocaleString()} record(s) were published earlier in this import; ` +
+      `the remaining ${formatLocaleNumber(totalRecords)} missing record(s) will be checked and published.`
+    );
     log.blank();
   }
 
@@ -252,7 +256,7 @@ export async function publishRecordsWithApplyWrites(
   // the same rkeys as the attempt that may already be on the PDS (#190).
   const rkeys = deterministicRkeys(records.map((record) => record.playedTime));
 
-  let i = startIndex;
+  let i = 0;
   let batchCounter = 0;
   let consecutiveRateLimits = 0;
   const showProgress = () => getTui()?.progress({ label: 'Importing', done: i, total: totalRecords });
@@ -374,7 +378,7 @@ export async function publishRecordsWithApplyWrites(
 
       // Save state
       if (importState) {
-        updateImportState(importState, i + batch.length - 1, batchSuccessCount, 0);
+        updateImportState(importState, batchSuccessCount, 0);
       }
 
       // Update rate limiter from response headers
@@ -496,7 +500,7 @@ export async function publishRecordsWithApplyWrites(
         successCount += batch.length;
         log.info(`↪️  Batch ${batchCounter}: ${batch.length} records already on the PDS, skipping`);
         if (importState) {
-          updateImportState(importState, i + batch.length - 1, batch.length, 0);
+          updateImportState(importState, batch.length, 0);
         }
         i += batch.length;
         showProgress();
@@ -528,8 +532,11 @@ export async function publishRecordsWithApplyWrites(
           log.debug(`   ... and ${batch.length - sampleSize} more records failed`);
         }
 
+        // Record the failure for visibility, but do NOT advance the resume
+        // point past it. The next run's existing-records filter will re-queue
+        // these records because they were never written to the PDS (#283).
         if (importState) {
-          updateImportState(importState, i + batch.length - 1, 0, batch.length);
+          updateImportState(importState, 0, batch.length);
         }
         
         i += batch.length;
@@ -571,8 +578,10 @@ export async function publishRecordsWithApplyWrites(
 
   getTui()?.progress(null);
 
-  // Complete
-  if (importState) {
+  // Complete only when everything in this run succeeded. Failed batches are
+  // left uncompleted so the next run re-queues the missing records and retries
+  // them (#283).
+  if (importState && errorCount === 0) {
     completeImport(importState);
   }
 
