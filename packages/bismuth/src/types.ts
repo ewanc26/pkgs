@@ -78,6 +78,25 @@ export interface MathBlock {
   latex: string
 }
 
+export interface TableCell {
+  plaintext: string
+  facets?: Facet[]
+}
+
+export interface TableRow {
+  cells: TableCell[]
+}
+
+/** pub.leaflet.blocks.table (lexicons/src/blocks.ts in hyperlink-academy/leaflet). */
+export interface TableBlock {
+  $type: 'pub.leaflet.blocks.table'
+  rows: TableRow[]
+  headerRow?: boolean
+  style?: 'default' | 'striped'
+  borders?: boolean
+  columnAlignments?: Array<'left' | 'center' | 'right'>
+}
+
 export interface ButtonBlock {
   $type: 'pub.leaflet.blocks.button'
   text: string
@@ -351,6 +370,7 @@ export type AnyBlock =
   | HorizontalRuleBlock
   | ImageBlock
   | MathBlock
+  | TableBlock
   | ButtonBlock
   | BskyPostBlock
   | IframeBlock

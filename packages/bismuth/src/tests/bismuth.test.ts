@@ -727,3 +727,49 @@ describe('plcDirectoryUrl', () => {
     assert.equal(plcDirectoryUrl({ ATPROTO_PLC_URL: 'https://plc.atmosbox.test/' }), 'https://plc.atmosbox.test')
   })
 })
+
+describe('pub.leaflet.blocks.table', () => {
+  const cell = (plaintext: string) => ({ plaintext })
+
+  it('renders a header row, alignment row and body rows', () => {
+    const r = blockToMarkdown({
+      $type: 'pub.leaflet.blocks.table',
+      headerRow: true,
+      columnAlignments: ['left', 'center', 'right'],
+      rows: [
+        { cells: [cell('Who'), cell('Likes'), cell('Count')] },
+        { cells: [cell('Jared'), cell('music'), cell('3')] },
+      ],
+    } as any)
+    assert.equal(
+      r.markdown,
+      '| Who | Likes | Count |\n| --- | :---: | ---: |\n| Jared | music | 3 |',
+    )
+  })
+
+  it('adds a blank header when headerRow is not set', () => {
+    const r = blockToMarkdown({
+      $type: 'pub.leaflet.blocks.table',
+      rows: [{ cells: [cell('a'), cell('b')] }],
+    } as any)
+    assert.equal(r.markdown, '|  |  |\n| --- | --- |\n| a | b |')
+  })
+
+  it('escapes pipes and turns line breaks into <br>', () => {
+    const r = blockToMarkdown({
+      $type: 'pub.leaflet.blocks.table',
+      headerRow: true,
+      rows: [{ cells: [cell('a|b\nc')] }, { cells: [cell('x')] }],
+    } as any)
+    assert.equal(r.markdown.split('\n')[0], '| a\\|b<br>c |')
+  })
+
+  it('pads short rows to the widest row', () => {
+    const r = blockToMarkdown({
+      $type: 'pub.leaflet.blocks.table',
+      headerRow: true,
+      rows: [{ cells: [cell('a'), cell('b')] }, { cells: [cell('c')] }],
+    } as any)
+    assert.equal(r.markdown.split('\n').at(-1), '| c |  |')
+  })
+})
