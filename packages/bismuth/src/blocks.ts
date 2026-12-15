@@ -18,6 +18,8 @@ import type {
   UnorderedListBlock,
   ListItem,
   ListItemContent,
+  TableBlock,
+  Facet,
   // Pckt
   PcktTextBlock,
   PcktHeadingBlock,
@@ -107,6 +109,10 @@ export function blockToMarkdown(block: AnyBlock): BlockResult {
       return { markdown: `\`\`\`${language}\n${code}\n\`\`\``, footnotes: [] }
     }
 
+    // ── Table (Leaflet) ─────────────────────────────────────────────────────
+    case 'table':
+      return tableToMarkdown(block as TableBlock)
+
     // ── Horizontal rule ─────────────────────────────────────────────────────
     case 'horizontalRule':
       return { markdown: '---', footnotes: [] }
@@ -184,6 +190,46 @@ export function blockToMarkdown(block: AnyBlock): BlockResult {
 // ─────────────────────────────────────────────────────────────────────────────
 // Blockquote handlers
 // ─────────────────────────────────────────────────────────────────────────────
+
+/**
+ * GFM table. Leaflet tables without a header row get a blank header, because
+ * GFM requires one. Cell line breaks become `<br>` and literal pipes are escaped.
+ */
+function tableToMarkdown(block: TableBlock): BlockResult {
+  const footnotes: FootnoteDef[] = []
+  const rows = block.rows ?? []
+  if (rows.length === 0) return { markdown: '', footnotes }
+
+  const cellText = (cell: { plaintext: string; facets?: Facet[] } | undefined): string => {
+    if (!cell) return ''
+    const r = applyFacets(cell.plaintext, cell.facets)
+    footnotes.push(...r.footnotes)
+    return r.text.replace(/\r?\n/g, '<br>').replace(/\|/g, '\\|')
+  }
+
+  const columnCount = Math.max(1, ...rows.map((row) => row.cells.length))
+  const padRow = (cells: { plaintext: string; facets?: Facet[] }[]) =>
+    Array.from({ length: columnCount }, (_, c) => cellText(cells[c]))
+  const line = (cells: string[]) => `| ${cells.join(' | ')} |`
+
+  const hasHeader = block.headerRow === true
+  const header = hasHeader ? padRow(rows[0].cells) : Array.from({ length: columnCount }, () => '')
+  const body = (hasHeader ? rows.slice(1) : rows).map((row) => padRow(row.cells))
+
+  const delimiter = Array.from({ length: columnCount }, (_, c) => {
+    switch (block.columnAlignments?.[c]) {
+      case 'center':
+        return ':---:'
+      case 'right':
+        return '---:'
+      default:
+        return '---'
+    }
+  })
+
+  const lines = [line(header), line(delimiter), ...body.map(line)]
+  return { markdown: lines.join('\n'), footnotes }
+}
 
 function blockquoteToMarkdown(
   block: BlockquoteBlock | PcktBlockquoteBlock | OffprintBlockquoteBlock,
