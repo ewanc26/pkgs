@@ -3,12 +3,17 @@ import path from 'path';
 import crypto from 'crypto';
 import { fileImportStore } from '@ewanc26/croft-click-core/node';
 import type { ImportStateStore } from '@ewanc26/croft-click-core/import-state';
-import type { PlayRecord } from '../types.js';
 import { log } from './logger.js';
 import { getMalachiteStateDir } from './platform.js';
 
 /**
- * Import state for resume functionality
+ * Import state for resume functionality.
+ *
+ * Resume is handled by the existing-records filter (it only queues records that
+ * are missing from Teal) plus deterministic rkeys, so the state is a progress
+ * record rather than a position to slice from. Old v1 state files stored a raw
+ * `lastSuccessfulIndex` which was misapplied to the filtered list; they are
+ * ignored safely (see `isImportStateCompatible`).
  */
 export interface ImportState {
   version: string;
@@ -20,7 +25,10 @@ export interface ImportState {
   processedRecords: number;
   successfulRecords: number;
   failedRecords: number;
-  lastSuccessfulIndex: number;
+  /** Kept for backwards-compatible reads of old state files; never used to resume. */
+  lastSuccessfulIndex?: number;
+  /** Sort direction; a change makes a saved position meaningless. */
+  reverse: boolean;
   mode: 'lastfm' | 'spotify' | 'apple' | 'youtube' | 'listenbrainz' | 'combined' | 'sync';
   completed: boolean;
 }
@@ -64,19 +72,43 @@ export function calculateFileHash(filePath: string): string {
 }
 
 /**
- * Load import state from disk
+ * Load import state from disk.
+ *
+ * Old (v1/index-based) state and state whose total or sort direction no longer
+ * matches are ignored so a stale position can never be applied to a different
+ * list. The file is left in place; a fresh import overwrites it.
  */
-export function loadImportState(inputFile: string, mode: string): ImportState | null {
+export function loadImportState(
+  inputFile: string,
+  mode: string,
+  options: { totalRecords: number; reverse: boolean }
+): ImportState | null {
   const state = importStore().load(importKey(inputFile, mode));
   if (!state) return null;
 
-  // Check if input file has changed
-  if (state.inputFileHash !== calculateFileHash(inputFile)) {
-    log.warn('Input file has changed since last import - starting fresh');
+  if (!isImportStateCompatible(state, inputFile, options)) {
+    log.warn('Previous import state is incompatible with this run (file, total, direction, or format changed) - starting fresh');
     return null;
   }
 
   return state;
+}
+
+/**
+ * Whether a saved state can safely describe this run. Exported so the resume
+ * logic can be unit-tested without touching the filesystem.
+ */
+export function isImportStateCompatible(
+  state: ImportState,
+  inputFile: string,
+  options: { totalRecords: number; reverse: boolean }
+): boolean {
+  if (state.version !== '2') return false;
+  if (typeof state.reverse !== 'boolean') return false;
+  if (state.inputFileHash !== calculateFileHash(inputFile)) return false;
+  if (state.totalRecords !== options.totalRecords) return false;
+  if (state.reverse !== options.reverse) return false;
+  return true;
 }
 
 /**
@@ -93,10 +125,11 @@ export function saveImportState(state: ImportState): void {
 export function createImportState(
   inputFile: string,
   mode: 'lastfm' | 'spotify' | 'apple' | 'youtube' | 'listenbrainz' | 'combined' | 'sync',
-  totalRecords: number
+  totalRecords: number,
+  reverse: boolean
 ): ImportState {
   return {
-    version: '1.0',
+    version: '2',
     startedAt: new Date().toISOString(),
     lastUpdatedAt: new Date().toISOString(),
     inputFile,
@@ -105,29 +138,29 @@ export function createImportState(
     processedRecords: 0,
     successfulRecords: 0,
     failedRecords: 0,
-    lastSuccessfulIndex: -1,
+    reverse,
     mode,
     completed: false,
   };
 }
 
 /**
- * Update import state after batch
+ * Record the outcome of a batch.
+ *
+ * The resume point is never advanced past failed records: failed batches are
+ * not "processed" for resume purposes, so a later run (which re-queues missing
+ * records via the existing-records filter) will retry them.
  */
 export function updateImportState(
   state: ImportState,
-  batchIndex: number,
   successCount: number,
   errorCount: number
 ): void {
-  state.processedRecords += successCount + errorCount;
+  // Only successful records advance progress. Failures stay "unprocessed" so the
+  // next run retries them instead of stepping over them.
+  state.processedRecords += successCount;
   state.successfulRecords += successCount;
   state.failedRecords += errorCount;
-  
-  if (successCount > 0) {
-    state.lastSuccessfulIndex = batchIndex;
-  }
-  
   saveImportState(state);
 }
 
@@ -147,14 +180,17 @@ export function clearImportState(inputFile: string, mode: string): void {
 }
 
 /**
- * Display resume information
+ * Display resume information.
+ *
+ * The counts are a progress record; the actual resume is the existing-records
+ * filter, which re-queues anything still missing from Teal.
  */
 export function displayResumeInfo(state: ImportState): void {
   const elapsed = Date.now() - new Date(state.startedAt).getTime();
   const elapsedHours = Math.floor(elapsed / (1000 * 60 * 60));
   const elapsedMinutes = Math.floor((elapsed % (1000 * 60 * 60)) / (1000 * 60));
   
-  const remaining = state.totalRecords - state.processedRecords;
+  const remaining = Math.max(0, state.totalRecords - state.processedRecords);
   const progress = ((state.processedRecords / state.totalRecords) * 100).toFixed(1);
   
   log.section('Resuming Previous Import');
@@ -166,7 +202,7 @@ export function displayResumeInfo(state: ImportState): void {
     log.warn(`Failed: ${state.failedRecords.toLocaleString()}`);
   }
   
-  log.info(`Remaining: ${remaining.toLocaleString()} records`);
+  log.info(`Remaining: ${remaining.toLocaleString()} records (missing records will be re-checked against Teal)`);
   
   if (elapsedHours > 0) {
     log.info(`Time elapsed: ${elapsedHours}h ${elapsedMinutes}m`);
@@ -175,32 +211,4 @@ export function displayResumeInfo(state: ImportState): void {
   }
   
   log.blank();
-}
-
-/**
- * Filter records to skip already processed ones
- */
-export function filterUnprocessedRecords(
-  records: PlayRecord[],
-  state: ImportState
-): PlayRecord[] {
-  if (state.lastSuccessfulIndex < 0) {
-    return records;
-  }
-  
-  // Skip records up to and including the last successful index
-  const startIndex = state.lastSuccessfulIndex + 1;
-  
-  if (startIndex >= records.length) {
-    return [];
-  }
-  
-  return records.slice(startIndex);
-}
-
-/**
- * Get the starting index for resume
- */
-export function getResumeStartIndex(state: ImportState): number {
-  return state.lastSuccessfulIndex + 1;
 }

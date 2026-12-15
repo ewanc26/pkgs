@@ -1518,11 +1518,14 @@ async function main({ values }: { values: CliValues }): Promise<void> {
     let importState: ImportState | null = null;
     const primaryInput = args.input || args['spotify-input'] || args['apple-input'] || args['youtube-input'] || args['listenbrainz-input'];
     if (!dryRun && primaryInput) {
+      const reverse = args.reverse ?? false;
       if (args.fresh) {
         clearImportState(primaryInput, mode);
         log.info('Starting fresh import (previous state cleared)');
       } else {
-        importState = loadImportState(primaryInput, mode);
+        // State is only a progress record; resume itself is the existing-records
+        // filter. A state whose total or direction no longer matches is ignored.
+        importState = loadImportState(primaryInput, mode, { totalRecords, reverse });
         if (importState && !importState.completed) {
           displayResumeInfo(importState);
           if (!args.yes) {
@@ -1546,7 +1549,7 @@ async function main({ values }: { values: CliValues }): Promise<void> {
         }
       }
       if (!importState) {
-        importState = createImportState(primaryInput, mode, totalRecords);
+        importState = createImportState(primaryInput, mode, totalRecords, reverse);
         log.debug('Created new import state');
       }
     }
