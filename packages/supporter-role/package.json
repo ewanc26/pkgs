@@ -1,0 +1,30 @@
+{
+  "name": "@ewanc26/supporter-role",
+  "version": "0.1.0",
+  "description": "Give members of a Colibri Social space a Supporter role when they are on a Bluesky list",
+  "author": "Ewan Croft",
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "private": true,
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ewanc26/pkgs.git",
+    "directory": "packages/supporter-role"
+  },
+  "bin": {
+    "supporter-role": "./dist/bin.js"
+  },
+  "scripts": {
+    "build": "tsc",
+    "type-check": "tsc --noEmit",
+    "test": "pnpm run build && node --test dist/tests/*.test.js",
+    "clean": "rm -rf dist"
+  },
+  "dependencies": {
+    "@colibri-social/sdk": "0.1.3"
+  },
+  "devDependencies": {
+    "@types/node": "^25.9.1",
+    "typescript": "^5.9.3"
+  }
+}

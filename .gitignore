@@ -21,6 +21,9 @@ malachite-cleanup-backup-*.json
 !.env.example
 !.env.test
 packages/jasper/PLAN.md
+
+# supporter-role bot session (holds credentials)
+.colibri-bot.json
 .vercel
 .env*.local
 .env*

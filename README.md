@@ -19,6 +19,7 @@ Full documentation at **[docs.ewancroft.uk](https://docs.ewancroft.uk/projects/p
 | [`@ewanc26/svelte-standard-site`](./packages/svelte-standard-site) | SvelteKit library for `site.standard.*` AT Protocol records          |
 | [`@ewanc26/pds-landing`](./packages/pds-landing)                   | Svelte components for an AT Protocol PDS landing page                |
 | [`@ewanc26/supporters`](./packages/supporters)                     | Ko-fi supporter display backed by AT Protocol                        |
+| [`@ewanc26/supporter-role`](./packages/supporter-role)             | Grant a Supporter role in a Colibri space from a Bluesky list (bot CLI) |
 | [`@ewanc26/wafrn-theme`](./packages/wafrn-theme)                   | WAFRN CSS theme — Catppuccin terminal aesthetic                      |
 | [`@ewanc26/tangled-sync`](./packages/tangled-sync)                 | CLI for syncing GitHub repos to Tangled                              |
 | [`@ewanc26/geode`](./packages/geode)                               | Import a ZIP of images as a Colibri Social emoji pack (CLI)          |
