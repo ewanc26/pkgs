@@ -9,11 +9,24 @@
 const SCALE = 2;
 const SVG_WIDTH = 600;
 
+/**
+ * Reads the intrinsic `viewBox` size from an SVG string, rounded to whole
+ * pixels. Card heights can be fractional (accumulated line-height math), so
+ * the number pattern must accept decimals. Shared with post.ts so the PNG
+ * canvas and the Bluesky aspectRatio always come from the same numbers.
+ */
+export function parseViewBox(svg: string): { width: number; height: number } {
+  const match = svg.match(/viewBox="0 0 ([\d.]+) ([\d.]+)"/);
+  if (!match) return { width: SVG_WIDTH, height: 620 };
+  return {
+    width: Math.round(parseFloat(match[1])),
+    height: Math.round(parseFloat(match[2])),
+  };
+}
+
 export function svgToPng(svgString: string): Promise<Uint8Array> {
   return new Promise((resolve, reject) => {
-    // Parse the viewBox height from the SVG string
-    const viewBoxMatch = svgString.match(/viewBox="0 0 \d+ (\d+)"/);
-    const svgHeight = viewBoxMatch ? parseInt(viewBoxMatch[1], 10) : 620;
+    const { height: svgHeight } = parseViewBox(svgString);
 
     const canvasWidth = SVG_WIDTH * SCALE;
     const canvasHeight = svgHeight * SCALE;

@@ -19,7 +19,7 @@ import type { FestivalCardData } from "./festival-svg";
 import { renderFestivalSvg } from "./festival-svg";
 import type { StoryCardData } from "./story-svg";
 import { renderStorySvg } from "./story-svg";
-import { svgToPng } from "./svg-to-png";
+import { parseViewBox, svgToPng } from "./svg-to-png";
 
 export interface ShareResult {
   uri: string;
@@ -41,13 +41,9 @@ export async function postCardImage(
   // 1. Render SVG → PNG
   const pngBytes = await svgToPng(opts.svg);
 
-  // Parse SVG dimensions for aspect ratio
-  // Card heights can be non-integer (accumulated from fractional line-height
-  // math) — match decimals too, or a card with a fractional viewBox silently
-  // falls back to the wrong aspect ratio here.
-  const viewBoxMatch = opts.svg.match(/viewBox="0 0 ([\d.]+) ([\d.]+)"/);
-  const svgW = viewBoxMatch ? Math.round(parseFloat(viewBoxMatch[1])) : 600;
-  const svgH = viewBoxMatch ? Math.round(parseFloat(viewBoxMatch[2])) : 620;
+  // Same viewBox parsing as svgToPng, so the aspectRatio below always matches
+  // the PNG's pixel dimensions.
+  const { width: svgW, height: svgH } = parseViewBox(opts.svg);
 
   // 2. Upload the image blob
   const uploadResponse = await client.uploadBlob(pngBytes, {

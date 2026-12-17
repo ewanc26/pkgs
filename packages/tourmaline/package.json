@@ -1,7 +1,7 @@
 {
   "name": "@ewanc26/tourmaline",
   "private": true,
-  "version": "0.7.4",
+  "version": "0.7.5",
   "type": "module",
   "scripts": {
     "dev": "vite dev",
@@ -10,7 +10,7 @@
     "prepare": "svelte-kit sync || echo ''",
     "check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
     "check:watch": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --watch",
-    "test": "node --test src/lib/analysis/*.test.ts",
+    "test": "node --test src/lib/analysis/*.test.ts src/lib/share/*.test.ts",
     "format": "prettier --write .",
     "lint": "prettier --check ."
   },
