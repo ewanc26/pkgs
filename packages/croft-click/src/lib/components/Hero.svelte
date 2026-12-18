@@ -5,7 +5,7 @@
 	let { usageLabel }: { usageLabel?: string } = $props();
 </script>
 
-<section class="relative mx-auto grid w-full max-w-6xl gap-10 px-6 pt-16 pb-14 md:grid-cols-[1.4fr_1fr] md:items-end md:pt-24">
+<section class="relative mx-auto grid w-full max-w-6xl overflow-x-clip gap-10 px-6 pt-16 pb-14 md:grid-cols-[1.4fr_1fr] md:items-end md:pt-24">
 	<div
 		aria-hidden="true"
 		class="pointer-events-none absolute -top-24 left-1/2 -z-10 h-[30rem] w-[min(900px,150%)] -translate-x-1/2 bg-[radial-gradient(ellipse_50%_50%_at_50%_50%,var(--color-accent-glow),transparent_70%)]"
