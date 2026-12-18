@@ -28,15 +28,21 @@
 		loading = true;
 		error = "";
 		try {
+			// Each project is counted across its current URL and any legacy subdomain that still redirects to it.
 			const results = await Promise.all(
 				projects.map(async (p) => {
-					// /links/all gives a breakdown of how people link to each project.
-					const res = await fetch(
-						`https://constellation.microcosm.blue/links/all?target=${encodeURIComponent(p.url)}`,
+					const targets = [p.url, ...(p.legacyUrls ?? [])];
+					const datasets = await Promise.all(
+						targets.map(async (target) => {
+							// /links/all gives a breakdown of how people link to each target.
+							const res = await fetch(
+								`https://constellation.microcosm.blue/links/all?target=${encodeURIComponent(target)}`,
+							);
+							if (!res.ok) throw new Error(`Failed to fetch stats for ${p.name}`);
+							return (await res.json()) as { links?: Record<string, Record<string, unknown>> };
+						}),
 					);
-					if (!res.ok) throw new Error(`Failed to fetch stats for ${p.name}`);
-					const data = await res.json();
-					return { slug: p.slug, data };
+					return { slug: p.slug, datasets };
 				}),
 			);
 
@@ -44,18 +50,20 @@
 			let totalMentions = 0;
 			let uniqueUsers = 0;
 
-			for (const { slug, data } of results) {
+			for (const { slug, datasets } of results) {
 				let pMentions = 0;
 				let pUsers = 0;
 
-				// Bluesky posts are the primary usage signal Constellation indexes.
-				const postLinks = data.links?.["app.bsky.feed.post"];
-				if (postLinks) {
-					for (const path in postLinks) {
-						const stats = postLinks[path] as LinkStats;
-						pMentions += stats.records;
-						// Max across paths (facets vs embeds) as a per-project unique-user proxy.
-						pUsers = Math.max(pUsers, stats.distinct_dids);
+				for (const data of datasets) {
+					// Bluesky posts are the primary usage signal Constellation indexes.
+					const postLinks = data.links?.["app.bsky.feed.post"];
+					if (postLinks) {
+						for (const path in postLinks) {
+							const stats = postLinks[path] as LinkStats;
+							pMentions += stats.records;
+							// Max across paths and hosts as a per-project unique-user proxy (a lower bound: DIDs can overlap).
+							pUsers = Math.max(pUsers, stats.distinct_dids);
+						}
 					}
 				}
 
