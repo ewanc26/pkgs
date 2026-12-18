@@ -1,0 +1,14 @@
+[package]
+name = "tangled-mirror"
+version = "0.1.0"
+edition = "2021"
+authors = ["Ewan Croft"]
+license = "MIT"
+description = "Mirror the GitHub repositories of ewanc26 to tangled.org and prune the ones that no longer qualify"
+publish = false
+
+# No crate dependencies: JSON is read with `jq`, as the shell script did.
+
+[[bin]]
+name = "tangled-mirror"
+path = "src/main.rs"
