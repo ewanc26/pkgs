@@ -1,5 +1,5 @@
 [workspace]
-members = ["packages/nix-config-tools"]
+members = ["packages/nix-config-tools", "packages/tangled-mirror"]
 resolver = "2"
 
 [workspace.package]
