@@ -97,6 +97,8 @@
 	let runDiagnostics = $state('');
 	let logCopyState = $state<'idle' | 'copied' | 'failed'>('idle');
 	let logSaveState = $state<'idle' | 'saved' | 'failed'>('idle');
+	let logError = $state.raw<UiError | null>(null);
+	let logErrorDiagnostics = $state('');
 	let now = $state(Date.now());
 	let retryRequested = false;
 
@@ -400,6 +402,7 @@
 	}
 
 	async function saveLog(): Promise<void> {
+		logError = null;
 		try {
 			const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-');
 			await saveLogFile(buildLogText(), `malachite-log-${stamp}.txt`);
@@ -409,8 +412,8 @@
 			}, 3000);
 		} catch (error) {
 			const next = makeError(error, 'save log');
-			runError = next.error;
-			runDiagnostics = next.diagnostics;
+			logError = next.error;
+			logErrorDiagnostics = next.diagnostics;
 		}
 	}
 
@@ -437,6 +440,8 @@
 		logs = [];
 		logCopyState = 'idle';
 		logSaveState = 'idle';
+		logError = null;
+		logErrorDiagnostics = '';
 		retryRequested = false;
 		setBusy(true);
 		focusHeading();
@@ -554,6 +559,8 @@
 		result = null;
 		runError = null;
 		runDiagnostics = '';
+		logError = null;
+		logErrorDiagnostics = '';
 		stopRequested = false;
 		savedState = loadSavedImportState();
 		step = 'source';
@@ -940,7 +947,9 @@
 					unit="records"
 					detail={progress
 						? `batch ${progress.batchIndex} of ${progress.totalBatches}, ${progress.successCount.toLocaleString()} done`
-						: 'checking existing records'}
+						: dryRun
+							? 'preparing preview'
+							: 'checking existing records'}
 				/>
 
 				<div class="run-controls">
@@ -1086,6 +1095,9 @@
 				{#if logCopyState === 'failed'}Could not copy the log.{/if}
 				{#if logSaveState === 'saved'}Log saved.{/if}
 			</p>
+			{#if logError}
+				<ErrorPanel error={logError} diagnostics={logErrorDiagnostics} />
+			{/if}
 			<RunLog entries={logs} placeholder="Log lines will appear here." height="300px" />
 		</section>
 	{/if}
