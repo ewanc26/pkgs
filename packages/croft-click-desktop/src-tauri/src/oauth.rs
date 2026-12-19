@@ -8,7 +8,7 @@
 
 use std::collections::HashMap;
 use std::io::{Read, Write};
-use std::net::{TcpListener, TcpStream};
+use std::net::{Shutdown, TcpListener, TcpStream};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Condvar, Mutex};
 use std::thread;
@@ -126,12 +126,28 @@ fn serve_listener(listener: TcpListener, slot: Arc<ListenerSlot>, timeout: Durat
             Ok((mut stream, _)) => {
                 let _ = stream.set_nonblocking(false);
                 let _ = stream.set_read_timeout(Some(READ_TIMEOUT));
+                let mut request_bytes = Vec::new();
                 let mut buffer = [0u8; 16 * 1024];
-                let read = stream.read(&mut buffer).unwrap_or(0);
-                if read == 0 {
+                loop {
+                    match stream.read(&mut buffer) {
+                        Ok(0) => break,
+                        Ok(read) => {
+                            request_bytes.extend_from_slice(&buffer[..read]);
+                            if request_bytes.windows(4).any(|window| window == b"\r\n\r\n") {
+                                break;
+                            }
+                            if request_bytes.len() >= 64 * 1024 {
+                                break;
+                            }
+                        }
+                        Err(err) if err.kind() == std::io::ErrorKind::Interrupted => continue,
+                        Err(_) => break,
+                    }
+                }
+                if request_bytes.is_empty() {
                     continue;
                 }
-                let request = String::from_utf8_lossy(&buffer[..read]);
+                let request = String::from_utf8_lossy(&request_bytes);
                 let target = request
                     .lines()
                     .next()
@@ -148,10 +164,12 @@ fn serve_listener(listener: TcpListener, slot: Arc<ListenerSlot>, timeout: Durat
                             "text/html; charset=utf-8",
                             &result_page(callback.ok, &callback.detail),
                         );
+                        let _ = stream.shutdown(Shutdown::Write);
                         slot.finish(Ok(callback.query));
                         return;
                     }
                 }
+                let _ = stream.shutdown(Shutdown::Write);
             }
             Err(err) if err.kind() == std::io::ErrorKind::WouldBlock => {
                 thread::sleep(POLL_INTERVAL);
@@ -253,10 +271,44 @@ mod tests {
 
     fn send_callback(address: std::net::SocketAddr, target: &str) -> String {
         let mut stream = TcpStream::connect(address).expect("connect to loopback listener");
-        write!(stream, "GET {target} HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n").unwrap();
+        stream
+            .set_read_timeout(Some(Duration::from_secs(2)))
+            .unwrap();
+        let request = format!("GET {target} HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n");
+        stream.write_all(request.as_bytes()).unwrap();
         let mut response = String::new();
         stream.read_to_string(&mut response).unwrap();
         response
+    }
+
+    #[test]
+    fn accepts_a_request_split_across_reads() {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let address = listener.local_addr().unwrap();
+        listener.set_nonblocking(true).unwrap();
+        let slot = Arc::new(ListenerSlot::default());
+        let thread_slot = Arc::clone(&slot);
+        let server = thread::spawn(move || serve_listener(listener, thread_slot, Duration::from_secs(5)));
+
+        let mut stream = TcpStream::connect(address).expect("connect to loopback listener");
+        stream
+            .set_read_timeout(Some(Duration::from_secs(2)))
+            .unwrap();
+        stream
+            .write_all(b"GET /oauth/callback?code=split&state=one HTTP/1.1\r\nHost: 127.0.0.1\r\n")
+            .unwrap();
+        thread::sleep(Duration::from_millis(30));
+        stream.write_all(b"\r\n").unwrap();
+
+        let mut response = String::new();
+        stream.read_to_string(&mut response).unwrap();
+        assert!(response.starts_with("HTTP/1.1 200"));
+        assert!(response.contains("Signed in"));
+        server.join().unwrap();
+        assert_eq!(
+            slot.outcome.lock().unwrap().take(),
+            Some(Ok("code=split&state=one".to_string()))
+        );
     }
 
     #[test]
