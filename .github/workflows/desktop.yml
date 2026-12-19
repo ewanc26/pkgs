@@ -157,7 +157,7 @@ jobs:
       - name: Build preview bundles
         if: ${{ !startsWith(github.ref, 'refs/tags/croft-click-desktop/v') }}
         working-directory: packages/croft-click-desktop
-        run: pnpm tauri build --target ${{ matrix.target }} --bundles ${{ matrix.bundles }} --ci --config '{"bundle":{"createUpdaterArtifacts":false}}'
+        run: pnpm tauri build --target ${{ matrix.target }} --bundles ${{ matrix.bundles }} --ci --config src-tauri/tauri.preview.conf.json
 
       - name: Build signed update bundles
         if: startsWith(github.ref, 'refs/tags/croft-click-desktop/v')
