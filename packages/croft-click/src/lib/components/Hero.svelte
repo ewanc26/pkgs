@@ -1,5 +1,8 @@
 <script lang="ts">
-	import { ArrowDown } from "@lucide/svelte";
+	import { ArrowDown, Download } from "@lucide/svelte";
+
+	const DESKTOP_RELEASE_URL =
+		"https://github.com/ewanc26/pkgs/releases/tag/croft-click-desktop/v0.1.0";
 
 	/** Editorial hero: a left-aligned headline with the live-usage signal beside it. */
 	let { usageLabel }: { usageLabel?: string } = $props();
@@ -37,7 +40,18 @@
 			>
 				Browse tools <ArrowDown size={15} aria-hidden="true" />
 			</a>
+			<a
+				href={DESKTOP_RELEASE_URL}
+				target="_blank"
+				rel="noopener"
+				class="inline-flex items-center gap-2 rounded-full border border-line bg-surface px-5 py-2.5 text-sm font-semibold text-text transition hover:border-accent hover:text-accent-bright"
+			>
+				Download desktop app <Download size={15} aria-hidden="true" />
+			</a>
 			{#if usageLabel}<span class="font-mono text-xs text-faint">{usageLabel}</span>{/if}
 		</div>
+		<p class="font-mono text-xs text-faint">
+			Desktop app for macOS, Windows and Linux (unsigned preview)
+		</p>
 	</div>
 </section>
