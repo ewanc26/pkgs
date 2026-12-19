@@ -1,0 +1,17 @@
+# Package Managers
+package-lock.json
+pnpm-lock.yaml
+yarn.lock
+bun.lock
+bun.lockb
+
+# Build output and generated files
+dist/
+.svelte-kit/
+src-tauri/target/
+src-tauri/gen/
+src-tauri/icons/
+src/lib/assets/
+
+# Native source is formatted by rustfmt, not Prettier
+src-tauri/
