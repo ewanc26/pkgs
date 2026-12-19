@@ -1,0 +1,254 @@
+name: Desktop
+
+on:
+  pull_request:
+    paths:
+      - .github/workflows/desktop.yml
+      - packages/croft-click-desktop/**
+      - packages/croft-click-core/**
+      - packages/landing-ui/**
+      - packages/utils/**
+      - packages/tid/**
+      - packages/malachite/package.json
+      - pnpm-lock.yaml
+  push:
+    tags:
+      - croft-click-desktop/v*
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  NODE_VERSION: 24
+  PNPM_VERSION: 10.34.9
+
+jobs:
+  checks:
+    name: Desktop checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+        with:
+          version: ${{ env.PNPM_VERSION }}
+          run_install: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+
+      - name: Install Linux dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential curl file libayatana-appindicator3-dev libssl-dev \
+            libwebkit2gtk-4.1-dev libxdo-dev librsvg2-dev patchelf wget
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: packages/croft-click-desktop/src-tauri -> target
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build workspace dependencies
+        run: pnpm --filter croft-click-desktop... build
+
+      - name: Test
+        run: pnpm --filter croft-click-desktop test
+
+      - name: Check
+        run: pnpm --filter croft-click-desktop check
+
+      - name: Lint
+        run: pnpm --filter croft-click-desktop lint
+
+      - name: Rust tests
+        working-directory: packages/croft-click-desktop/src-tauri
+        run: cargo test --locked
+
+  build:
+    name: Build ${{ matrix.label }}
+    needs: checks
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: macOS universal
+            os: macos-26
+            target: universal-apple-darwin
+            rust_targets: aarch64-apple-darwin,x86_64-apple-darwin
+            bundles: dmg
+            artifact: macos-universal
+            artifact_paths: |
+              packages/croft-click-desktop/src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg
+          - label: Windows x64
+            os: windows-2025
+            target: x86_64-pc-windows-msvc
+            rust_targets: x86_64-pc-windows-msvc
+            bundles: nsis,msi
+            artifact: windows-x64
+            artifact_paths: |
+              packages/croft-click-desktop/src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis/*.exe
+              packages/croft-click-desktop/src-tauri/target/x86_64-pc-windows-msvc/release/bundle/msi/*.msi
+          - label: Linux x64
+            os: ubuntu-24.04
+            target: x86_64-unknown-linux-gnu
+            rust_targets: x86_64-unknown-linux-gnu
+            bundles: appimage,deb
+            artifact: linux-x64
+            artifact_paths: |
+              packages/croft-click-desktop/src-tauri/target/x86_64-unknown-linux-gnu/release/bundle/appimage/*.AppImage
+              packages/croft-click-desktop/src-tauri/target/x86_64-unknown-linux-gnu/release/bundle/deb/*.deb
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+        with:
+          version: ${{ env.PNPM_VERSION }}
+          run_install: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+
+      - name: Install Linux dependencies
+        if: startsWith(matrix.os, 'ubuntu')
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential curl file libayatana-appindicator3-dev libssl-dev \
+            libwebkit2gtk-4.1-dev libxdo-dev librsvg2-dev patchelf wget
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.rust_targets }}
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: packages/croft-click-desktop/src-tauri -> target
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build workspace dependencies
+        run: pnpm --filter croft-click-desktop... build
+
+      - name: Build bundles
+        working-directory: packages/croft-click-desktop
+        run: pnpm tauri build --target ${{ matrix.target }} --bundles ${{ matrix.bundles }} --ci
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.artifact }}
+          path: ${{ matrix.artifact_paths }}
+          if-no-files-found: error
+          retention-days: 7
+
+  release:
+    name: Publish GitHub release
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/croft-click-desktop/v')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: artifacts
+
+      - name: Collect unsigned artefacts and checksums
+        shell: bash
+        run: |
+          set -euo pipefail
+          TAG="${GITHUB_REF_NAME}"
+          VERSION="${TAG#croft-click-desktop/v}"
+          mkdir -p release
+
+          copy_first() {
+            local pattern="$1"
+            local destination="$2"
+            local source
+            source="$(find artifacts -type f -name "$pattern" -print -quit)"
+            if [[ -z "$source" ]]; then
+              echo "Missing expected build artefact matching $pattern" >&2
+              exit 1
+            fi
+            cp "$source" "release/$destination"
+            echo "$destination <- $source"
+          }
+
+          copy_first '*.dmg' "croft-click-desktop-${VERSION}-macos-universal-unsigned.dmg"
+          copy_first '*.exe' "croft-click-desktop-${VERSION}-windows-x64-unsigned-setup.exe"
+          copy_first '*.msi' "croft-click-desktop-${VERSION}-windows-x64-unsigned.msi"
+          copy_first '*.AppImage' "croft-click-desktop-${VERSION}-linux-x64-unsigned.AppImage"
+          copy_first '*.deb' "croft-click-desktop-${VERSION}-linux-x64-unsigned.deb"
+
+          ls -lh release
+          (cd release && sha256sum croft-click-desktop-* > SHA256SUMS.txt)
+          cat release/SHA256SUMS.txt
+
+      - name: Write release notes
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION="${GITHUB_REF_NAME#croft-click-desktop/v}"
+          cat > release-notes.md <<EOF
+          Unsigned preview builds of the croft.click desktop app, version ${VERSION}, for macOS, Windows and Linux.
+
+          This is the Phase 1 preview: Malachite is enabled for Last.fm CSV and Spotify JSON imports to Teal. The other six tools are shown as Phase 2 placeholders.
+
+          These builds are **unsigned**:
+
+          - macOS: ad-hoc signed only, not notarised. Gatekeeper may block the first launch; use right-click > Open or allow it in System Settings > Privacy & Security.
+          - Windows: no Authenticode signature, so SmartScreen may warn. Confirm the download came from this release before choosing More info > Run anyway, and never disable SmartScreen globally.
+          - Linux: packages are unsigned.
+
+          ### Downloads
+
+          | Platform | File |
+          | --- | --- |
+          | macOS (Apple Silicon and Intel) | croft-click-desktop-${VERSION}-macos-universal-unsigned.dmg |
+          | Windows x64 (installer) | croft-click-desktop-${VERSION}-windows-x64-unsigned-setup.exe |
+          | Windows x64 (MSI) | croft-click-desktop-${VERSION}-windows-x64-unsigned.msi |
+          | Linux x64 (AppImage) | croft-click-desktop-${VERSION}-linux-x64-unsigned.AppImage |
+          | Linux x64 (Debian package) | croft-click-desktop-${VERSION}-linux-x64-unsigned.deb |
+
+          SHA-256 checksums for every file are attached as SHA256SUMS.txt.
+
+          More croft.click tools are at https://croft.click.
+          EOF
+
+      - name: Publish release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          TAG="${GITHUB_REF_NAME}"
+          VERSION="${TAG#croft-click-desktop/v}"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release edit "$TAG" \
+              --title "croft.click desktop ${VERSION} (unsigned preview)" \
+              --notes-file release-notes.md
+            gh release upload "$TAG" release/* --clobber
+          else
+            gh release create "$TAG" release/* --verify-tag \
+              --title "croft.click desktop ${VERSION} (unsigned preview)" \
+              --notes-file release-notes.md
+          fi
