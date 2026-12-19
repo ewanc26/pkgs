@@ -1,0 +1,361 @@
+@import 'tailwindcss';
+@import '@ewanc26/landing-ui/landing.css';
+@source '../../landing-ui/src/lib';
+
+/* croft.click look: near-black ink, cool indigo signal, warm stone text. */
+:root {
+	--bg: #06080d;
+	--surface: #0b0e16;
+	--surface-2: #131726;
+	--border: #1e2336;
+	--border-subtle: #171b2b;
+	--accent: #7b8cf7;
+	--accent-bright: #a5b1ff;
+	--accent-dim: #5b6be6;
+	--accent-glow: rgb(123 140 247 / 0.16);
+	--text: #f5f5f4;
+	--muted: #a09b95;
+	--text-muted: #a09b95;
+	--text-dim: #6e6862;
+	--error: #f87171;
+	--warn: #fbbf24;
+	color-scheme: dark;
+}
+
+html {
+	background: var(--bg);
+	font-size: 100%;
+}
+
+body {
+	margin: 0;
+	min-height: 100vh;
+	background-color: var(--bg);
+	background-image:
+		linear-gradient(to right, rgb(255 255 255 / 0.025) 1px, transparent 1px),
+		linear-gradient(to bottom, rgb(255 255 255 / 0.025) 1px, transparent 1px);
+	background-size: 56px 56px;
+	background-attachment: fixed;
+	color: var(--text);
+	font-family:
+		'Inter',
+		system-ui,
+		-apple-system,
+		sans-serif;
+}
+
+#app {
+	min-height: 100vh;
+}
+
+button,
+input {
+	font-family: inherit;
+}
+
+button {
+	color: inherit;
+}
+
+:focus-visible {
+	outline: 2px solid var(--accent);
+	outline-offset: 3px;
+	border-radius: 6px;
+}
+
+::selection {
+	background: color-mix(in srgb, var(--accent) 40%, transparent);
+}
+
+.sr-only {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	padding: 0;
+	margin: -1px;
+	overflow: hidden;
+	clip: rect(0, 0, 0, 0);
+	white-space: nowrap;
+	border: 0;
+}
+
+.skip-link {
+	position: absolute;
+	left: 1rem;
+	top: -4rem;
+	z-index: 20;
+	padding: 0.6rem 0.9rem;
+	border-radius: 8px;
+	background: var(--accent);
+	color: var(--bg);
+	font-weight: 600;
+	transition: top 0.15s ease;
+}
+
+.skip-link:focus {
+	top: 1rem;
+}
+
+.panel {
+	background: linear-gradient(180deg, var(--surface-2) 0%, var(--surface) 60%);
+	border: 1px solid var(--border);
+	border-radius: 18px;
+	box-shadow:
+		0 1px 0 0 rgb(255 255 255 / 0.04) inset,
+		0 30px 60px -40px rgb(0 0 0 / 0.9);
+}
+
+.eyebrow {
+	font-family: 'JetBrains Mono', ui-monospace, monospace;
+	font-size: 0.7rem;
+	letter-spacing: 0.16em;
+	text-transform: uppercase;
+	color: var(--accent);
+	margin: 0 0 0.4rem;
+}
+
+.link-btn {
+	background: none;
+	border: none;
+	padding: 0;
+	color: var(--accent);
+	text-decoration: underline;
+	text-underline-offset: 3px;
+	cursor: pointer;
+	font: inherit;
+}
+
+.link-btn:hover {
+	color: var(--accent-bright);
+}
+
+.mono {
+	font-family: 'JetBrains Mono', ui-monospace, monospace;
+}
+
+/* Native-feeling checkboxes that still use a real input for assistive tech. */
+.check-row {
+	display: flex;
+	align-items: flex-start;
+	gap: 0.75rem;
+	padding: 0.85rem 0;
+	border-bottom: 1px solid var(--border-subtle);
+	cursor: pointer;
+}
+
+.check-row:last-child {
+	border-bottom: none;
+}
+
+.check-row input[type='checkbox'] {
+	accent-color: var(--accent);
+	width: 18px;
+	height: 18px;
+	margin: 0.15rem 0 0;
+	flex-shrink: 0;
+}
+
+.check-copy {
+	display: flex;
+	flex-direction: column;
+	gap: 0.2rem;
+	min-width: 0;
+}
+
+.check-name {
+	font-size: 0.9rem;
+	color: var(--text);
+}
+
+.check-desc {
+	font-size: 0.78rem;
+	line-height: 1.45;
+	color: var(--muted);
+}
+
+.divider {
+	height: 1px;
+	background: var(--border);
+	border: 0;
+	margin: 1.25rem 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	*,
+	*::before,
+	*::after {
+		animation-duration: 0.01ms !important;
+		animation-iteration-count: 1 !important;
+		transition-duration: 0.01ms !important;
+		scroll-behavior: auto !important;
+	}
+}
+
+/* App shell */
+
+.app-shell {
+	display: flex;
+	flex-direction: column;
+	min-height: 100vh;
+}
+
+.app-header {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 1rem;
+	padding: 0.85rem 1.5rem;
+	border-bottom: 1px solid var(--border-subtle);
+	background: color-mix(in srgb, var(--bg) 88%, transparent);
+	position: sticky;
+	top: 0;
+	z-index: 10;
+	backdrop-filter: blur(12px);
+}
+
+.brand {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.55rem;
+	background: none;
+	border: none;
+	padding: 0.15rem;
+	cursor: pointer;
+	font: inherit;
+	color: var(--text);
+}
+
+.brand:disabled {
+	cursor: default;
+	opacity: 0.7;
+}
+
+.brand-text {
+	display: flex;
+	align-items: baseline;
+	gap: 0.4rem;
+}
+
+.brand-name {
+	font-weight: 600;
+	font-size: 0.95rem;
+	letter-spacing: -0.015em;
+}
+
+.brand-sub {
+	font-size: 0.68rem;
+	color: var(--muted);
+	font-family: 'JetBrains Mono', ui-monospace, monospace;
+	letter-spacing: 0.08em;
+	text-transform: uppercase;
+}
+
+.header-right {
+	display: flex;
+	align-items: center;
+	gap: 0.6rem;
+	min-width: 0;
+}
+
+.account-chip {
+	font-family: 'JetBrains Mono', ui-monospace, monospace;
+	font-size: 0.72rem;
+	color: var(--muted);
+	padding: 0.25rem 0.55rem;
+	border: 1px solid var(--border);
+	border-radius: 999px;
+	max-width: 18rem;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.header-signout {
+	width: auto;
+	margin-top: 0;
+	display: inline-flex;
+	align-items: center;
+	gap: 0.35rem;
+	padding: 0.35rem 0.7rem;
+	font-size: 0.78rem;
+}
+
+.header-signout:disabled {
+	opacity: 0.45;
+	cursor: not-allowed;
+}
+
+.version-pill {
+	font-family: 'JetBrains Mono', ui-monospace, monospace;
+	font-size: 0.68rem;
+	color: var(--text-dim);
+	padding: 0.2rem 0.45rem;
+	border: 1px solid var(--border-subtle);
+	border-radius: 999px;
+}
+
+main {
+	flex: 1;
+	padding-top: 1.5rem;
+	outline: none;
+}
+
+.loading-card {
+	max-width: 32rem;
+	margin: 3rem auto;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: 0.6rem;
+	color: var(--muted);
+	font-size: 0.88rem;
+	padding: 2rem;
+	border: 1px solid var(--border);
+	border-radius: 14px;
+	background: var(--surface);
+}
+
+.spinner {
+	width: 14px;
+	height: 14px;
+	border-radius: 50%;
+	border: 2px solid var(--border);
+	border-top-color: var(--accent);
+	animation: spin 0.6s linear infinite;
+	flex-shrink: 0;
+}
+
+.app-footer {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	flex-wrap: wrap;
+	gap: 0.5rem 1rem;
+	padding: 0.85rem 1.5rem;
+	border-top: 1px solid var(--border-subtle);
+	font-size: 0.76rem;
+	color: var(--muted);
+}
+
+.privacy-line {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.4rem;
+	margin: 0;
+}
+
+.privacy-line svg {
+	color: var(--accent);
+	flex-shrink: 0;
+}
+
+@media (max-width: 560px) {
+	.app-header,
+	.app-footer {
+		padding-left: 1rem;
+		padding-right: 1rem;
+	}
+	.brand-sub {
+		display: none;
+	}
+}
