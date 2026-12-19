@@ -1,0 +1,122 @@
+import { invoke } from '@tauri-apps/api/core';
+import { open, save } from '@tauri-apps/plugin-dialog';
+import { openUrl } from '@tauri-apps/plugin-opener';
+
+export type MalachiteSource = 'lastfm' | 'spotify';
+
+interface ExportFileEntry {
+	path: string;
+	name: string;
+	text: string;
+	size: number;
+	lastModified: number;
+}
+
+/** Read export files (or a folder of them) through the Rust side. */
+export async function readExportFiles(paths: string[], source: MalachiteSource): Promise<File[]> {
+	const extensions = source === 'lastfm' ? ['csv'] : ['json'];
+	const entries = await invoke<ExportFileEntry[]>('read_export_files', { paths, extensions });
+	return entries.map(
+		(entry) =>
+			new File([entry.text], entry.name, {
+				type: source === 'lastfm' ? 'text/csv' : 'application/json',
+				lastModified: entry.lastModified
+			})
+	);
+}
+
+/** A folder of Spotify exports often includes other JSON files; prefer StreamingHistory files. */
+export function preferSpotifyHistoryFiles(files: File[]): File[] {
+	const history = files.filter((file) => /streaming[_\s-]?history/i.test(file.name));
+	return history.length > 0 ? history : files;
+}
+
+export async function pickLastFmFile(): Promise<File[]> {
+	const picked = await open({
+		title: 'Choose a Last.fm CSV export',
+		multiple: false,
+		directory: false,
+		filters: [{ name: 'Last.fm CSV export', extensions: ['csv'] }]
+	});
+	if (!picked || Array.isArray(picked)) return [];
+	return readExportFiles([picked], 'lastfm');
+}
+
+export async function pickSpotifyFiles(mode: 'files' | 'folder'): Promise<File[]> {
+	if (mode === 'folder') {
+		const picked = await open({
+			title: 'Choose a folder with Spotify JSON exports',
+			multiple: false,
+			directory: true
+		});
+		if (!picked || Array.isArray(picked)) return [];
+		return preferSpotifyHistoryFiles(await readExportFiles([picked], 'spotify'));
+	}
+	const picked = await open({
+		title: 'Choose Spotify JSON exports',
+		multiple: true,
+		directory: false,
+		filters: [{ name: 'Spotify JSON export', extensions: ['json'] }]
+	});
+	if (!picked) return [];
+	return readExportFiles(Array.isArray(picked) ? picked : [picked], 'spotify');
+}
+
+/**
+ * Read files dropped onto the window. Tauri intercepts native drag and drop,
+ * so the paths arrive from the Rust side rather than through HTML File objects.
+ */
+export async function readDroppedExportFiles(
+	paths: string[],
+	source: MalachiteSource
+): Promise<File[]> {
+	const files = await readExportFiles(paths, source);
+	return source === 'spotify' ? preferSpotifyHistoryFiles(files) : files;
+}
+
+export async function openExternalUrl(url: string): Promise<void> {
+	const parsed = new URL(url);
+	if (
+		parsed.protocol !== 'https:' &&
+		!(parsed.protocol === 'http:' && parsed.hostname === '127.0.0.1')
+	) {
+		throw new Error('Refusing to open a link that is not HTTPS.');
+	}
+	await openUrl(parsed.toString());
+}
+
+export async function saveLogFile(contents: string, defaultName: string): Promise<string | null> {
+	const path = await save({
+		title: 'Save log',
+		defaultPath: defaultName,
+		filters: [{ name: 'Text log', extensions: ['txt', 'log'] }]
+	});
+	if (!path) return null;
+	await invoke<void>('write_text_file', { path, contents });
+	return path;
+}
+
+export async function copyToClipboard(text: string): Promise<boolean> {
+	try {
+		if (navigator.clipboard?.writeText) {
+			await navigator.clipboard.writeText(text);
+			return true;
+		}
+	} catch {
+		// fall back below
+	}
+	try {
+		const area = document.createElement('textarea');
+		area.value = text;
+		area.setAttribute('readonly', '');
+		area.style.position = 'fixed';
+		area.style.opacity = '0';
+		document.body.appendChild(area);
+		area.select();
+		const ok = document.execCommand('copy');
+		area.remove();
+		return ok;
+	} catch {
+		return false;
+	}
+}
