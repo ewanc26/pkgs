@@ -90,10 +90,13 @@ jobs:
             os: macos-26
             target: universal-apple-darwin
             rust_targets: aarch64-apple-darwin,x86_64-apple-darwin
-            bundles: dmg
+            bundles: app,dmg
             artifact: macos-universal
             artifact_paths: |
               packages/croft-click-desktop/src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg
+            updater_artifact_paths: |
+              packages/croft-click-desktop/src-tauri/target/universal-apple-darwin/release/bundle/macos/*.app.tar.gz
+              packages/croft-click-desktop/src-tauri/target/universal-apple-darwin/release/bundle/macos/*.app.tar.gz.sig
           - label: Windows x64
             os: windows-2025
             target: x86_64-pc-windows-msvc
@@ -103,6 +106,8 @@ jobs:
             artifact_paths: |
               packages/croft-click-desktop/src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis/*.exe
               packages/croft-click-desktop/src-tauri/target/x86_64-pc-windows-msvc/release/bundle/msi/*.msi
+            updater_artifact_paths: |
+              packages/croft-click-desktop/src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis/*.exe.sig
           - label: Linux x64
             os: ubuntu-24.04
             target: x86_64-unknown-linux-gnu
@@ -112,6 +117,8 @@ jobs:
             artifact_paths: |
               packages/croft-click-desktop/src-tauri/target/x86_64-unknown-linux-gnu/release/bundle/appimage/*.AppImage
               packages/croft-click-desktop/src-tauri/target/x86_64-unknown-linux-gnu/release/bundle/deb/*.deb
+            updater_artifact_paths: |
+              packages/croft-click-desktop/src-tauri/target/x86_64-unknown-linux-gnu/release/bundle/appimage/*.AppImage.sig
     steps:
       - uses: actions/checkout@v7
 
@@ -147,14 +154,32 @@ jobs:
       - name: Build workspace dependencies
         run: pnpm --filter croft-click-desktop... build
 
-      - name: Build bundles
+      - name: Build preview bundles
+        if: ${{ !startsWith(github.ref, 'refs/tags/croft-click-desktop/v') }}
         working-directory: packages/croft-click-desktop
+        run: pnpm tauri build --target ${{ matrix.target }} --bundles ${{ matrix.bundles }} --ci --config src-tauri/tauri.preview.conf.json
+
+      - name: Build signed update bundles
+        if: startsWith(github.ref, 'refs/tags/croft-click-desktop/v')
+        working-directory: packages/croft-click-desktop
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         run: pnpm tauri build --target ${{ matrix.target }} --bundles ${{ matrix.bundles }} --ci
 
       - uses: actions/upload-artifact@v7
         with:
           name: ${{ matrix.artifact }}
           path: ${{ matrix.artifact_paths }}
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Upload updater artefacts
+        if: startsWith(github.ref, 'refs/tags/croft-click-desktop/v')
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.artifact }}-updater
+          path: ${{ matrix.updater_artifact_paths }}
           if-no-files-found: error
           retention-days: 7
 
@@ -167,11 +192,13 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v7
+
       - uses: actions/download-artifact@v8
         with:
           path: artifacts
 
-      - name: Collect unsigned artefacts and checksums
+      - name: Collect artefacts, manifest and checksums
         shell: bash
         run: |
           set -euo pipefail
@@ -197,9 +224,17 @@ jobs:
           copy_first '*.msi' "croft-click-desktop-${VERSION}-windows-x64-unsigned.msi"
           copy_first '*.AppImage' "croft-click-desktop-${VERSION}-linux-x64-unsigned.AppImage"
           copy_first '*.deb' "croft-click-desktop-${VERSION}-linux-x64-unsigned.deb"
+          copy_first '*.app.tar.gz' "croft-click-desktop-${VERSION}-macos-universal-unsigned.app.tar.gz"
+          copy_first '*.app.tar.gz.sig' "croft-click-desktop-${VERSION}-macos-universal-unsigned.app.tar.gz.sig"
+          copy_first '*.exe.sig' "croft-click-desktop-${VERSION}-windows-x64-unsigned-setup.exe.sig"
+          copy_first '*.AppImage.sig' "croft-click-desktop-${VERSION}-linux-x64-unsigned.AppImage.sig"
+
+          node packages/croft-click-desktop/scripts/release-manifest.mjs \
+            release "$VERSION" "$TAG" "$GITHUB_REPOSITORY" \
+            "Unsigned preview build of croft.click desktop ${VERSION}. See the GitHub release for details and warnings."
 
           ls -lh release
-          (cd release && sha256sum croft-click-desktop-* > SHA256SUMS.txt)
+          (cd release && sha256sum croft-click-desktop-* latest.json > SHA256SUMS.txt)
           cat release/SHA256SUMS.txt
 
       - name: Write release notes
@@ -230,6 +265,8 @@ jobs:
 
           SHA-256 checksums for every file are attached as SHA256SUMS.txt.
 
+          Signed Tauri updater bundles, their .sig files and latest.json are attached for automatic updates from version 0.1.1 onwards. The same manifest is published on the rolling croft-click-desktop/latest release used by the app's updater endpoint.
+
           More croft.click tools are at https://croft.click.
           EOF
 
@@ -251,4 +288,26 @@ jobs:
             gh release create "$TAG" release/* --verify-tag \
               --title "croft.click desktop ${VERSION} (unsigned preview)" \
               --notes-file release-notes.md
+          fi
+
+      - name: Publish updater manifest
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          MANIFEST_TAG="croft-click-desktop/latest"
+          NOTES="Rolling updater manifest for the croft.click desktop app. Current release: https://github.com/${GITHUB_REPOSITORY}/releases/tag/${GITHUB_REF_NAME}"
+          if gh release view "$MANIFEST_TAG" >/dev/null 2>&1; then
+            gh release edit "$MANIFEST_TAG" \
+              --title "croft.click desktop updater manifest" \
+              --notes "$NOTES" \
+              --prerelease
+            gh release upload "$MANIFEST_TAG" release/latest.json --clobber
+          else
+            gh release create "$MANIFEST_TAG" release/latest.json \
+              --prerelease \
+              --title "croft.click desktop updater manifest" \
+              --notes "$NOTES"
           fi

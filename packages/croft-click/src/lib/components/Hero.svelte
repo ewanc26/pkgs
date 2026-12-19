@@ -2,7 +2,7 @@
 	import { ArrowDown, Download } from "@lucide/svelte";
 
 	const DESKTOP_RELEASE_URL =
-		"https://github.com/ewanc26/pkgs/releases/tag/croft-click-desktop/v0.1.0";
+		"https://github.com/ewanc26/pkgs/releases/tag/croft-click-desktop/v0.1.1";
 
 	/** Editorial hero: a left-aligned headline with the live-usage signal beside it. */
 	let { usageLabel }: { usageLabel?: string } = $props();

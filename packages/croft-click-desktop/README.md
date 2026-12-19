@@ -2,7 +2,7 @@
 
 A native desktop wrapper for the croft.click tools, built with Tauri 2 (Rust shell) and Svelte. It is private to this monorepo and is not published to npm.
 
-**Status: Phase 1 preview.** The shell, shared sign-in and the complete Malachite flow (Last.fm CSV and Spotify JSON, with progress, stop and resume) are in place. The other tools are listed in the picker as Phase 2 work. No release artefacts or signing certificates are wired yet; see [Signing and release](#signing-and-release).
+**Status: Phase 1 preview.** The shell, shared sign-in and the complete Malachite flow (Last.fm CSV and Spotify JSON, with progress, stop and resume) are in place. The other tools are listed in the picker as Phase 2 work. Unsigned preview builds are published on GitHub Releases with a signed Tauri updater manifest; OS code signing and notarisation are not enabled yet. See [Signing and release](#signing-and-release).
 
 ## Why this exists
 
@@ -97,8 +97,8 @@ The app and footer say: "Everything runs locally on this computer. No analytics,
 
 ### Phase 3 (in progress)
 
-- CI and release workflow (`.github/workflows/desktop.yml`) builds macOS universal, Windows x64 and Linux x64 (AppImage and `.deb`) on pull requests touching the desktop package or its workspace dependencies, with desktop-specific checks and Rust tests (the crate has its own `[workspace]`, so root `cargo test` does not cover it). Pushing a `croft-click-desktop/v*` tag publishes a GitHub Release.
-- Tauri updater manifests and plugin configuration remain to be added before turning updates on.
+- CI and release workflow (`.github/workflows/desktop.yml`) builds macOS universal, Windows x64 and Linux x64 (AppImage and `.deb`) on pull requests touching the desktop package or its workspace dependencies, with desktop-specific checks and Rust tests (the crate has its own `[workspace]`, so root `cargo test` does not cover it). Pushing a `croft-click-desktop/v*` tag publishes a GitHub Release with signed updater artefacts and `latest.json`.
+- The Tauri updater plugin, signing key and release manifest are configured; see [Tauri updater](#tauri-updater). No update-check UI is wired into the app yet.
 - Code signing and notarisation remain to be enabled when certificates and secrets are available.
 
 ## Signing and release
@@ -107,9 +107,9 @@ No certificates are assumed to exist yet. Builds must be labelled as unsigned pr
 
 ### Release workflow
 
-`.github/workflows/desktop.yml` runs desktop checks and the macOS, Windows and Linux build matrix on pull requests that touch the package or its workspace dependencies. Pushing a tag matching `croft-click-desktop/v*` runs the same matrix and publishes a GitHub Release. The current preview tag is `croft-click-desktop/v0.1.0`.
+`.github/workflows/desktop.yml` runs desktop checks and the macOS, Windows and Linux build matrix on pull requests that touch the package or its workspace dependencies. Pushing a tag matching `croft-click-desktop/v*` runs the same matrix and publishes a GitHub Release. The current preview tag is `croft-click-desktop/v0.1.1`.
 
-Each release is labelled as an unsigned preview and contains:
+Each release is labelled as an unsigned preview (OS-level signing is still skipped) and contains:
 
 | Platform                        | Artefacts                                                                                                                   |
 | ------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
@@ -117,7 +117,7 @@ Each release is labelled as an unsigned preview and contains:
 | Windows x64                     | `croft-click-desktop-<version>-windows-x64-unsigned-setup.exe` and `croft-click-desktop-<version>-windows-x64-unsigned.msi` |
 | Linux x64                       | `croft-click-desktop-<version>-linux-x64-unsigned.AppImage` and `croft-click-desktop-<version>-linux-x64-unsigned.deb`      |
 
-`SHA256SUMS.txt` is attached to every release. The workflow skips signing while no certificate secrets are configured; the steps below remain the checklist for enabling it. The croft.click homepage links to the current release.
+It also attaches the Tauri updater artefacts (macOS `.app.tar.gz`, Windows NSIS `.exe`, Linux `.AppImage`), their `.sig` files, `latest.json` and `SHA256SUMS.txt`. The same manifest is copied to the rolling `croft-click-desktop/latest` pre-release that the app's updater endpoint reads. The workflow skips OS code signing while no certificate secrets are configured; the steps below remain the checklist for enabling it. The croft.click homepage links to the current release.
 
 ### Targets
 
@@ -147,12 +147,17 @@ Each release is labelled as an unsigned preview and contains:
 
 ### Tauri updater
 
-- Sign update manifests with a Tauri updater keypair. The public key goes in `tauri.conf.json`; the private key and password live only in GitHub Actions secrets (`TAURI_SIGNING_PRIVATE_KEY`, `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`) for the release workflow. Back up the private key offline; losing it means existing installs cannot verify future updates.
-- Publish `latest.json` and signed bundles as GitHub Release assets, with the endpoint configured in Phase 3. Updater signing is separate from OS code signing; both are required.
+- `tauri-plugin-updater` is registered in `src-tauri/src/lib.rs` with `updater:default` in the main window capability, and `bundle.createUpdaterArtifacts: true` is set in `tauri.conf.json`. `@tauri-apps/plugin-updater` is installed for a future update UI.
+- The updater public key lives in `plugins.updater.pubkey` in `tauri.conf.json`. The private key and its password live only in GitHub Actions secrets (`TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`); the release build exports them only for tag builds. Back up the private key offline; losing it means existing installs cannot verify future updates.
+- `requireSignedVersion: true` is enabled. The Tauri CLI embeds the app version in the signed trusted comment, so a tampered manifest cannot pair a new version with an older signed artefact.
+- The endpoint is `https://github.com/ewanc26/pkgs/releases/download/croft-click-desktop%2Flatest/latest.json`, served from the rolling prerelease tag `croft-click-desktop/latest`. Each release uploads a new `latest.json` there and to the versioned release, while signed updater bundles stay on the immutable versioned release. This avoids `/releases/latest` because other packages in this monorepo also publish GitHub Releases.
+- `packages/croft-click-desktop/scripts/release-manifest.mjs` builds `latest.json` from the signed `.sig` files. Supported targets are `darwin-aarch64`, `darwin-x86_64` (both pointing at the universal macOS `.app.tar.gz`), `windows-x86_64` (NSIS setup `.exe`) and `linux-x86_64` (AppImage). `.deb` and `.msi` remain manual installers.
+- The app checks for updates only when code calls the updater API; no background check or update UI exists yet. Updater verification is separate from OS code signing, so unsigned preview warnings still apply.
 
 ### Release hygiene
 
 - GitHub Releases only; attach SHA-256 checksums and clearly mark unsigned artefacts.
+- Keep the rolling `croft-click-desktop/latest` pre-release pointing at the newest `latest.json`, and never delete or rotate the updater key without re-signing every release users can update from.
 - The root CI workflow is unchanged and runs this private package's build/check/type-check/test once merged.
 - Keep branch history linear with rebase merges and small commits.
 
@@ -170,11 +175,11 @@ Each release is labelled as an unsigned preview and contains:
 - **Stop:** gated to finish the current write batch, then stop cleanly.
 - **No analytics, no tracking, no server storage**; logs are local, copied or saved only on request.
 - **Phase 1 picker:** the other six tools are visible but disabled with a "Phase 2" badge so the home screen is complete without pretending they work.
-- **Dev builds:** no signing or updater yet; Phase 3 owns CI matrix, release workflow, updater and signing.
+- **Dev builds:** OS signing and notarisation are still pending; Tauri updater signing and manifests are configured for tagged releases.
 
 ## Development
 
-Requirements: Node 24.x, pnpm ≥ 9, Rust 1.88+ and the Tauri 2 prerequisites for the platform. The package has its own Cargo workspace, so root `cargo test` does not include it.
+Requirements: Node 24.x, pnpm ≥ 9, Rust 1.90+ and the Tauri 2 prerequisites for the platform. The package has its own Cargo workspace, so root `cargo test` does not include it.
 
 ```sh
 pnpm --filter croft-click-desktop install

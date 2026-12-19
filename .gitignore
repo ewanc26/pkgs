@@ -11,6 +11,7 @@ dist
 .test-dist
 .svelte-kit
 target
+.secrets/
 
 # Cleanup backups contain your listening history
 malachite-cleanup-backup-*.json

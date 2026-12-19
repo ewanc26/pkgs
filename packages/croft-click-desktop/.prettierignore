@@ -6,6 +6,7 @@ bun.lock
 bun.lockb
 
 # Build output and generated files
+.secrets/
 dist/
 .svelte-kit/
 src-tauri/target/

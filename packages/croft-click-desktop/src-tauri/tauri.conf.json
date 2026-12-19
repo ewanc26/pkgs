@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "croft.click",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "identifier": "click.croft.desktop",
   "build": {
     "beforeDevCommand": "pnpm dev",
@@ -30,6 +30,7 @@
   "bundle": {
     "active": true,
     "targets": "all",
+    "createUpdaterArtifacts": true,
     "category": "Productivity",
     "shortDescription": "Local desktop tools for croft.click",
     "longDescription": "Run the croft.click AT Protocol tools on your computer, without Node or a terminal. Export files stay local, and records go straight to your own PDS.",
@@ -45,6 +46,15 @@
       "minimumSystemVersion": "11.0",
       "hardenedRuntime": true,
       "entitlements": "entitlements.plist"
+    }
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDIyNkMzQTAxRUQwQzZBNDMKUldSRGFnenRBVHBzSWdRUG93M3VhVno2UXpXQlRVbUF0ZnY1eldwTHpLZkhVd1NmU3RhdjRsK2sK",
+      "endpoints": [
+        "https://github.com/ewanc26/pkgs/releases/download/croft-click-desktop%2Flatest/latest.json"
+      ],
+      "requireSignedVersion": true
     }
   }
 }
