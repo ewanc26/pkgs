@@ -95,16 +95,29 @@ The app and footer say: "Everything runs locally on this computer. No analytics,
 - Phase 2 extras from #124: tray/background behaviour, hide on close while running, auto-resume, start on login, notifications. Keep these opt-in and accessible; privacy wording stays truthful when background mode is off.
 - Revisit whether Malachite should also expose its CLI-only modes in desktop.
 
-### Phase 3
+### Phase 3 (in progress)
 
-- CI matrix for macOS (arm64 and x64), Windows x64 and Linux (AppImage and `.deb`), plus desktop-specific Rust checks (the crate has its own `[workspace]`, so root `cargo test` does not cover it yet).
-- Release workflow publishing GitHub Releases and Tauri updater manifests.
-- Code signing and notarisation as below.
-- Add `updater` plugin configuration, pubkey and release endpoint before turning updates on.
+- CI and release workflow (`.github/workflows/desktop.yml`) builds macOS universal, Windows x64 and Linux x64 (AppImage and `.deb`) on pull requests touching the desktop package or its workspace dependencies, with desktop-specific checks and Rust tests (the crate has its own `[workspace]`, so root `cargo test` does not cover it). Pushing a `croft-click-desktop/v*` tag publishes a GitHub Release.
+- Tauri updater manifests and plugin configuration remain to be added before turning updates on.
+- Code signing and notarisation remain to be enabled when certificates and secrets are available.
 
 ## Signing and release
 
-No certificates are assumed to exist yet. Phase 1 builds are unsigned development builds and must be labelled that way. The signing steps below are kept ready to enable in Phase 3; no secrets or signing identities are committed.
+No certificates are assumed to exist yet. Builds must be labelled as unsigned previews until signing is enabled. The signing steps below are kept ready to enable; no secrets or signing identities are committed.
+
+### Release workflow
+
+`.github/workflows/desktop.yml` runs desktop checks and the macOS, Windows and Linux build matrix on pull requests that touch the package or its workspace dependencies. Pushing a tag matching `croft-click-desktop/v*` runs the same matrix and publishes a GitHub Release. The current preview tag is `croft-click-desktop/v0.1.0`.
+
+Each release is labelled as an unsigned preview and contains:
+
+| Platform                        | Artefacts                                                                                                                   |
+| ------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| macOS (Apple Silicon and Intel) | `croft-click-desktop-<version>-macos-universal-unsigned.dmg`                                                                |
+| Windows x64                     | `croft-click-desktop-<version>-windows-x64-unsigned-setup.exe` and `croft-click-desktop-<version>-windows-x64-unsigned.msi` |
+| Linux x64                       | `croft-click-desktop-<version>-linux-x64-unsigned.AppImage` and `croft-click-desktop-<version>-linux-x64-unsigned.deb`      |
+
+`SHA256SUMS.txt` is attached to every release. The workflow skips signing while no certificate secrets are configured; the steps below remain the checklist for enabling it. The croft.click homepage links to the current release.
 
 ### Targets
 
@@ -120,7 +133,7 @@ No certificates are assumed to exist yet. Phase 1 builds are unsigned developmen
 - Enable hardened runtime (`bundle.macOS.hardenedRuntime: true`, already set in `tauri.conf.json`) and use the minimal entitlements file `src-tauri/entitlements.plist` (currently an empty dictionary: the app is not sandboxed and needs no extra entitlements for outbound HTTPS, loopback listener or generic Keychain items). Review any addition before notarisation.
 - Notarise with `notarytool` using App Store Connect API key secrets (`APPLE_API_ISSUER`, `APPLE_API_KEY`, `APPLE_API_KEY_PATH`) or Apple ID app-specific password secrets, then staple the ticket. Tauri's macOS bundler supports these via environment variables.
 - Build both architectures (matrix or universal). Minimum system version is macOS 11.0.
-- Unsigned debug builds are ad-hoc signed only and must be labelled "unsigned preview"; do not present them as notarised.
+- Unsigned builds are ad-hoc signed only and must be labelled "unsigned preview"; do not present them as notarised.
 
 ### Windows
 
@@ -140,7 +153,7 @@ No certificates are assumed to exist yet. Phase 1 builds are unsigned developmen
 ### Release hygiene
 
 - GitHub Releases only; attach SHA-256 checksums and clearly mark unsigned artefacts.
-- No deployment or release workflow is added in Phase 1 (the existing root CI workflow is unchanged; it will run this private package's build/check/type-check/test once merged).
+- The root CI workflow is unchanged and runs this private package's build/check/type-check/test once merged.
 - Keep branch history linear with rebase merges and small commits.
 
 ## Decisions made (and open questions)
