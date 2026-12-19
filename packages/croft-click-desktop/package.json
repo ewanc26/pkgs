@@ -1,6 +1,6 @@
 {
 	"name": "croft-click-desktop",
-	"version": "0.1.0",
+	"version": "0.1.1",
 	"description": "Native desktop wrapper for the croft.click tools: Malachite, Opal, Jasper, Bismuth, Geode, rock-tumbl and Tourmaline",
 	"author": "Ewan Croft",
 	"license": "AGPL-3.0-only",
@@ -28,6 +28,7 @@
 		"@tauri-apps/api": "^2.13.0",
 		"@tauri-apps/plugin-dialog": "^2.9.0",
 		"@tauri-apps/plugin-opener": "^2.7.3",
+		"@tauri-apps/plugin-updater": "^2.14.1",
 		"svelte": "^5.57.1"
 	},
 	"devDependencies": {

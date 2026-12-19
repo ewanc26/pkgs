@@ -6,6 +6,7 @@
     "core:default",
     "dialog:allow-open",
     "dialog:allow-save",
+    "updater:default",
     {
       "identifier": "opener:allow-open-url",
       "allow": [{ "url": "https://*" }, { "url": "http://127.0.0.1:*" }]
