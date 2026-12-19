@@ -49,7 +49,7 @@ The webview runs the browser-compatible TypeScript tools straight from `@ewanc26
 - One sign-in is shared across all tools. The client asks for the union of the scopes every CLI requests, including `repo:click.croft.toolkit.use`, `repo:fm.teal.feed.play`, `repo:fm.teal.alpha.feed.play` and `repo:app.rocksky.scrobble`. A granted scope list that misses any required scope is rejected and the session is revoked.
 - Tokens and state live only in the OS keychain (service name `croft.click desktop`), never in plain files. Values are split into 700-character chunks with generation metadata because Windows Credential Manager caps a generic credential blob at 2560 bytes. Session DPoP keys are stored as a private JWK inside the keychain JSON and rebuilt into a signing key on restore.
 - Sign out revokes the active session with the PDS where possible, clears every known session and the index entry from the keychain, and clears in-memory OAuth state.
-- Optional local-network testing: `ATPROTO_PLC_URL` and `ATPROTO_HANDLE_RESOLVER` are read from the environment by the Rust `app_info` command and passed to the identity resolver and OAuth client (with HTTP allowed). This lets the desktop app sign in to an [Atmosphere in a Box](https://tangled.org/kandake.africa/atmosphereinabox) sandbox, as `CONTRIBUTING.md` describes. It has not been exercised end to end in this phase.
+- Optional local-network testing: `ATPROTO_PLC_URL` and `ATPROTO_HANDLE_RESOLVER` are read from the environment by the Rust `app_info` command and passed to the identity resolver and OAuth client (with HTTP allowed). This lets the desktop app sign in to an [Atmosphere in a Box](https://tangled.org/kandake.africa/atmosphereinabox) sandbox, as `CONTRIBUTING.md` describes. Phase 1 verified the Malachite flow against a local sandbox at the desktop module and Svelte UI level (Chromium with Tauri IPC stubbed); launching the macOS app itself against the sandbox still requires `aiab access enable` (or equivalent relay, CA trust and hosts entries) for WKWebView.
 
 ### Malachite import
 
@@ -172,7 +172,7 @@ cd packages/croft-click-desktop/src-tauri && cargo test
 pnpm --filter croft-click-desktop tauri dev
 ```
 
-For Atmosphere in a Box testing, set `ATPROTO_PLC_URL` and `ATPROTO_HANDLE_RESOLVER` before launching the app. Never test PDS writes against a real account.
+For Atmosphere in a Box testing, set `ATPROTO_PLC_URL` and `ATPROTO_HANDLE_RESOLVER` before launching the app and make the sandbox hostnames and CA reachable to the app (for example with `aiab access enable`). Never test PDS writes against a real account.
 
 ## Licence
 
