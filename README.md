@@ -25,6 +25,7 @@ Full documentation at **[docs.ewancroft.uk](https://docs.ewancroft.uk/projects/p
 | [`geode-web`](./packages/geode-web)                                | Import a ZIP of images as a Colibri Social emoji pack (web frontend, private) |
 | [`malachite`](./packages/malachite)                                | Music listening history → AT Protocol scrobble importer (CLI)        |
 | [`malachite-web`](./packages/malachite-web)                        | Music listening history → AT Protocol scrobble importer (web frontend, private) |
+| [`croft-click-desktop`](./packages/croft-click-desktop)            | Native desktop app for the croft.click tools (Tauri 2 + Svelte, private) |
 | [`nix-config-tools`](./packages/nix-config-tools)                  | Nix config management tools (Rust)                                   |
 | [`llm-analyser`](./packages/llm-analyser)                          | `.docx` analysis with Ollama (Python)                                |
 | [`@ewanc26/rock-tumbl`](./packages/rock-tumbl)                     | Starter package for rock-tumbl                                       |
