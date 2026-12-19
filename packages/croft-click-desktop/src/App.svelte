@@ -8,7 +8,6 @@
 	import brand from './lib/assets/brand/croft-click.svg';
 	import { APP_VERSION, type ToolId } from './lib/config/tools';
 	import {
-		SavedSignInExpiredError,
 		configureOAuthIdentity,
 		restoreSession,
 		signOut,
@@ -85,11 +84,7 @@
 						: 'Signed in with your saved account.';
 				}
 			} catch (error) {
-				if (error instanceof SavedSignInExpiredError) {
-					setNotice(error, 'restore saved sign-in');
-				} else {
-					setNotice(error, 'restore saved sign-in');
-				}
+				setNotice(error, 'restore saved sign-in');
 			} finally {
 				restoring = false;
 			}
