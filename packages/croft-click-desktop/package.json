@@ -1,0 +1,47 @@
+{
+	"name": "croft-click-desktop",
+	"version": "0.1.0",
+	"description": "Native desktop wrapper for the croft.click tools: Malachite, Opal, Jasper, Bismuth, Geode, rock-tumbl and Tourmaline",
+	"author": "Ewan Croft",
+	"license": "AGPL-3.0-only",
+	"private": true,
+	"type": "module",
+	"scripts": {
+		"dev": "vite",
+		"build": "vite build",
+		"preview": "vite preview",
+		"check": "svelte-check --tsconfig ./tsconfig.json",
+		"type-check": "svelte-check --tsconfig ./tsconfig.json",
+		"test": "vitest run",
+		"lint": "prettier --check .",
+		"format": "prettier --write .",
+		"tauri": "tauri"
+	},
+	"dependencies": {
+		"@atproto/jwk-jose": "^0.2.0",
+		"@atproto/lex": "^0.3.0",
+		"@atproto/oauth-client": "^0.7.0",
+		"@bsky/sdk": "^1.7.0",
+		"@ewanc26/croft-click-core": "workspace:*",
+		"@ewanc26/landing-ui": "workspace:*",
+		"@lucide/svelte": "^0.575.0",
+		"@tauri-apps/api": "^2.13.0",
+		"@tauri-apps/plugin-dialog": "^2.9.0",
+		"@tauri-apps/plugin-opener": "^2.7.3",
+		"svelte": "^5.57.1"
+	},
+	"devDependencies": {
+		"@sveltejs/vite-plugin-svelte": "^7.0.0",
+		"@tailwindcss/vite": "^4.1.18",
+		"@tauri-apps/cli": "^2.13.1",
+		"@types/node": "^25.5.0",
+		"prettier": "^3.8.3",
+		"prettier-plugin-svelte": "^3.5.1",
+		"prettier-plugin-tailwindcss": "^0.7.2",
+		"svelte-check": "^4.3.6",
+		"tailwindcss": "^4.1.18",
+		"typescript": "^6.0.2",
+		"vite": "^8.1.6",
+		"vitest": "^4.1.12"
+	}
+}

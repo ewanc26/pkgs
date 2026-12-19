@@ -1,0 +1,14 @@
+{
+  "identifier": "default",
+  "description": "Permissions for the main croft.click window",
+  "windows": ["main"],
+  "permissions": [
+    "core:default",
+    "dialog:allow-open",
+    "dialog:allow-save",
+    {
+      "identifier": "opener:allow-open-url",
+      "allow": [{ "url": "https://*" }, { "url": "http://127.0.0.1:*" }]
+    }
+  ]
+}

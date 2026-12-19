@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Minimal hardened-runtime entitlements for croft.click desktop.
+  The app is not sandboxed: outbound HTTPS and generic Keychain items need no
+  extra entitlements. Keep this file empty unless a concrete capability
+  requires an exception, and review any addition before notarisation.
+-->
+<plist version="1.0">
+  <dict></dict>
+</plist>

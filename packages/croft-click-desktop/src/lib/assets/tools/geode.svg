@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="geode">
+  <path d="M32 4 55 16 60 38 46 58 18 58 4 38 9 16Z" fill="#3b3247" stroke="#6f6380" stroke-width="2" stroke-linejoin="round"/>
+  <path d="M32 13 47 21 51 37 41 50 23 50 13 37 17 21Z" fill="#1c1426"/>
+  <path d="M32 15 38 31 32 48 26 31Z" fill="#b08cf0"/>
+  <path d="M19 23 30 31 25 47 15 36Z" fill="#8b62d9"/>
+  <path d="M45 23 34 31 39 47 49 36Z" fill="#8b62d9"/>
+  <path d="M32 15 38 31 32 31Z" fill="#d9c6fb"/>
+  <path d="M19 23 30 31 24 33Z" fill="#c4a8f6"/>
+  <path d="M45 23 34 31 40 33Z" fill="#c4a8f6"/>
+</svg>
