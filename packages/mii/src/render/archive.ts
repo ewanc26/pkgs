@@ -96,9 +96,15 @@ export interface TextureTrailer {
 	baseLevelSize: number;
 	width: number;
 	height: number;
-	/** Format code; the mapping to pixel formats is not established. */
-	format: number;
-	/** The last three bytes, kept raw. */
+	/**
+	 * Number of mip levels (inferred: 1 exactly when `baseLevelSize` is 0, for every
+	 * texture in FFLResHigh). This byte was first mistaken for a pixel format.
+	 */
+	mipCount: number;
+	/**
+	 * The last three bytes, kept raw. The first of them (0, 1 or 2) may select the
+	 * pixel format or tiling; not established.
+	 */
 	extra: [number, number, number];
 }
 
@@ -109,7 +115,7 @@ export function textureTrailer(inflated: Uint8Array): TextureTrailer | undefined
 		baseLevelSize: u32(t, 0),
 		width: (t[4] << 8) | t[5],
 		height: (t[6] << 8) | t[7],
-		format: t[8],
+		mipCount: t[8],
 		extra: [t[9], t[10], t[11]]
 	};
 }

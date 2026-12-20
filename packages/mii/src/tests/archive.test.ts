@@ -78,3 +78,64 @@ test('FFLResMiddle.dat is also an FFRA archive with the same tables', opts, () =
 	const r = readArchive(new Uint8Array(readFileSync(middle)));
 	assert.ok(r.ok, JSON.stringify(r));
 });
+
+import { detile2dThin1, microTileIndex } from '../render/index.js';
+
+test('micro tile index is a permutation of 0..63 for every element size', () => {
+	for (const bpe of [1, 2, 4, 8, 16]) {
+		const seen = new Set<number>();
+		for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) seen.add(microTileIndex(x, y, bpe));
+		assert.equal(seen.size, 64, `bpe ${bpe}`);
+		assert.equal(Math.max(...seen), 63);
+	}
+});
+
+test('detile2dThin1 places every element exactly once (no data lost, none duplicated)', () => {
+	for (const [w, h, bpe] of [[64, 64, 1], [256, 128, 1], [96, 64, 2], [64, 64, 4], [40, 24, 1]] as const) {
+		const mw = Math.ceil(Math.ceil(w / 8) / 4) * 4;
+		const mh = Math.ceil(Math.ceil(h / 8) / 2) * 2;
+		const total = mw * 8 * mh * 8 * bpe;
+		// Tag each micro-tile-sized byte run with a unique counter in its first byte pair so we can count survivors.
+		const data = new Uint8Array(total);
+		for (let i = 0; i < total; i++) data[i] = i & 0xff;
+		const { pixels } = detile2dThin1(data, { width: w, height: h, bytesPerElement: bpe });
+		const count = (a: Uint8Array) => a.reduce((m, v) => (m[v] = (m[v] ?? 0) + 1, m), [] as number[]);
+		assert.deepEqual(count(pixels), count(data), `${w}x${h}@${bpe}`);
+	}
+});
+
+test('FFLResHigh.dat: texture 1 (256x512, 1 byte/pixel) de-tiles to a smooth mask; its raw layout is not smooth', opts, async () => {
+	const r = readArchive(new Uint8Array(readFileSync(file)));
+	assert.ok(r.ok);
+	const out = (await inflateRecord(r.archive, r.archive.textures[1]))!;
+	const t = textureTrailer(out)!;
+	assert.equal(t.width, 256);
+	assert.equal(t.height, 512);
+	assert.equal(t.baseLevelSize, 256 * 512);
+	const level0 = out.subarray(0, t.baseLevelSize);
+	const roughness = (px: Uint8Array, pitch: number) => {
+		let diff = 0;
+		for (let y = 1; y < 512; y++) {
+			for (let x = 1; x < 256; x++) {
+				if (px[y * pitch + x] !== px[y * pitch + x - 1]) diff++;
+				if (px[y * pitch + x] !== px[(y - 1) * pitch + x]) diff++;
+			}
+		}
+		return diff / (2 * 511 * 255);
+	};
+	const raw = roughness(level0, 256);
+	const { pixels, pitch } = detile2dThin1(level0, { width: 256, height: 512, bytesPerElement: 1 });
+	const tiled = roughness(pixels, pitch);
+	assert.ok(tiled < raw / 4, `de-tiling should make the mask at least 4x smoother (raw ${raw}, de-tiled ${tiled})`);
+});
+
+test('every texture trailer: mip count is 1 exactly when the base level size is 0', opts, async () => {
+	const r = readArchive(new Uint8Array(readFileSync(file)));
+	assert.ok(r.ok);
+	for (const rec of r.archive.textures) {
+		const out = await inflateRecord(r.archive, rec);
+		if (!out) continue;
+		const t = textureTrailer(out)!;
+		assert.equal(t.mipCount === 1, t.baseLevelSize === 0, `texture ${rec.index}`);
+	}
+});

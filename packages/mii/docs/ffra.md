@@ -39,17 +39,26 @@ few records later, or those entries are a different kind of record). Left unexpl
 
 Each inflated texture ends in a 12-byte trailer, all big-endian:
 
-| Bytes | Meaning (inferred) |
+| Bytes | Meaning |
 |---|---|
-| 0-3 | byte size of the first mip level; for example 256x512 at 1 byte per pixel gives `0x20000`; 0 when there is only one level |
+| 0-3 | byte size of the first mip level; for example 256x512 at 1 byte per pixel gives `0x20000`; 0 when there is only one level (inferred, holds for all 199 textures) |
 | 4-5 | width |
 | 6-7 | height |
-| 8 | format code (seen: 1, 4, 5, 6, 7); not mapped to pixel formats |
-| 9-11 | not understood (`00 00 00`, `02 00 00`, `01 00 00`, `01 02 00`...) |
+| 8 | **mip count** (inferred: it is 1 exactly when byte 0-3 is 0, for all 199 textures). An earlier version of these notes called this a pixel format code; that was wrong |
+| 9 | 0, 1 or 2; possibly the pixel format or a tiling selector, not established |
+| 10-11 | zero in everything seen |
 
-Evidence: an 8x8 texture is 268 bytes = 8*8*4 + 12; 175884 bytes = 256*512 + mip chain + 12.
-The pixel data is **not** decoded: it is very likely Wii U GX2 tiled/swizzled data, which would
-need a de-tiling step and a format table; neither is done.
+The pixel data is **Wii U GX2 tiled** data. For the one texture that is plain 8 bits per pixel
+(index 1, 256x512, an opaque-looking mask) the "2D thin1" layout described in the public GX2
+tiling documentation (8x8 micro tiles, 4x2 macro tiles, 8 streams interleaved in 256-byte
+chunks, swizzle 0) turns the raw bytes into a clean image (checked by eye and by a test that
+requires the result to be several times smoother than the raw bytes). `detile2dThin1` in
+`src/render/detile.ts` implements that; it handles only the first mip level.
+
+Not established: the pixel formats of the other 198 textures (their sizes do not all fit one
+byte per pixel; some look block-compressed or padded to a wider pitch), the pitch alignment rule
+for odd widths such as 76, 88 or 114, the swizzle value, and the tile mode of surfaces smaller
+than a macro tile (those use a simpler 1D layout per the same documentation).
 
 ## What FFLResMiddleLG.dat is (verified difference, purpose inferred)
 
@@ -67,7 +76,7 @@ it is a language variant is **unverified**; this data does not show which textur
 
 ## Not done (Phase 4 remainder)
 
-Mapping format codes to pixel formats, GX2 de-tiling, the vertex/index layout of shapes, which
+Working out the pixel formats of the other textures, pitch rules, small-surface (1D) tiling, the vertex/index layout of shapes, which
 texture and shape each part ID refers to, how the face layers are composed, and everything
 about rendering and GLB export. Each is a separate piece of reverse engineering with no
 documentation to cite.

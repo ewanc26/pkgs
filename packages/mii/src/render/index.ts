@@ -11,3 +11,4 @@ export {
 	type ArchiveResult,
 	type TextureTrailer
 } from './archive.js';
+export { detile2dThin1, microTileIndex, type DetileOptions } from './detile.js';

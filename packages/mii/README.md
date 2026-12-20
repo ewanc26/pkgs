@@ -73,7 +73,7 @@ Not done:
 - **Local renderer** (`@ewanc26/mii/render`). Only the first step exists: `readArchive`,
   `inflateRecord` and `textureTrailer` read the container of a face library the user supplies
   (tables, zlib entries, texture dimensions), from empirical notes in [docs/ffra.md](docs/ffra.md).
-  Texture decoding (GX2 tiling, pixel formats), shape geometry, part-ID mapping, composition,
+  `detile2dThin1` de-tiles the first level of a GX2 "2D thin1" surface (verified on one 8-bit texture only). Remaining: the other texture pixel formats and pitch rules, shape geometry, part-ID mapping, composition,
   GLB export and the three.js layer are not done. Nintendo textures and meshes are never
   bundled; the renderer works only on an archive from the user's own console.
 - Wii RCD style-ID <-> editor-grid mapping (only the Wii U table is documented).
