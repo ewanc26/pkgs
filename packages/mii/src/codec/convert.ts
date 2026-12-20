@@ -1,6 +1,7 @@
 import { RANGES } from '../data/ranges.js';
 import type { Generation, Mii } from '../model/types.js';
 import { getValue, setValue } from './shared/access.js';
+import type { BuildOptions } from './shared/spec.js';
 import { buildWith, validateMii } from './shared/engine.js';
 import { FFSD_SPEC } from './ffsd/spec.js';
 import { RCD_SPEC } from './rcd/spec.js';
@@ -92,10 +93,10 @@ export function convertModel(mii: Mii, to: Generation): Omit<ConversionResult, '
 }
 
 /** Wii <-> Wii U conversion straight to bytes: `from` is the source Mii's own generation. */
-export function convert(mii: Mii, to: Generation): ConversionResult {
+export function convert(mii: Mii, to: Generation, options: BuildOptions = {}): ConversionResult {
 	const issues = validateMii(mii);
 	if (issues.length > 0) throw new RangeError(`source Mii is invalid: ${issues[0].message}`);
 	const { mii: out, lossy, assumptions } = convertModel(mii, to);
 	const spec = to === 'wii' ? RCD_SPEC : FFSD_SPEC;
-	return { bytes: buildWith(spec, out), mii: out, lossy, assumptions };
+	return { bytes: buildWith(spec, out, options), mii: out, lossy, assumptions };
 }

@@ -25,6 +25,16 @@ export interface FormatSpec {
 	crc?: { over: number; at: number };
 	/** Defaults for uninterpreted fields when building a Mii that has no `unknown` entry. */
 	unknownDefaults: Record<string, number>;
+	/**
+	 * A normal (not special, not foreign) Mii ID for `now`. Used on build when a Mii
+	 * carries no ID, so exported files are ordinary editable Miis.
+	 */
+	newMiiId: (now: Date) => Uint8Array;
+}
+
+export interface BuildOptions {
+	/** Time used for a generated Mii ID; defaults to the current time. */
+	now?: Date;
 }
 
 /** Give every `_` filler a unique key derived from its position. */

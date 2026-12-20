@@ -122,3 +122,25 @@ test('editor tables cover every ID of the documented range exactly once', () => 
 		assert.equal(Math.min(...ids), 0);
 	}
 });
+
+test('built files are ordinary Miis: not special, not foreign, not marked for deletion', () => {
+	const now = new Date(Date.UTC(2026, 11, 20));
+	const rcd = buildRcd(randomMii('wii', rng(1)), { now });
+	assert.equal(rcd[0x18] >> 5, 0b100, 'Wii Mii ID flag bits');
+	const units = ((rcd[0x18] & 0x1f) * 2 ** 24) + (rcd[0x19] << 16) + (rcd[0x1a] << 8) + rcd[0x1b];
+	assert.equal(units, Math.floor((now.getTime() / 1000 - Date.UTC(2006, 0, 1) / 1000) / 4));
+
+	const ffsd = buildFfsd(randomMii('wiiu', rng(1)), { now });
+	const id = (ffsd[0xc] * 2 ** 24) + (ffsd[0xd] << 16) + (ffsd[0xe] << 8) + ffsd[0xf];
+	assert.ok(id >= 2 ** 31, 'bit 31 set = not special');
+	assert.equal(Math.floor(id / 2 ** 28), 0b1000, 'bits 31-28: normal, not DSi, not temporary');
+	assert.equal(id % 2 ** 28, Math.floor((now.getTime() / 1000 - Date.UTC(2010, 0, 1) / 1000) / 2));
+	assert.equal(ffsd[0x30] & 1, 0, 'sharing off, so the Mii is valid');
+	assert.equal((ffsd[0x03] >> 4) & 7, 4, 'origin device Wii U');
+	assert.ok(parseFfsd(ffsd).ok && parseRcd(rcd).ok);
+});
+
+test('an existing Mii ID is never replaced', () => {
+	const mii = { ...randomMii('wii', rng(2)), identity: { miiId: new Uint8Array([0, 0, 0, 7]) } };
+	assert.deepEqual([...buildRcd(mii).slice(0x18, 0x1c)], [0, 0, 0, 7]);
+});

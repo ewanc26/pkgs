@@ -1,6 +1,9 @@
 import { lsbFirst } from '../../bits/bitfield.js';
 import { nameFillers, type FormatSpec } from '../shared/spec.js';
 
+/** Seconds from the Unix epoch to 2010-01-01T00:00:00Z, the 3DS/Wii U Mii ID epoch (3dbrew). */
+const EPOCH_2010 = Date.UTC(2010, 0, 1) / 1000;
+
 /** FFSD / CFLStoreData, 96 bytes, little-endian, CRC16 at 0x5E. Layout: 3dbrew "Mii" (docs/formats.md section 2). */
 export const FFSD_SIZE = 0x60;
 
@@ -43,5 +46,12 @@ export const FFSD_SPEC: FormatSpec = {
 		{ path: 'creatorMac', offset: 0x10, length: 6 }
 	],
 	crc: { over: 0x5e, at: 0x5e },
-	unknownDefaults: { _version: 3 }
+	// Version 3; origin device 4 (Wii U/Switch) in bits 4-6 of byte 3; copying and sharing off.
+	unknownDefaults: { _version: 3, _origin: 0x40 },
+	// Bit 31 set = not special; bits 28-30 clear (3dbrew says bit 28 is "always set?", but the maintainer's own console Mii has it clear); low 28 bits = seconds since 2010 / 2. Big-endian.
+	newMiiId(now) {
+		const units = Math.floor((now.getTime() / 1000 - EPOCH_2010) / 2) % 2 ** 28;
+		const v = 0x80000000 + units;
+		return new Uint8Array([(v >>> 24) & 0xff, (v >>> 16) & 0xff, (v >>> 8) & 0xff, v & 0xff]);
+	}
 };

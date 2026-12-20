@@ -1,6 +1,9 @@
 import { msbFirst } from '../../bits/bitfield.js';
 import { nameFillers, type FormatSpec } from '../shared/spec.js';
 
+/** Seconds from the Unix epoch to 2006-01-01T00:00:00Z, the Wii Mii ID epoch (WiiBrew). */
+const WII_EPOCH = Date.UTC(2006, 0, 1) / 1000;
+
 /** Wii RCD, 74 bytes, big-endian. Layout: WiiBrew "Mii data" (docs/formats.md section 1). */
 export const RCD_SIZE = 0x4a;
 
@@ -33,5 +36,11 @@ export const RCD_SPEC: FormatSpec = {
 		{ path: 'systemId', offset: 0x1c, length: 4 }
 	],
 	// The first bit is 1 in the one real console Mii we can check; WiiBrew says it has no effect.
-	unknownDefaults: { _0_15_0: 1 }
+	unknownDefaults: { _0_15_0: 1 },
+	// Top 3 bits 100 = normal, not foreign, not marked for deletion; 29-bit count of 4-second units since 2006.
+	newMiiId(now) {
+		const units = Math.floor((now.getTime() / 1000 - WII_EPOCH) / 4) % 2 ** 29;
+		const v = 0x80000000 + units;
+		return new Uint8Array([(v >>> 24) & 0xff, (v >>> 16) & 0xff, (v >>> 8) & 0xff, v & 0xff]);
+	}
 };

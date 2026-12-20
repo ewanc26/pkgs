@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { buildFfsd, buildRcd, parseFfsd, parseRcd } from '../index.js';
+import { buildFfsd, buildRcd, parseFfsd, parseRcd, RANGES } from '../index.js';
 
 // The maintainer's own Miis (contain real creator/system IDs): never committed,
 // tests are skipped when the folder is absent.
@@ -24,16 +24,21 @@ test('Ewan.ffsd parses strictly (CRC included) and rebuilds byte-identically', o
 	assert.deepEqual(buildFfsd(r.value), bytes);
 });
 
-test('Ewan.rcd and Ewan.ffsd describe the same person', opts, () => {
+test('Ewan.rcd and Ewan.ffsd describe the same person: every shared field, one known difference', opts, () => {
 	const a = parseRcd(new Uint8Array(readFileSync(join(dir, 'Ewan.rcd'))));
 	const b = parseFfsd(new Uint8Array(readFileSync(join(dir, 'Ewan.ffsd'))));
 	assert.ok(a.ok && b.ok);
-	const same = ['name', 'creatorName', 'sex', 'height', 'weight', 'favouriteColour', 'favourite'] as const;
-	for (const k of same) assert.deepEqual(a.value[k], b.value[k], k);
-	assert.deepEqual(a.value.birthday, b.value.birthday);
-	for (const p of ['hair', 'eyes', 'eyebrows', 'nose'] as const) {
-		assert.equal(a.value[p].style, b.value[p].style, `${p}.style`);
+	for (const k of ['name', 'creatorName', 'sex', 'height', 'weight', 'favouriteColour', 'favourite'] as const) {
+		assert.deepEqual(a.value[k], b.value[k], k);
 	}
-	assert.equal(a.value.mouth.style, b.value.mouth.style);
-	assert.equal(a.value.face.shape, b.value.face.shape);
+	assert.deepEqual(a.value.birthday, b.value.birthday);
+	const get = (m: object, path: string) => path.split('.').reduce<unknown>((o, k) => (o as Record<string, unknown>)?.[k], m);
+	const differing: string[] = [];
+	for (const path of Object.keys(RANGES.wii)) {
+		if (!(path in RANGES.wiiu)) continue;
+		if (get(a.value, path) !== get(b.value, path)) differing.push(`${path}: ${get(a.value, path)} vs ${get(b.value, path)}`);
+	}
+	// Evidence that palettes/IDs are not always numerically identical across the formats:
+	// the facial-hair colour is 0 in the RCD and 3 in the FFSD for this Mii.
+	assert.deepEqual(differing, ['facialHair.colour: 0 vs 3']);
 });

@@ -43,7 +43,8 @@
     "type-check": "tsc --noEmit",
     "test": "pnpm run build && node --test dist/tests/*.test.js",
     "clean": "rm -rf dist",
-    "lex": "lex build --lexicons lexicons --out src/lexicons --clear"
+    "lex": "lex build --lexicons lexicons --out src/lexicons --clear",
+    "check": "tsc --noEmit"
   },
   "devDependencies": {
     "@types/node": "^25.5.0",

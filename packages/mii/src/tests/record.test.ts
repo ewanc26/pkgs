@@ -116,3 +116,10 @@ test('publish uploads a composed render as a blob and embeds it', async () => {
 	const rec = t.store.get(p.uri).value;
 	assert.equal(rec.render.mimeType, 'image/png');
 });
+
+test('an opted-in identity survives toRecord -> fromRecord', () => {
+	const mii = { ...randomMii('wiiu', rng(12)), identity };
+	const back = fromRecord(toRecord(mii, { includeIdentity: true }));
+	assert.ok(back.ok, JSON.stringify(back));
+	assert.deepEqual(back.value.identity, identity);
+});

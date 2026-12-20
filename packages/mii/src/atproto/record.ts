@@ -1,6 +1,7 @@
 import { validateMii } from '../codec/shared/engine.js';
 import type { Issue, Result } from '../model/result.js';
 import type { Generation, Identity, Mii } from '../model/types.js';
+import { isTypedBlobRef, jsonToLex } from '@atproto/lex';
 import * as character from '../lexicons/click/croft/mii/character.js';
 
 export const CHARACTER_NSID = 'click.croft.mii.character';
@@ -62,7 +63,13 @@ export function toRecord(mii: Mii, options: ToRecordOptions = {}): CharacterReco
 		for (const k of ['miiId', 'systemId', 'creatorMac'] as const) if (mii.identity[k]) id[k] = mii.identity[k];
 		record.identity = id;
 	}
-	if (options.render) record.render = options.render;
+	// uploadBlob answers with plain JSON ({ ref: { $link } }); the lexicon wants a decoded BlobRef.
+	if (options.render) record.render = isTypedBlobRef(options.render) ? options.render : jsonToLex(options.render as never);
+	// Validate what we are about to send against the generated lexicon, not just our own ranges.
+	const checked = character.$safeValidate(record as never);
+	if (!checked.success) {
+		throw new RangeError(`record does not match click.croft.mii.character: ${String(checked.reason?.message ?? checked.reason)}`);
+	}
 	return record as unknown as CharacterRecord;
 }
 

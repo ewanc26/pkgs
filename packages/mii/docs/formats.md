@@ -174,9 +174,33 @@ no Mii/FFL page. The container layout would have to be established by examining 
 maintainer's own `FFLResHigh.dat` bytes (header begins `FFRA`, version 7 per [FIX]). That is
 Phase 4 and is not done.
 
-## 7. Wii → Wii U lossless / Wii U → Wii lossy
+## 7. Wii -> Wii U lossless / Wii U -> Wii lossy
 
-Every Wii value fits the Wii U range at the same numeric ID **only if** the Wii style IDs
-are the same IDs the 3DS format uses for the same part. That is not established by either
-source (**UNVERIFIED**). Conversion therefore carries an ID map per part that must be filled in
-from evidence before conversion is claimed lossless.
+What supports "Wii style IDs are a numeric prefix of Wii U IDs": in the 3dbrew editor grid
+the Wii U-only styles fill exactly the trailing positions, and their IDs continue the Wii's
+ranges: eyes page 5 holds 0x30-0x3b (Wii max 47 = 0x2f), mouth page 3 holds 0x18-0x23 (Wii max
+23 = 0x17), nose page 2 holds 0x0c-0x11 (Wii max 11), face's third column is 8-11 (Wii max 7).
+This is derived from two sources, not stated by either. Our one real Mii (`Ewan.rcd` and
+`Ewan.ffsd`) agrees on every shared field except facial-hair colour (RCD 0, FFSD 3), so the
+colour palettes are **not** shown to map one to one.
+
+Therefore:
+
+- Style IDs are converted by identity and `convert()` returns that as an `assumption`.
+- **Unmet requirement:** the Wii's `face.feature` (0-11) has no documented Wii U equivalent
+  (wrinkles/makeup). A non-zero value is dropped and reported in `lossy`, so Wii -> Wii U is
+  **not** lossless for such Miis. It is lossless for Miis with feature 0.
+- The Wii U-only y-scale values are set to 3 (the value in the maintainer's Mii; no source
+  documents the default) and wrinkles/makeup to 0.
+
+## 8. Defaults used when building a file
+
+When a Mii carries no Mii ID (identity stripped, or converted), the builder generates an
+ordinary one at build time (never stored in a record): top flag bits "normal", no deletion
+mark, timestamp from the format's epoch (Wii: 4-second units since 2006; Wii U: 2-second units
+since 2010, in the low 28 bits). A zero ID would be a *special* (gold-pants) Mii, and 3dbrew
+says a special Mii with sharing on is invalid. Bit 28 is left clear: 3dbrew's "always set?" is
+contradicted by `Ewan.ffsd` (ID `0x87d2d937`). Other FFSD defaults: version 3, origin device 4
+(Wii U), copying and sharing off, system ID and MAC zero. System ID 0 means an imported file
+shows as a foreign (blue-pants) Mii on a console, which cannot be edited there; that is
+documented behaviour, not verified on hardware.

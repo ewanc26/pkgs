@@ -29,10 +29,12 @@ byte-identical for valid input; uninterpreted bits are carried in `mii.unknown`.
 
 `convert(mii, to)` returns `{ bytes, mii, lossy, assumptions }`.
 
+- Built files get an ordinary (non-special) Mii ID generated at build time; see docs/formats.md section 8. No file has been tried on a console.
 - Wii -> Wii U fills the Wii U-only fields (y-scales, wrinkles, makeup) with neutral values.
 - Wii U -> Wii lists every field it cannot keep (`lossy`), including values above the Wii's
   range, which are replaced by the field's minimum.
-- **Not yet verified as lossless:** the formats are assumed to share numeric style IDs. That
+- **Not lossless for every Mii:** a non-zero Wii facial feature has no Wii U equivalent and is dropped (reported in `lossy`).
+- **Not yet verified:** the formats are assumed to share numeric style IDs. That
   held for the one Mii we compared (and facial-hair colour differed between that Mii's two
   files, so palettes may not map one to one). The assumption is returned in `assumptions`;
   a non-zero Wii facial feature has no known Wii U equivalent and is reported as lossy.

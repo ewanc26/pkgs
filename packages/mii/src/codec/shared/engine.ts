@@ -5,7 +5,7 @@ import { validStyleIds, type OrderedPart } from '../../data/editor-order.js';
 import type { Identity, Mii } from '../../model/types.js';
 import type { Issue, ParseOptions, Result } from '../../model/result.js';
 import { getValue, setValue } from './access.js';
-import type { FormatSpec } from './spec.js';
+import type { BuildOptions, FormatSpec } from './spec.js';
 
 const WIIU_ID_PARTS: Record<string, OrderedPart> = {
 	'face.shape': 'face',
@@ -112,7 +112,7 @@ export function parseWith(spec: FormatSpec, bytes: Uint8Array, options: ParseOpt
 }
 
 /** Throws RangeError when the Mii does not fit the format; use validateMii first for details. */
-export function buildWith(spec: FormatSpec, mii: Mii): Uint8Array {
+export function buildWith(spec: FormatSpec, mii: Mii, options: BuildOptions = {}): Uint8Array {
 	if (mii.generation !== spec.generation) {
 		throw new RangeError(`cannot build a ${mii.generation} Mii as ${spec.id}`);
 	}
@@ -131,7 +131,8 @@ export function buildWith(spec: FormatSpec, mii: Mii): Uint8Array {
 		writeString(out, s.offset, s.units, s.endian, mii[s.path]);
 	}
 	for (const b of spec.bytes) {
-		const v = mii.identity?.[b.path];
+		let v = mii.identity?.[b.path];
+		if (!v && b.path === 'miiId') v = spec.newMiiId(options.now ?? new Date());
 		if (v) {
 			if (v.length !== b.length) throw new RangeError(`identity.${b.path} must be ${b.length} bytes`);
 			out.set(v, b.offset);
