@@ -45,7 +45,7 @@ export * from './retry-helper.js';
 export * from './rate-limit-headers.js';
 export * from './rate-limiter.js';
 export * from './rocksky.js';
-export { parseSpotifyJsonContent, convertSpotifyToPlayRecord, spotifyPlayStart } from './spotify.js';
+export { parseSpotifyJsonContent, convertSpotifyToPlayRecord, spotifyPlayStart, isSpotifyStream, SPOTIFY_MIN_STREAM_MS } from './spotify.js';
 export * from './sync.js';
 export * from './tid.js';
 export * from './types.js';

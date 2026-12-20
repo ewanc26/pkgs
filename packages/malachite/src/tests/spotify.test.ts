@@ -161,6 +161,23 @@ describe('Spotify JSON Parsing', () => {
     assert.strictEqual(records[0].master_metadata_track_name, 'Music Track');
   });
 
+  it('should skip plays Spotify does not count as streams', () => {
+    const spotifyData = [
+      createSpotifyRecord({ master_metadata_track_name: 'Streamed', ms_played: 30000 }),
+      createSpotifyRecord({ master_metadata_track_name: 'Skipped', ms_played: 29999 }),
+      createSpotifyRecord({ master_metadata_track_name: 'Private', incognito_mode: true }),
+    ];
+
+    const filePath = path.join(tempDir, 'Streaming_History_Audio_0.json');
+    fs.writeFileSync(filePath, JSON.stringify(spotifyData));
+
+    const records = parseSpotifyJson(filePath);
+    assert.deepStrictEqual(
+      records.map((r) => r.master_metadata_track_name),
+      ['Streamed']
+    );
+  });
+
   it('should handle empty files', () => {
     const filePath = path.join(tempDir, 'Streaming_History_Audio_0.json');
     fs.writeFileSync(filePath, JSON.stringify([]));
