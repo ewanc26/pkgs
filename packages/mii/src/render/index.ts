@@ -21,3 +21,4 @@ export {
 } from './texture.js';
 export { parseShape, type Shape, type ShapeResult } from './shape.js';
 export { MOLE_TEXTURE, textureIndex, type TexturePart } from './parts.js';
+export { colourLayers, tintMask, type LayerColours, type Rgb } from './layers.js';
