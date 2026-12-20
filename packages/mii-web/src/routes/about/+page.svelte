@@ -37,7 +37,7 @@
 	<section>
 		<h2>What is not supported yet</h2>
 		<ul>
-			<li><strong>A rendered preview.</strong> The picture is a placeholder sketch. A real render needs the face library file (<code>FFLResHigh.dat</code>) from your own console. Nintendo's textures and models are never bundled or uploaded, and the reader for that file is not built yet. PNG and GLB export, expressions and camera presets wait for it.</li>
+			<li><strong>A rendered preview.</strong> The picture is a placeholder sketch. If you load the face library file (<code>FFLResHigh.dat</code>) from your own console, the editor draws your Mii's eyes, eyebrows, nose and mouth from it, in stand-in colours and not yet placed on a face. The file stays in your browser and is never uploaded to a server or your PDS; Nintendo's textures and models are never bundled. Drawing the whole Mii, PNG and GLB export, expressions and camera presets are not built yet.</li>
 			<li><strong>Palette colours.</strong> Colour choices are palette numbers, because the actual colours aren't in any documentation we may use.</li>
 			<li><strong>Wii part order.</strong> The Wii's in-game ordering of parts isn't documented, so Wii grids are in numeric order. Wii U grids use the in-game order.</li>
 			<li><strong>Wii → Wii U conversion isn't lossless for every Mii.</strong> A Wii facial feature has no known Wii U equivalent and is dropped; the editor tells you when that happens.</li>

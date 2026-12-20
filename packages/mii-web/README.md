@@ -20,14 +20,16 @@ SvelteKit editor for Wii and Wii U era Miis, built on [`@ewanc26/mii`](../mii). 
 
 ## What it does not do yet
 
-- **No rendered preview.** The picture is a placeholder sketch. A real render needs the face
-  library (`FFLResHigh.dat`) from your own console; that reader (`@ewanc26/mii/render`) isn't
-  built. When it is, the file will stay in your browser (memory or local storage) and never
-  go to a server or a PDS. Nintendo textures and models are never bundled or uploaded.
-  PNG/GLB export, expressions and camera presets depend on it.
+- **No rendered Mii.** The main picture is a placeholder sketch. If you load a face library
+  (`FFLResHigh.dat`) from your own console, the editor also draws your Mii's eyes, eyebrows,
+  nose and mouth from it, in stand-in colours (the real palettes aren't in the file) and not
+  yet placed on a face. The file is read in your browser and kept in its IndexedDB (or in
+  memory where that is refused); it never goes to a server or a PDS, and "Remove from this
+  browser" deletes it. Nintendo textures and models are never bundled. The whole-Mii render,
+  PNG/GLB export, expressions and camera presets are not built.
 - **No PNID import.** Pretendo's terms grant no third-party API access; see
   [`../mii/docs/pnid.md`](../mii/docs/pnid.md). Import a `.ffsd` instead.
-- Component tests and the Playwright flow against Atmosphere in a Box.
+- The Playwright flow against Atmosphere in a Box. (Component tests exist: `pnpm test`.)
 
 ## Develop
 

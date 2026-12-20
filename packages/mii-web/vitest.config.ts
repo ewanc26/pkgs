@@ -7,5 +7,5 @@ import { defineConfig } from 'vitest/config';
 export default defineConfig({
 	plugins: [svelte()],
 	resolve: { conditions: ['browser'] },
-	test: { environment: 'jsdom', include: ['src/lib/components/*.test.ts'] }
+	test: { environment: 'jsdom', include: ['src/lib/components/*.test.ts', 'src/lib/library/*.test.ts'] }
 });
