@@ -16,7 +16,9 @@
 		if (next === null || next < 0 || next > max) return;
 		event.preventDefault();
 		onpick(next);
-		queueMicrotask(() => (event.currentTarget as HTMLElement).parentElement?.querySelectorAll<HTMLElement>('[role=radio]')[next]?.focus());
+		// currentTarget is null once dispatch ends, so take the group first.
+		const group = (event.currentTarget as HTMLElement).parentElement;
+		queueMicrotask(() => group?.querySelectorAll<HTMLElement>('[role=radio]')[next]?.focus());
 	}
 </script>
 
