@@ -2,7 +2,7 @@
 
 > Landing page for Ewan Croft's suite of open-source AT Protocol tools.
 
-croft.click is the central hub for a collection of browser-based tools that help users move their data to the open social web via the AT Protocol (ATProto). All tools are free and open-source. Most run entirely in the browser with no server-side data storage; rock-tumbl converts uploads on the server and deletes them afterwards.
+croft.click is the central hub for a collection of browser-based tools that help users move their data to the open social web via the AT Protocol (ATProto). All tools are free and open-source. Most run entirely in the browser with no server-side data storage; rock-tumbl converts uploads on the server and deletes them afterwards. Clyde is a bot that runs on a server.
 
 ## Tools
 
@@ -13,6 +13,7 @@ croft.click is the central hub for a collection of browser-based tools that help
 - Opal (croft.click/opal): Convert microblog posts from Twitter, Mastodon, Threads, and Nostr to Bluesky. Original timestamps preserved.
 - rock-tumbl (croft.click/rock-tumbl): Convert Tumblr blog exports into Standard.site documents. Publication creation, media upload, and AT Protocol publishing support.
 - geode (croft.click/geode): Turn a ZIP of images into a Colibri Social custom emoji pack, stored as Bluemoji records in your own account.
+- Clyde (clyde.croft.click): A general-purpose bot for Colibri Social spaces. Auto-roles, moderation, automod, logging, and Atmosphere announcements. Runs as a server process, not in the browser.
 - Tourmaline (croft.click/tourmaline): Analyse Teal.fm scrobble history. Personality archetypes, genre profiles, mood mapping, and share-to-Bluesky.
 - Devlog (devlog.croft.click): Changelog and devlog for Ewan's projects, published via Sequoia on ATProto.
 
