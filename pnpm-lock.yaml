@@ -668,6 +668,15 @@ importers:
         specifier: ^8.1.6
         version: 8.1.6(@types/node@25.9.1)(esbuild@0.28.2)(jiti@2.6.1)(tsx@4.21.0)
 
+  packages/mii:
+    devDependencies:
+      '@types/node':
+        specifier: ^25.5.0
+        version: 25.9.1
+      typescript:
+        specifier: ^5.9.3
+        version: 5.9.3
+
   packages/noise:
     devDependencies:
       tsup:
