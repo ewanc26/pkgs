@@ -669,6 +669,16 @@ importers:
         version: 8.1.6(@types/node@25.9.1)(esbuild@0.28.2)(jiti@2.6.1)(tsx@4.21.0)
 
   packages/mii:
+    dependencies:
+      '@atproto/lex':
+        specifier: ^0.3.0
+        version: 0.3.6
+      '@bsky/sdk':
+        specifier: 1.0.0
+        version: 1.0.0(@atproto/lex@0.3.6)
+      '@ewanc26/tid':
+        specifier: workspace:*
+        version: link:../tid
     devDependencies:
       '@types/node':
         specifier: ^25.5.0

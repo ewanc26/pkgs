@@ -1,0 +1,55 @@
+{
+  "lexicon": 1,
+  "id": "click.croft.mii.defs",
+  "description": "Shared definitions for Wii and Wii U generation Mii characters.",
+  "defs": {
+    "colour": {
+      "type": "integer",
+      "description": "Palette index. The valid indices depend on the part and on the character's generation; clients validate them against that table.",
+      "minimum": 0,
+      "maximum": 15
+    },
+    "part": {
+      "type": "object",
+      "description": "One facial or body part. Every adjustable field is optional because the Wii and Wii U formats do not share them all; an absent field means the format does not have it, not a default.",
+      "required": ["style"],
+      "properties": {
+        "style": {
+          "type": "integer",
+          "description": "Style ID in the numbering of the character's generation (not editor-grid position).",
+          "minimum": 0,
+          "maximum": 255
+        },
+        "colour": { "type": "ref", "ref": "#colour" },
+        "scale": { "type": "integer", "minimum": 0, "maximum": 15 },
+        "yScale": { "type": "integer", "minimum": 0, "maximum": 7 },
+        "rotation": { "type": "integer", "minimum": 0, "maximum": 31 },
+        "xSpacing": { "type": "integer", "minimum": 0, "maximum": 15 },
+        "yPosition": { "type": "integer", "minimum": 0, "maximum": 31 }
+      }
+    },
+    "source": {
+      "type": "object",
+      "description": "Where a character came from.",
+      "properties": {
+        "format": {
+          "type": "string",
+          "description": "The Mii data format the character was read from or last built as.",
+          "knownValues": ["wii", "wiiu"],
+          "maxLength": 32
+        },
+        "origin": {
+          "type": "string",
+          "description": "How the character was obtained.",
+          "knownValues": ["file", "pnid", "editor"],
+          "maxLength": 32
+        },
+        "bytes": {
+          "type": "bytes",
+          "description": "The original Mii data (74-byte Wii RCD or 96-byte Wii U FFSD). Optional; it can contain identifying fields.",
+          "maxLength": 128
+        }
+      }
+    }
+  }
+}

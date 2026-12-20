@@ -8,3 +8,6 @@ export { RCD_SIZE, buildRcd, parseRcd, validateRcd } from './codec/rcd/index.js'
 export { FFSD_SIZE, buildFfsd, parseFfsd, validateFfsd } from './codec/ffsd/index.js';
 export { convert, convertModel, type ConversionResult, type LossyField } from './codec/convert.js';
 export { stripIdentity } from './model/privacy.js';
+export { CHARACTER_NSID, CURRENT_NSID, fromRecord, toRecord, type CharacterRecord, type ToRecordOptions } from './atproto/record.js';
+export { get, getCurrent, list, publish, remove, setCurrent, update, type PublishOptions, type StoredCharacter, type Transport } from './atproto/repo.js';
+export { createTransport, type MiiSession } from './atproto/transport.js';

@@ -1,0 +1,110 @@
+{
+  "lexicon": 1,
+  "id": "click.croft.mii.character",
+  "defs": {
+    "main": {
+      "type": "record",
+      "description": "A Wii or Wii U generation Mii character.",
+      "key": "tid",
+      "record": {
+        "type": "object",
+        "required": ["generation", "name", "createdAt"],
+        "properties": {
+          "generation": {
+            "type": "string",
+            "description": "Which console generation's parts and value ranges apply.",
+            "knownValues": ["wii", "wiiu"],
+            "maxLength": 32
+          },
+          "name": { "type": "string", "maxLength": 40, "maxGraphemes": 10 },
+          "creatorName": { "type": "string", "maxLength": 40, "maxGraphemes": 10 },
+          "sex": { "type": "string", "knownValues": ["male", "female"], "maxLength": 16 },
+          "birthday": { "type": "ref", "ref": "#birthday" },
+          "favouriteColour": { "type": "integer", "minimum": 0, "maximum": 11 },
+          "favourite": { "type": "boolean" },
+          "height": { "type": "integer", "minimum": 0, "maximum": 127 },
+          "weight": { "type": "integer", "minimum": 0, "maximum": 127 },
+          "face": { "type": "ref", "ref": "#face" },
+          "hair": { "type": "ref", "ref": "#hair" },
+          "eyebrows": { "type": "ref", "ref": "click.croft.mii.defs#part" },
+          "eyes": { "type": "ref", "ref": "click.croft.mii.defs#part" },
+          "nose": { "type": "ref", "ref": "click.croft.mii.defs#part" },
+          "mouth": { "type": "ref", "ref": "click.croft.mii.defs#part" },
+          "facialHair": { "type": "ref", "ref": "#facialHair" },
+          "glasses": { "type": "ref", "ref": "click.croft.mii.defs#part" },
+          "mole": { "type": "ref", "ref": "#mole" },
+          "createdAt": { "type": "string", "format": "datetime" },
+          "source": { "type": "ref", "ref": "click.croft.mii.defs#source" },
+          "identity": { "type": "ref", "ref": "#identity" },
+          "render": {
+            "type": "blob",
+            "description": "A composed image of the character. Never contains the face library's own textures or meshes.",
+            "accept": ["image/png", "image/webp"],
+            "maxSize": 524288
+          }
+        }
+      }
+    },
+    "birthday": {
+      "type": "object",
+      "properties": {
+        "month": { "type": "integer", "minimum": 0, "maximum": 12 },
+        "day": { "type": "integer", "minimum": 0, "maximum": 31 }
+      }
+    },
+    "face": {
+      "type": "object",
+      "required": ["shape", "skin"],
+      "properties": {
+        "shape": { "type": "integer", "minimum": 0, "maximum": 11 },
+        "skin": { "type": "integer", "minimum": 0, "maximum": 5 },
+        "wrinkles": { "type": "integer", "minimum": 0, "maximum": 11 },
+        "makeup": { "type": "integer", "minimum": 0, "maximum": 11 },
+        "feature": {
+          "type": "integer",
+          "description": "The Wii's single facial-feature value. Wii only.",
+          "minimum": 0,
+          "maximum": 11
+        }
+      }
+    },
+    "hair": {
+      "type": "object",
+      "required": ["style", "colour"],
+      "properties": {
+        "style": { "type": "integer", "minimum": 0, "maximum": 255 },
+        "colour": { "type": "ref", "ref": "click.croft.mii.defs#colour" },
+        "flip": { "type": "boolean" }
+      }
+    },
+    "facialHair": {
+      "type": "object",
+      "properties": {
+        "mustache": { "type": "integer", "minimum": 0, "maximum": 7 },
+        "beard": { "type": "integer", "minimum": 0, "maximum": 7 },
+        "colour": { "type": "ref", "ref": "click.croft.mii.defs#colour" },
+        "scale": { "type": "integer", "minimum": 0, "maximum": 15 },
+        "yPosition": { "type": "integer", "minimum": 0, "maximum": 31 }
+      }
+    },
+    "mole": {
+      "type": "object",
+      "required": ["enabled"],
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "scale": { "type": "integer", "minimum": 0, "maximum": 15 },
+        "xPosition": { "type": "integer", "minimum": 0, "maximum": 31 },
+        "yPosition": { "type": "integer", "minimum": 0, "maximum": 31 }
+      }
+    },
+    "identity": {
+      "type": "object",
+      "description": "Personally identifying fields of the original console data. Absent unless the owner explicitly opted in.",
+      "properties": {
+        "miiId": { "type": "bytes", "maxLength": 4 },
+        "systemId": { "type": "bytes", "maxLength": 8 },
+        "creatorMac": { "type": "bytes", "maxLength": 6 }
+      }
+    }
+  }
+}

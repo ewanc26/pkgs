@@ -1,0 +1,10 @@
+# Changelog
+
+## 0.1.0 (unreleased)
+
+- Wii RCD (74 B) and Wii U FFSD (96 B) codecs: strict and lenient parsing, structured errors, CRC16, range and style-ID validation, byte-identical rebuilds.
+- Shared bitfield helper (`readField`, `writeField`) with exhaustive tests.
+- Wii <-> Wii U conversion that reports lossy fields and its unverified assumptions.
+- `click.croft.mii.{defs,character,current}` lexicons, generated types, `toRecord`/`fromRecord`, and `publish`/`update`/`list`/`get`/`remove`/`setCurrent`.
+- Identity fields (Mii ID, system ID, creator MAC) are never written to a record unless the caller opts in.
+- Not included yet: PNID import, the local renderer, the web editor (see README, "Status").

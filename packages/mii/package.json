@@ -5,18 +5,35 @@
   "author": "Ewan Croft",
   "license": "AGPL-3.0-only",
   "type": "module",
-  "keywords": ["mii", "wii", "wiiu", "atproto"],
+  "keywords": [
+    "mii",
+    "wii",
+    "wiiu",
+    "atproto"
+  ],
   "repository": {
     "type": "git",
     "url": "git+https://github.com/ewanc26/pkgs.git",
     "directory": "packages/mii"
   },
   "homepage": "https://github.com/ewanc26/pkgs/tree/main/packages/mii",
-  "bugs": { "url": "https://github.com/ewanc26/pkgs/issues" },
-  "publishConfig": { "access": "public" },
-  "files": ["dist", "README.md", "docs", "lexicons"],
+  "bugs": {
+    "url": "https://github.com/ewanc26/pkgs/issues"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "docs",
+    "lexicons"
+  ],
   "exports": {
-    ".": { "types": "./dist/index.d.ts", "import": "./dist/index.js" }
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
   },
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -25,10 +42,16 @@
     "dev": "tsc --watch",
     "type-check": "tsc --noEmit",
     "test": "pnpm run build && node --test dist/tests/*.test.js",
-    "clean": "rm -rf dist"
+    "clean": "rm -rf dist",
+    "lex": "lex build --lexicons lexicons --out src/lexicons --clear"
   },
   "devDependencies": {
     "@types/node": "^25.5.0",
     "typescript": "^5.9.3"
+  },
+  "dependencies": {
+    "@atproto/lex": "^0.3.0",
+    "@ewanc26/tid": "workspace:*",
+    "@bsky/sdk": "1.0.0"
   }
 }
