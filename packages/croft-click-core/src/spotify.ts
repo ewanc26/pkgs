@@ -9,13 +9,20 @@ import { canonicalizeTimestamp, normalizeName } from './normalize.js';
 
 export type { SpotifyRecord };
 
+export const SPOTIFY_MIN_STREAM_MS = 30_000;
+
 /**
- * Filter raw Spotify records, keeping only music tracks (not podcasts).
+ * Filter raw Spotify records, keeping only music tracks that Spotify counts as streams.
  */
 export function parseSpotifyJsonContent(records: SpotifyRecord[]): SpotifyRecord[] {
   return records.filter(
-    (r) => r.master_metadata_track_name && r.master_metadata_album_artist_name
+    (r) => r.master_metadata_track_name && r.master_metadata_album_artist_name && isSpotifyStream(r)
   );
+}
+
+/** Spotify counts a play after 30 seconds and leaves private sessions out. */
+export function isSpotifyStream(r: Pick<SpotifyRecord, 'ms_played' | 'incognito_mode'>): boolean {
+  return r.ms_played >= SPOTIFY_MIN_STREAM_MS && !r.incognito_mode;
 }
 
 /**
