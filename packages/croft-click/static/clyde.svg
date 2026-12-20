@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-labelledby="t">
+  <title id="t">Clyde logo: a river winding through an indigo square and widening towards the sea</title>
+  <defs>
+    <clipPath id="c"><rect width="64" height="64" rx="16"/></clipPath>
+    <linearGradient id="w" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#e0e7ff"/>
+      <stop offset="1" stop-color="#a5b4fc"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="16" fill="#4338ca"/>
+  <g clip-path="url(#c)">
+    <path d="M17 -2H26C26 12 51 16 51 32C51 46 46 56 48 66H4C12 54 36 46 36 33C36 20 17 14 17 -2Z" fill="url(#w)"/>
+    <g fill="none" stroke="#4338ca" stroke-width="2" stroke-linecap="round">
+      <path d="M38 28q1.5-1.6 3 0t3 0"/>
+      <path d="M31 46q1.75-1.8 3.5 0t3.5 0"/>
+      <path d="M17 57q2-2 4 0t4 0"/>
+    </g>
+  </g>
+</svg>

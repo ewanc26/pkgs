@@ -147,6 +147,18 @@ export const nodes: GNode[] = [
   },
 
   {
+    id: "clyde",
+    cx: 120,
+    cy: 365,
+    r: 21,
+    accent: ps.clyde.accent,
+    logo: ps.clyde.logo,
+    label: "Clyde",
+    href: ps.clyde.url,
+    type: "project",
+  },
+
+  {
     id: "colibri",
     cx: 95,
     cy: 260,
@@ -260,6 +272,8 @@ export const edges: GEdge[] = [
   { a: "croft", b: "hasharium", variant: "hub" },
   { a: "croft", b: "geode", variant: "hub" },
   { a: "geode", b: "colibri", variant: "service" },
+  { a: "croft", b: "clyde", variant: "hub" },
+  { a: "clyde", b: "colibri", variant: "service" },
   { a: "jasper", b: "grain", variant: "service" },
   { a: "jasper", b: "spark", variant: "service" },
   { a: "opal", b: "bluesky", variant: "service" },

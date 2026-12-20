@@ -91,6 +91,16 @@ export const extraProjects: Project[] = [
 		logo: '/hasharium.svg'
 	},
 	{
+		name: 'Clyde',
+		slug: 'clyde',
+		url: 'https://clyde.croft.click',
+		heading: 'Colibri Social bot',
+		description:
+			'A general-purpose bot for Colibri Social spaces: auto-roles, moderation, automod, logging and Atmosphere announcements. Named after the River Clyde (Abhainn Chluaidh).',
+		accent: '#a5b4fc',
+		logo: '/clyde.svg'
+	},
+	{
 		name: 'Tourmaline',
 		slug: 'tourmaline',
 		url: 'https://croft.click/tourmaline',
