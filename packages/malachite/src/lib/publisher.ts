@@ -1,10 +1,9 @@
 import type { Client } from '@atproto/lex'
-import { deterministicRkeys } from '@ewanc26/tid';
 import { formatDuration, formatDate } from '../utils/helpers.js';
 import { isImportCancelled } from '../utils/killswitch.js';
 import { createWriteLimiter } from '../utils/rate-limit-store.js';
 import { terminalWaitCallbacks } from '../utils/wait-display.js';
-import { DynamicBatchCalculator, ProactiveRatePacer, retryWithBackoff, isRetryableError, isRateLimitError, errorHeaders, applyWritesWithHeaders, normalizeMusicBrainzId, sanitizePlayRecordMusicBrainzIds, estimateImportDuration, formatImportEstimate, type ImportEstimate } from '@ewanc26/croft-click-core';
+import { DynamicBatchCalculator, ProactiveRatePacer, retryWithBackoff, isRetryableError, isRateLimitError, errorHeaders, applyWritesWithHeaders, isAlreadyExistsError, chronologicalRkeys, normalizeMusicBrainzId, sanitizePlayRecordMusicBrainzIds, estimateImportDuration, formatImportEstimate, type ImportEstimate } from '@ewanc26/croft-click-core';
 import { formatLocaleNumber } from '../utils/platform.js';
 import type { PlayRecord, Config, PublishResult } from '../types.js';
 import { log } from '../utils/logger.js';
@@ -19,15 +18,6 @@ import {
 
 /** Consecutive 429 responses tolerated before the import stops (#192). */
 const MAX_CONSECUTIVE_RATE_LIMITS = 20;
-
-/**
- * A `create` whose rkey already exists in the repo. The PDS signals this as a
- * 409 or with an "already exists" message; the exact shape is not verified
- * against a live PDS.
- */
-function isAlreadyExistsError(err: any): boolean {
-  return err?.status === 409 || /already exists/i.test(String(err?.message ?? ''));
-}
 
 /**
  * Publish records using PROACTIVE rate limiting - never hits rate limits
@@ -254,7 +244,7 @@ export async function publishRecordsWithApplyWrites(
 
   // Rkeys are fixed by input order, so a re-sent batch after a restart carries
   // the same rkeys as the attempt that may already be on the PDS (#190).
-  const rkeys = deterministicRkeys(records.map((record) => record.playedTime));
+  const rkeys = chronologicalRkeys(records.map((record) => record.playedTime));
 
   let i = 0;
   let batchCounter = 0;
