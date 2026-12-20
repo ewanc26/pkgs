@@ -1,0 +1,46 @@
+/* ── mii Web Layout ──────────────────────────────────────────────
+   Sky palette for the Mii editor.
+   Shares structural DNA with the other croft.click tools; colour is the differentiator.
+   ────────────────────────────────────────────────────────────────── */
+
+@import 'tailwindcss';
+
+:root {
+	--bg: #07131c;
+	--surface: #0c1c28;
+	--surface-2: #12293a;
+	--border: #244257;
+	--border-subtle: #1a3142;
+	--accent: #5eb8e6;
+	--accent-bright: #c6e8fa;
+	--accent-dim: #3a98cc;
+	--accent-glow: rgba(94, 184, 230, 0.14);
+	--text: #e8f4fb;
+	--text-muted: #b4d0e0;
+	--text-dim: #88a8bc;
+	--muted: #88a8bc;
+	--error: #f87171;
+	--warn: #fbbf24;
+
+	--surface-0: var(--surface);
+	--surface-1: var(--surface-2);
+	--base: var(--bg);
+	--font-mono: 'JetBrains Mono', monospace;
+}
+
+@theme {
+	--color-bg: var(--bg);
+	--color-surface: var(--surface);
+	--color-surface-2: var(--surface-2);
+	--color-border: var(--border);
+	--color-border-subtle: var(--border-subtle);
+	--color-accent: var(--accent);
+	--color-accent-bright: var(--accent-bright);
+	--color-accent-dim: var(--accent-dim);
+	--color-text: var(--text);
+	--color-text-muted: var(--text-muted);
+	--color-text-dim: var(--text-dim);
+	--color-muted: var(--muted);
+	--color-error: var(--error);
+	--color-warn: var(--warn);
+}

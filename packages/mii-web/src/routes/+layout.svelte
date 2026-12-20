@@ -1,0 +1,26 @@
+<script lang="ts">
+	import { resolve } from '$app/paths';
+	import { LandingLayout } from '@ewanc26/landing-ui';
+	import '@ewanc26/landing-ui/landing.css';
+	import './layout.css';
+	import logo from '#lib/assets/logo.svg';
+	let { children } = $props();
+
+	const webVersion: string = __WEB_VERSION__;
+	const cliVersion: string = __CLI_VERSION__;
+</script>
+
+<LandingLayout
+	name="mii"
+	{logo}
+	logoAlt="mii"
+	subtitle="Wii &amp; Wii U Miis"
+	footerTagline="your Mii, your repo"
+	footerSourceUrl="https://github.com/ewanc26/pkgs/tree/main/packages/mii"
+	homeUrl={resolve('/')}
+	footerAboutUrl={resolve('/about')}
+	{webVersion}
+	{cliVersion}
+>
+	{@render children()}
+</LandingLayout>

@@ -7,4 +7,4 @@
 - Wii <-> Wii U conversion that reports lossy fields and its unverified assumptions.
 - `click.croft.mii.{defs,character,current}` lexicons, generated types, `toRecord`/`fromRecord`, and `publish`/`update`/`list`/`get`/`remove`/`setCurrent`.
 - Identity fields (Mii ID, system ID, creator MAC) are never written to a record unless the caller opts in.
-- Not included yet: PNID import, the local renderer, the web editor (see README, "Status").
+- Not included yet: PNID import and the local renderer (see README, "Status"). The web editor is the separate `@ewanc26/mii-web` package.

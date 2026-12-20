@@ -64,7 +64,7 @@ else. No Pretendo or Nintendo server is contacted.
 
 ## Status
 
-Done: Phases 0-3 (formats research, model, codecs, conversion, lexicons, record helpers).
+Done: Phases 0-3 (formats research, model, codecs, conversion, lexicons, record helpers) and the web editor in `packages/mii-web`.
 
 Not done:
 
@@ -74,7 +74,6 @@ Not done:
   documented and had to be left unexplored; Nintendo textures and meshes must never be
   bundled, so the renderer will work only on an archive the user supplies from their own
   console.
-- **Web editor** (`packages/mii-web`).
 - Wii RCD style-ID <-> editor-grid mapping (only the Wii U table is documented).
 - Wiimote `RNCD` block slot layout and the QR payload (AES-CCM).
 
