@@ -19,3 +19,4 @@ export {
 	type DecodedTexture,
 	type TextureLayout
 } from './texture.js';
+export { parseShape, type Shape, type ShapeResult } from './shape.js';

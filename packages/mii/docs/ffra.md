@@ -85,6 +85,36 @@ not fit consecutive padded levels, so small levels probably use another layout o
 packing), the swizzle value for anything but 0, whether any texture uses a tile mode other than
 2D thin1, and what the channels of the multi-channel masks mean.
 
+## Shape (mesh) records (verified on FFLResHigh)
+
+Each inflated shape record is laid out as below; integers and floats are big-endian.
+
+| Offset | Contents |
+|---|---|
+| 0x00 | six u32 buffer offsets: positions, normals, uvs, attribute 3, colours, indices |
+| 0x18 | six u32 sizes: bytes of positions, normals, uvs, attribute 3 and colours, then the **number** of u16 indices |
+| 0x30 | six f32 bounding box: min x, y, z then max x, y, z |
+| 0x48 | the buffers, back to back in the order positions, uvs, normals, attribute 3, colours, indices |
+
+- **Positions:** 16 bytes per vertex, three f32 and a zero word. The vertex count is the position size divided by 16.
+- **Normals:** 4 bytes per vertex, three signed 10-bit components (bits 0-9, 10-19, 20-29) divided by 511. The mean length error over all of FFLResHigh is 0.0005, against 0.19 when the same bytes are read as signed bytes, so this layout is right.
+- **UVs:** two f32 per vertex, in 263 shapes absent (size 0). Most values are in 0-1; some shapes go outside it.
+- **Attribute 3:** absent or 4 bytes per vertex (262 of 582 shapes). It is **not** a packed unit vector (length error 0.24, not perpendicular to the normal), and its meaning is unknown, so it is kept raw.
+- **Colours:** 4 bytes, either stored once for the whole shape (329 shapes) or once per vertex (253). Read as RGBA by inference; the per-vertex ones seen repeat one value.
+- **Indices:** u16, a triangle list reaching the end of the record exactly. All 252,221 triangles in the 582 non-empty shapes are non-degenerate and every index is below the vertex count.
+
+Checks over the 583 readable shapes: 579 have a header bounding box equal to the box of the
+positions to 1e-3, and the other 3 non-empty ones differ by at most 0.12 (a looser box). One
+shape (362) is an empty 144-byte mesh with every offset 0x90. A plot of the vertices of four
+large shapes (front and side) shows head and hair domes and a hair-strand mesh, so the
+positions are not just self-consistent but look like the right geometry. The order of the
+attributes in the header (normals before uvs) is the header's; the buffers themselves are
+stored uvs first.
+
+Not established: what attribute 3 is, which texture and which part ID each shape belongs to,
+and shapes 0-2, which are not zlib streams. `parseShape` in `src/render/shape.ts` implements
+this layout and returns an error value, never throwing.
+
 ## What FFLResMiddleLG.dat is (verified difference, purpose inferred)
 
 `FFLResMiddleLG.dat` (1,489,600 bytes) is 768 bytes **smaller** than `FFLResMiddle.dat`
@@ -101,7 +131,7 @@ it is a language variant is **unverified**; this data does not show which textur
 
 ## Not done (Phase 4 remainder)
 
-Mip levels after the first, the vertex/index layout of shapes, which
+Mip levels after the first, attribute 3 of the shapes, which
 texture and shape each part ID refers to, how the face layers are composed, and everything
 about rendering and GLB export. Each is a separate piece of reverse engineering with no
 documentation to cite.
