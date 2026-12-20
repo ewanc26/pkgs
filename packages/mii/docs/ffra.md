@@ -115,6 +115,40 @@ Not established: what attribute 3 is, which texture and which part ID each shape
 and shapes 0-2, which are not zlib streams. `parseShape` in `src/render/shape.ts` implements
 this layout and returns an error value, never throwing.
 
+## Which texture belongs to which part (verified for textures, by eye on one Mii)
+
+The 317 texture slots are laid out in runs of identical size, one run per part. A style's
+texture is the run's first slot plus the style ID; for parts whose style 0 means "none" the run
+starts at style 1.
+
+| Part | Slots | Size, bytes per pixel | Style to slot |
+|---|---|---|---|
+| eyes | 135-196 (62) | 76x64, 4 | 135 + style (styles 0-59; two spare slots follow) |
+| eyebrows | 197-221 | 144x128, 1 (slot 203 is 128x114) | 197 + style; style 23 lands on a placeholder |
+| face wrinkles | 222-233 | 96x192, 1 | 221 + style, style 0 = none (slot 233 is a placeholder) |
+| face makeup | 234-245 | 96x192, 4 | 233 + style, style 0 = none (slot 245 is a placeholder) |
+| glasses | 246-254 | 128x128, 2 | 245 + style, style 0 = none (slot 254 is a placeholder) |
+| mole | 255 | 32x32, 1 | one dot |
+| mouth | 256-292 (37) | 88x64, 4 | 256 + style (styles 0-35; one spare slot follows) |
+| mustache | 294-298 | 64x128, 1 | 293 + style, style 0 = none; the texture is one half, mirrored |
+| nose | 299-316 (18) | 96x96, 1 | 299 + style |
+
+Slots 0-2, 12, 29, 37, 49, 60, 64 and a few more hold the 8x8 placeholder or a single
+unidentified texture; they are not mapped.
+
+How this was checked: all four local archives have the same run layout, and every Wii U style ID
+in `RANGES` resolves to a texture of the expected size in all of them (`parts.test.ts`). On top
+of that, the maintainer's own Mii (eyes 27, eyebrows 0, nose 1, mouth 19, mustache 2) was
+decoded and compared by eye with a reference render: the eye is an almond shape with colour-mask
+channels, the eyebrow an arch, the nose a hooked line, the mouth a thin smile, and the mustache
+one wing of a mirrored pair. That is one Mii, so the exact ordering inside a run (rather than
+the run itself) is confirmed for those five styles only.
+
+Not established: which shape each hair, face-shape, beard and glasses part uses (the meshes), what
+the mustache's other half and the face-layer composition look like, why eyebrow style 23 has no
+texture, and the use of the two spare eye slots and one spare mouth slot. Colours are not in
+the textures; the masks carry colour channels that the renderer will have to tint.
+
 ## What FFLResMiddleLG.dat is (verified difference, purpose inferred)
 
 `FFLResMiddleLG.dat` (1,489,600 bytes) is 768 bytes **smaller** than `FFLResMiddle.dat`
@@ -131,7 +165,7 @@ it is a language variant is **unverified**; this data does not show which textur
 
 ## Not done (Phase 4 remainder)
 
-Mip levels after the first, attribute 3 of the shapes, which
+Mip levels after the first, attribute 3 of the shapes, which shape each mesh part uses, the face-layer composition, which
 texture and shape each part ID refers to, how the face layers are composed, and everything
 about rendering and GLB export. Each is a separate piece of reverse engineering with no
 documentation to cite.
