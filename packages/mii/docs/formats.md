@@ -8,6 +8,7 @@ Sources (fetched 2026-12-20):
 
 - **[WB]** WiiBrew, "Mii data" — <https://wiibrew.org/wiki/Mii_data>
 - **[3B]** 3dbrew, "Mii" (revision 25499) — <https://www.3dbrew.org/wiki/Mii>
+- **[PW]** Pretendo Nintendo Wiki, "Mii Data (Wii U)" — <https://github.com/PretendoNetwork/nintendo-wiki-gh-pages/blob/main/docs/wiiu/mii-data.md> (the wiki's Markdown source; rendered at nintendo-wiki.pretendo.network/docs/wiiu/mii-data)
 - **[FIX]** the maintainer's own local fixtures (`Ewan.rcd`, `Ewan.ffsd`, `FFLResHigh.dat`).
   Used only to check the documentation against real bytes. Never committed.
 
@@ -93,10 +94,16 @@ Bit numbers are LSB-first within the little-endian value.
 | 0x46 | 2 | mole: b0 on, b1–4 scale, b5–9 x-position, b10–14 y-position |
 | 0x48 | 20 | creator name, UTF-16LE |
 
-This is the 3DS "CFLStoreData" structure. The task brief says the Wii U's own StoreData is the
-same 96-byte FFSD container; [3B] says "4 = Wii U/Switch" for the origin device but does not
-describe a separate Wii U layout, so **"FFSD on Wii U is byte-identical to 3DS StoreData" is
-UNVERIFIED** beyond [FIX] (`Ewan.ffsd` parses with this layout; see tests).
+This is the 3DS "CFLStoreData" structure, and **[PW] documents the Wii U's own `FFLStoreData` as the
+same container**: 0x5C bytes of Mii data, 2 unknown bytes (0x5C), CRC-16 (0x5E), little-endian.
+Its field table agrees with [3B] on every width and position it covers (face colour at bits
+7-5 of the 0x30 word, mole fields at 0x46, mouth at 0x3E, etc.), with different names: its
+"face type" is [3B]'s face shape, "face style" is wrinkles, "blush type" is makeup, "Local
+only" is the sharing flag, "Size"/"Fatness" at 0x2E/0x2F are height/weight (matching our
+fixture), and "Create ID" at 0xC (10 bytes) is the Mii ID plus the creator MAC. [PW] splits
+the 0x34/0x38 words into 16-bit halves, which is the same bit layout read differently.
+So "Wii U FFSD is byte-identical to 3DS StoreData" is now supported by two sources and the
+fixture, not just the brief.
 
 ### Value ranges (from [3B] "Mii values", observed in the Mii Maker editor)
 

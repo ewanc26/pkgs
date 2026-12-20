@@ -1,7 +1,7 @@
 # Importing a Mii from a Pretendo Network ID (PNID)
 
 Status: **no sanctioned third-party route confirmed. `fetchPnidMii` is not implemented.**
-Fetched 2026-12-20. Nothing here was obtained by working around bot protection.
+Fetched 2026-12-20. Nothing here was obtained by working around bot protection; the terms were read from Pretendo's public GitHub repository, not the challenged site.
 
 ## What was found
 
@@ -15,14 +15,22 @@ Fetched 2026-12-20. Nothing here was obtained by working around bot protection.
   (used by the website)". No routes, auth, rate limits or terms are documented there. The
   `developer-documentation` and `nintendo-wiki` repositories contain no PNID API pages.
 
-## What could not be read
+## Terms and policies (read from Pretendo's public GitHub source)
 
-- `pretendo.network/terms/*` (privacy, terms of service) and `api.pretendo.cc`: served a
-  Cloudflare "Just a moment..." challenge to a plain `curl` with an honest User-Agent.
-  Not retried or bypassed. Pretendo's terms on third-party/automated use and any rate limits
-  are therefore **unknown**.
-- The account server's route handlers (AGPL-3.0 source) were deliberately not read:
-  the task forbids borrowing from that code and documentation is the sanctioned source.
+`pretendo.network/terms/*` serves a Cloudflare challenge to `curl`, so the live pages were not
+read. The same documents are public Markdown in `PretendoNetwork/website`
+(`content/terms/terms-of-service.md`, last updated 2026-11-30, and `privacy.md`):
+
+- The terms contain **no API terms, no rate limits and no grant of third-party access**. Item 9
+  says Pretendo is "not responsible for any issues that may arise from the use of third-party
+  services or any unauthorized/unsanctioned clients" and that "the only unofficial clients we
+  support" are the Cemu and Azahar emulators. A web importer is neither.
+- The privacy policy lists the account's "primary 'Mii' character" among the data Pretendo
+  holds, and says content a user shares in public areas may be viewed by all users. It does not
+  say Mii data of an arbitrary PNID may be fetched by third parties.
+- Nothing in `developer-documentation`, `nintendo-wiki-gh-pages` or the account README
+  documents the PNID API's routes. The route handlers exist only in the AGPL-3.0 account
+  server source, which was deliberately not read.
 
 ## Consequences
 
