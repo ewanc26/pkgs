@@ -73,7 +73,7 @@
 		<button type="button" class="btn" onclick={forget}>Remove from this browser</button>
 	{:else}
 		<p>
-			To see a preview of your Mii’s features, load the <code>FFLResHigh.dat</code> from your own Wii U console.
+			To see the real eyes, eyebrows, noses and mouths in the style pickers, load the <code>FFLResHigh.dat</code> from your own Wii U console.
 			It stays in this browser: it is never uploaded to a server or saved to your PDS.
 		</p>
 		<label class="btn">
@@ -90,19 +90,21 @@
 	.library {
 		display: grid;
 		gap: 0.5rem;
-		padding: 0.8rem;
+		padding: 0.9rem;
 		background: var(--surface);
 		border: 1px solid var(--border);
-		border-radius: 0.6rem;
+		border-radius: 1rem;
 	}
 	h2 {
-		font-size: 1rem;
+		font-size: 1.1rem;
+		font-weight: 600;
 		margin: 0;
 	}
 	p {
 		margin: 0;
 		color: var(--text-muted);
-		font-size: 0.9rem;
+		font-size: 0.85rem;
+		line-height: 1.5;
 	}
 	.message.error {
 		color: var(--danger, #e66);

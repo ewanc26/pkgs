@@ -10,14 +10,19 @@ export interface SectionDef {
 	label: string;
 	grid?: { part: OrderedPart; path: string };
 	colour?: { path: string; label: string };
+	/** Styles few enough for one page of pictures, with no documented in-game order. */
+	choices?: { path: string; label: string }[];
 	sliders: SliderDef[];
 	toggles?: { path: string; label: string }[];
+	/** The part of the sketch this section changes, as an SVG viewBox. */
+	crop: string;
 }
 
 /** The editor's sections in the order the in-game editor presents them. */
 export const SECTIONS: SectionDef[] = [
 	{
 		id: 'face',
+		crop: '76 72 360 370',
 		label: 'Face',
 		grid: { part: 'face', path: 'face.shape' },
 		colour: { path: 'face.skin', label: 'Skin colour' },
@@ -29,6 +34,7 @@ export const SECTIONS: SectionDef[] = [
 	},
 	{
 		id: 'hair',
+		crop: '36 40 440 440',
 		label: 'Hair',
 		grid: { part: 'hair', path: 'hair.style' },
 		colour: { path: 'hair.colour', label: 'Hair colour' },
@@ -37,6 +43,7 @@ export const SECTIONS: SectionDef[] = [
 	},
 	{
 		id: 'eyebrows',
+		crop: '136 150 240 180',
 		label: 'Eyebrows',
 		grid: { part: 'eyebrows', path: 'eyebrows.style' },
 		colour: { path: 'eyebrows.colour', label: 'Eyebrow colour' },
@@ -50,6 +57,7 @@ export const SECTIONS: SectionDef[] = [
 	},
 	{
 		id: 'eyes',
+		crop: '136 180 240 180',
 		label: 'Eyes',
 		grid: { part: 'eyes', path: 'eyes.style' },
 		colour: { path: 'eyes.colour', label: 'Eye colour' },
@@ -63,6 +71,7 @@ export const SECTIONS: SectionDef[] = [
 	},
 	{
 		id: 'nose',
+		crop: '166 230 180 135',
 		label: 'Nose',
 		grid: { part: 'nose', path: 'nose.style' },
 		sliders: [
@@ -72,6 +81,7 @@ export const SECTIONS: SectionDef[] = [
 	},
 	{
 		id: 'mouth',
+		crop: '156 295 200 150',
 		label: 'Mouth',
 		grid: { part: 'mouth', path: 'mouth.style' },
 		colour: { path: 'mouth.colour', label: 'Mouth colour' },
@@ -83,27 +93,32 @@ export const SECTIONS: SectionDef[] = [
 	},
 	{
 		id: 'facialHair',
+		crop: '116 280 280 210',
 		label: 'Facial hair',
 		colour: { path: 'facialHair.colour', label: 'Facial hair colour' },
+		choices: [
+			{ path: 'facialHair.mustache', label: 'Moustache style' },
+			{ path: 'facialHair.beard', label: 'Beard style' }
+		],
 		sliders: [
-			{ path: 'facialHair.mustache', label: 'Mustache style' },
-			{ path: 'facialHair.beard', label: 'Beard style' },
-			{ path: 'facialHair.scale', label: 'Mustache size' },
-			{ path: 'facialHair.yPosition', label: 'Mustache height' }
+			{ path: 'facialHair.scale', label: 'Moustache size' },
+			{ path: 'facialHair.yPosition', label: 'Moustache height' }
 		]
 	},
 	{
 		id: 'glasses',
+		crop: '106 165 300 225',
 		label: 'Glasses',
 		colour: { path: 'glasses.colour', label: 'Glasses colour' },
+		choices: [{ path: 'glasses.style', label: 'Glasses style' }],
 		sliders: [
-			{ path: 'glasses.style', label: 'Style' },
 			{ path: 'glasses.scale', label: 'Size' },
 			{ path: 'glasses.yPosition', label: 'Height' }
 		]
 	},
 	{
 		id: 'mole',
+		crop: '76 72 360 370',
 		label: 'Mole',
 		sliders: [
 			{ path: 'mole.scale', label: 'Size' },
@@ -116,6 +131,5 @@ export const SECTIONS: SectionDef[] = [
 
 export const BASIC_SLIDERS: SliderDef[] = [
 	{ path: 'height', label: 'Height' },
-	{ path: 'weight', label: 'Weight' },
-	{ path: 'favouriteColour', label: 'Favourite colour' }
+	{ path: 'weight', label: 'Weight' }
 ];

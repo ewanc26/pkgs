@@ -1,7 +1,4 @@
 <script lang="ts">
-	// Month names are plain English; the codec stores 1-12, with 0 for not set.
-	const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-	const DAYS = Array.from({ length: 31 }, (_, i) => i + 1);
 	import { resolve } from '$app/paths';
 	import { onMount } from 'svelte';
 	import type { Client } from '@atproto/lex';
@@ -20,28 +17,51 @@
 		type Mii,
 		type StoredCharacter
 	} from '@ewanc26/mii';
-	import { ArrowLeft } from '@lucide/svelte';
+	import { ArrowLeft, Dices, Download, FilePlus, Save, Undo2, Upload } from '@lucide/svelte';
 	import { SignInForm, StepCard } from '@ewanc26/landing-ui';
 	import { initOAuth, signInWithOAuth } from '#lib/core/oauth.js';
 	import { transportOf } from '#lib/core/records.js';
-	import { defaultMii, getPath, hasField, setPath } from '../../lib/editor/state.ts';
-	import { gridFor, wiiStyleMax } from '../../lib/editor/grids.ts';
+	import { defaultMii, getPath, hasField, randomMii, setPath } from '../../lib/editor/state.ts';
+	import { gridFor, shortGrid, wiiStyleMax } from '../../lib/editor/grids.ts';
 	import { BASIC_SLIDERS, SECTIONS } from '../../lib/editor/sections.ts';
 	import { exportAs, importBytes } from '../../lib/editor/files.ts';
 	import StyleGrid from '../../lib/components/StyleGrid.svelte';
 	import ColourPicker from '../../lib/components/ColourPicker.svelte';
 	import RangeSlider from '../../lib/components/RangeSlider.svelte';
-	import Placeholder from '../../lib/components/Placeholder.svelte';
+	import MiiSketch from '../../lib/components/MiiSketch.svelte';
+	import FeatureTexture from '../../lib/components/FeatureTexture.svelte';
 	import FaceLibrary from '../../lib/components/FaceLibrary.svelte';
 	import FeaturePreview from '../../lib/components/FeaturePreview.svelte';
+	import { tintsOf } from '../../lib/library/features.ts';
 	import { indexedDbStore, memoryStore, type ArchiveSummary } from '../../lib/library/store.ts';
+
+	import { PALETTES, SKIN, hexOf } from '../../lib/preview/palette.ts';
+
+	// Month names are plain English; the codec stores 1-12, with 0 for not set.
+	const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+	const DAYS = Array.from({ length: 31 }, (_, i) => i + 1);
+
+	const TABS = [{ id: 'basics', label: 'Basics' }, ...SECTIONS.map(({ id, label }) => ({ id, label }))];
+	let tab = $state('basics');
+	const section = $derived(SECTIONS.find((s) => s.id === tab));
 
 	let library = $state<ArchiveSummary | undefined>();
 	// The face library stays in this browser: IndexedDB where there is one, memory otherwise.
 	const libraryStore = typeof indexedDB === 'undefined' ? memoryStore() : indexedDbStore(indexedDB);
 	let mii = $state<Mii>(defaultMii('wiiu'));
 	let origin = $state<'editor' | 'file'>('editor');
-	let editingRkey = $state<string | null>(null);
+	// Which saved record each Mii opened this visit belongs to. Kept apart from the undo steps, so
+	// undoing past a save still updates that record instead of making a second one.
+	let openId = $state(0);
+	let records = $state<Record<number, string>>({});
+	const editingRkey = $derived(records[openId] ?? null);
+	let lastOpenId = 0;
+
+	/** Starts work on a different Mii, saved or not. */
+	function startAnother(rkey?: string) {
+		openId = ++lastOpenId;
+		if (rkey) records[openId] = rkey;
+	}
 
 	let client = $state<Client | null>(null);
 	let handle = $state('');
@@ -65,12 +85,66 @@
 		message = { kind, text };
 	}
 
+	// ─── undo ───────────────────────────────────────────────────────────────────
+	type Step = { mii: Mii; openId: number; origin: 'editor' | 'file' };
+	let past = $state.raw<Step[]>([]);
+	let lastEdit = { path: '', at: 0 };
+
+	/** Remembers the Mii as it is now. Dragging one slider counts as one step. */
+	function remember(path = '') {
+		const now = Date.now();
+		const same = path !== '' && path === lastEdit.path && now - lastEdit.at < 800;
+		lastEdit = { path, at: now };
+		if (!same) past = [...past.slice(-49), { mii: $state.snapshot(mii) as Mii, openId, origin }];
+	}
+
+	function undo() {
+		const step = past.at(-1);
+		if (!step) return;
+		past = past.slice(0, -1);
+		({ mii, openId, origin } = step);
+		lastEdit = { path: '', at: 0 };
+		lossy = [];
+		assumptions = [];
+		importNotes = [];
+		message = null;
+	}
+
 	function change(path: string, value: unknown) {
+		remember(path);
 		setPath(mii, path, value);
+	}
+
+	function surprise() {
+		remember();
+		mii = randomMii($state.snapshot(mii) as Mii);
+		message = null;
+	}
+
+	/** This Mii with one field swapped, for a style's picture. */
+	function withStyle(path: string, value: number): Mii {
+		const copy = $state.snapshot(mii) as Mii;
+		setPath(copy, path, value);
+		return copy;
+	}
+
+	function tabKey(event: KeyboardEvent) {
+		const at = TABS.findIndex((t) => t.id === tab);
+		const to = { ArrowRight: at + 1, ArrowLeft: at - 1, Home: 0, End: TABS.length - 1 }[event.key];
+		if (to === undefined) return;
+		event.preventDefault();
+		pickTab(TABS[(to + TABS.length) % TABS.length].id, true);
+	}
+	function pickTab(id: string, focus = false) {
+		tab = id;
+		const el = document.getElementById(`tab-${id}`);
+		if (focus) el?.focus();
+		el?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
 	}
 
 	function switchGeneration(to: Generation) {
 		if (to === mii.generation) return;
+		remember();
 		const result = convertModel($state.snapshot(mii) as Mii, to);
 		mii = result.mii;
 		lossy = result.lossy;
@@ -131,7 +205,7 @@
 				say('ok', 'Saved.');
 			} else {
 				const made = await publish(t, snapshot, { origin });
-				editingRkey = made.rkey;
+				records[openId] = made.rkey;
 				say('ok', 'Saved as a new Mii.');
 			}
 			await refresh();
@@ -141,15 +215,16 @@
 		guarded(async () => {
 			if (!client) return;
 			const made = await publish(transportOf(client), $state.snapshot(mii) as Mii, { origin });
-			editingRkey = made.rkey;
+			records[openId] = made.rkey;
 			say('ok', 'Saved as a new Mii.');
 			await refresh();
 		});
 
 	function open(entry: StoredCharacter) {
 		if (!entry.mii.ok) return say('error', entry.mii.errors[0]?.message ?? 'This record can’t be read.');
+		remember();
 		mii = entry.mii.value;
-		editingRkey = entry.rkey;
+		startAnother(entry.rkey);
 		lossy = [];
 		assumptions = [];
 		say('ok', `Editing “${mii.name}”.`);
@@ -176,17 +251,19 @@
 		guarded(async () => {
 			if (!client) return;
 			await remove(transportOf(client), entry.rkey);
-			if (editingRkey === entry.rkey) editingRkey = null;
+			for (const id of Object.keys(records).map(Number)) if (records[id] === entry.rkey) delete records[id];
 			confirmDelete = null;
 			say('ok', 'Deleted.');
 			await refresh();
 		});
 
 	function newMii() {
+		remember();
 		mii = defaultMii(gen);
-		editingRkey = null;
+		startAnother();
 		origin = 'editor';
 		lossy = [];
+		assumptions = [];
 		importNotes = [];
 		say('ok', 'Started a new Mii.');
 	}
@@ -200,8 +277,9 @@
 		if (!file) return;
 		const result = importBytes(new Uint8Array(await file.arrayBuffer()));
 		if (!result.ok) return say('error', result.errors.map((e) => e.message).join(' '));
+		remember();
 		mii = result.value.mii;
-		editingRkey = null;
+		startAnother();
 		origin = 'file';
 		lossy = [];
 		importNotes = result.value.warnings.map((w) => w.message);
@@ -221,35 +299,67 @@
 		say('ok', `Exported ${out.filename}.`);
 	}
 
-	const isFlag = (p: string) => ['hair.flip', 'mole.enabled', 'favourite'].includes(p);
 </script>
 
 <svelte:head>
 	<title>Editor — @mii</title>
 </svelte:head>
 
+{#snippet slider(path: string, label: string)}
+	{@const present = hasField(gen, path)}
+	<RangeSlider
+		{label}
+		value={present ? (getPath(mii, path) as number) : undefined}
+		min={present ? range(path).min : 0}
+		max={present ? range(path).max : 1}
+		fallback={present ? range(path).default : undefined}
+		disabled={!present}
+		note={`Not in the ${gen === 'wii' ? 'Wii' : 'Wii U'} format.`}
+		oninput={(v) => change(path, v)}
+	/>
+{/snippet}
+
+{#snippet colour(path: string, label: string)}
+	<ColourPicker {label} value={getPath(mii, path) as number} max={range(path).max} swatches={PALETTES[path]} onpick={(v) => change(path, v)} />
+{/snippet}
+
 <main>
-	<a href={resolve('/')} class="back inline-flex items-center gap-1"><ArrowLeft size={13} /> Back</a>
-	<h1>Mii editor</h1>
+	<header class="top">
+		<div>
+			<a href={resolve('/')} class="back"><ArrowLeft size={14} /> Back</a>
+			<h1>Mii editor</h1>
+		</div>
+		<div class="tools">
+			<button type="button" class="btn" onclick={undo} disabled={past.length === 0}><Undo2 size={16} /> Undo</button>
+			<button type="button" class="btn" onclick={surprise}><Dices size={16} /> Randomise</button>
+			<button type="button" class="btn" onclick={newMii} disabled={busy}><FilePlus size={16} /> New</button>
+			{#if client}
+				<button type="button" class="btn primary" onclick={save} disabled={busy || issues.length > 0}><Save size={16} /> {editingRkey ? 'Save changes' : 'Save'}</button>
+			{/if}
+		</div>
+	</header>
 
 	{#if message}
 		<p class="message {message.kind}" role={message.kind === 'error' ? 'alert' : 'status'}>{message.text}</p>
 	{/if}
+	{#if issues.length}
+		<p class="message error" role="alert">Can’t save or export yet: {issues[0].message}</p>
+	{/if}
 
 	<div class="layout">
 		<aside>
-			<Placeholder {mii} />
-			{#if library}
-				<FeaturePreview {mii} archive={library.archive} />
-			{/if}
-			<FaceLibrary store={libraryStore} onchange={(next) => (library = next)} />
-
+			<figure class="stage">
+				<div class="portrait"><MiiSketch {mii} label={`Simplified preview of ${mii.name || 'this Mii'}`} /></div>
+				<figcaption>
+					<strong>{mii.name || '(unnamed)'}</strong>
+					<span>Simplified preview, approximate colours</span>
+				</figcaption>
+			</figure>
 			<fieldset class="gen">
-				<legend>Generation</legend>
-				<label><input type="radio" name="generation" checked={gen === 'wii'} onchange={() => switchGeneration('wii')} /> Wii</label>
-				<label><input type="radio" name="generation" checked={gen === 'wiiu'} onchange={() => switchGeneration('wiiu')} /> Wii U</label>
+				<legend>Console</legend>
+				<label class:on={gen === 'wii'}><input type="radio" name="generation" checked={gen === 'wii'} onchange={() => switchGeneration('wii')} /> Wii</label>
+				<label class:on={gen === 'wiiu'}><input type="radio" name="generation" checked={gen === 'wiiu'} onchange={() => switchGeneration('wiiu')} /> Wii U</label>
 			</fieldset>
-
 			{#if lossy.length || assumptions.length}
 				<div class="notice" role="status">
 					{#if lossy.length}
@@ -272,113 +382,103 @@
 					<ul>{#each importNotes as n (n)}<li>{n}</li>{/each}</ul>
 				</div>
 			{/if}
-
-			<div class="files">
-				<label class="btn">Import .rcd / .ffsd<input type="file" accept=".rcd,.ffsd" onchange={onFile} hidden /></label>
-				<button type="button" class="btn" onclick={() => download('rcd')} disabled={issues.length > 0}>Export .rcd</button>
-				<button type="button" class="btn" onclick={() => download('ffsd')} disabled={issues.length > 0}>Export .ffsd</button>
-				<p class="hint">
-					Importing from a Pretendo Network ID isn’t offered: Pretendo’s terms don’t allow third-party
-					clients. <a href={resolve('/about')}>Why</a>. Import a <code>.ffsd</code> instead.
-				</p>
-				<p class="hint">
-					A face library from your own console lets the editor draw your Mii’s eyes, eyebrows, nose and
-					mouth (above). Drawing the whole Mii, PNG and GLB export, expressions and camera presets aren’t
-					built yet. <a href={resolve('/about')}>What’s missing</a>.
-				</p>
-			</div>
 		</aside>
 
-		<section class="edit">
-			{#if issues.length}
-				<p class="message error" role="alert">Can’t save or export yet: {issues[0].message}</p>
-			{/if}
-
-			<nav class="jump" aria-label="Editor sections">
-					<a href="#sec-basics">Basics</a>
-					{#each SECTIONS as section (section.id)}
-						<a href={`#sec-${section.id}`}>{section.label}</a>
-					{/each}
-				</nav>
-
-				<fieldset id="sec-basics">
-				<legend>Basics</legend>
-				<label class="text">Name <input maxlength="10" value={mii.name} oninput={(e) => change('name', e.currentTarget.value)} /> <span class="count">{mii.name.length}/10</span></label>
-				<label class="text">Creator <input maxlength="10" value={mii.creatorName} oninput={(e) => change('creatorName', e.currentTarget.value)} /> <span class="count">{mii.creatorName.length}/10</span></label>
-				<fieldset class="inline">
-					<legend>Sex</legend>
-					<label><input type="radio" name="sex" checked={mii.sex === 'male'} onchange={() => change('sex', 'male')} /> Male</label>
-					<label><input type="radio" name="sex" checked={mii.sex === 'female'} onchange={() => change('sex', 'female')} /> Female</label>
-				</fieldset>
-					<label class="text">Birth month
-						<select value={String(mii.birthday.month)} onchange={(e) => change('birthday.month', Number(e.currentTarget.value))}>
-							<option value="0">Not set</option>
-							{#each MONTHS as name, i (name)}<option value={String(i + 1)}>{name}</option>{/each}
-						</select>
-					</label>
-					<label class="text">Birth day
-						<select value={String(mii.birthday.day)} onchange={(e) => change('birthday.day', Number(e.currentTarget.value))}>
-							<option value="0">Not set</option>
-							{#each DAYS as d (d)}<option value={String(d)}>{d}</option>{/each}
-						</select>
-					</label>
-				<label><input type="checkbox" checked={mii.favourite} onchange={(e) => change('favourite', e.currentTarget.checked)} /> Favourite</label>
-				{#each BASIC_SLIDERS as s (s.path)}
-					<RangeSlider label={s.label} value={getPath(mii, s.path) as number} min={range(s.path).min} max={range(s.path).max} fallback={range(s.path).default} oninput={(v) => change(s.path, v)} />
+		<div class="edit">
+			<div class="tabs" role="tablist" aria-label="Editor sections">
+				{#each TABS as t (t.id)}
+					<button type="button" role="tab" id={`tab-${t.id}`} aria-selected={tab === t.id} aria-controls="panel" tabindex={tab === t.id ? 0 : -1} onclick={() => pickTab(t.id)} onkeydown={tabKey}>{t.label}</button>
 				{/each}
-			</fieldset>
+			</div>
 
-			{#each SECTIONS as section (section.id)}
-				<fieldset id={`sec-${section.id}`}>
-					<legend>{section.label}</legend>
-					{#if section.grid}
-						{@const grid = gridFor(section.grid.part, gen)}
-						<StyleGrid
-							label={`${section.label} style`}
-							{grid}
-							value={getPath(mii, section.grid.path) as number}
-							disabledAbove={gen === 'wii' ? wiiStyleMax(section.grid.part) : undefined}
-							onpick={(id) => change(section.grid!.path, id)}
-						/>
-					{/if}
-					{#if section.colour}
-						{@const c = section.colour}
-						<ColourPicker label={c.label} value={getPath(mii, c.path) as number} max={range(c.path).max} onpick={(v) => change(c.path, v)} />
-					{/if}
-					{#each section.toggles ?? [] as t (t.path)}
-						<label><input type="checkbox" checked={Boolean(getPath(mii, t.path))} onchange={(e) => change(t.path, e.currentTarget.checked)} /> {t.label}</label>
-					{/each}
-					{#each section.sliders as s (s.path)}
-						{@const present = hasField(gen, s.path)}
-						<RangeSlider
-							label={s.label}
-							value={present ? (getPath(mii, s.path) as number) : undefined}
-							min={present ? range(s.path).min : 0}
-							max={present ? range(s.path).max : 1}
-							fallback={present ? range(s.path).default : undefined}
-							disabled={!present}
-							note={`Not in the ${gen === 'wii' ? 'Wii' : 'Wii U'} format.`}
-							oninput={(v) => change(s.path, v)}
-						/>
-					{/each}
-				</fieldset>
-			{/each}
-		</section>
+			<div class="panel" id="panel" role="tabpanel" aria-labelledby={`tab-${tab}`}>
+				{#if !section}
+					<div class="fields">
+						<label class="text"><span>Name <span class="count">{mii.name.length}/10</span></span>
+							<input maxlength="10" value={mii.name} oninput={(e) => change('name', e.currentTarget.value)} />
+						</label>
+						<label class="text"><span>Creator <span class="count">{mii.creatorName.length}/10</span></span>
+							<input maxlength="10" value={mii.creatorName} oninput={(e) => change('creatorName', e.currentTarget.value)} />
+						</label>
+						<label class="text">Birth month
+							<select value={String(mii.birthday.month)} onchange={(e) => change('birthday.month', Number(e.currentTarget.value))}>
+								<option value="0">Not set</option>
+								{#each MONTHS as name, i (name)}<option value={String(i + 1)}>{name}</option>{/each}
+							</select>
+						</label>
+						<label class="text">Birth day
+							<select value={String(mii.birthday.day)} onchange={(e) => change('birthday.day', Number(e.currentTarget.value))}>
+								<option value="0">Not set</option>
+								{#each DAYS as d (d)}<option value={String(d)}>{d}</option>{/each}
+							</select>
+						</label>
+					</div>
+					<div class="choices">
+						<fieldset class="inline">
+							<legend>Sex</legend>
+							<label><input type="radio" name="sex" checked={mii.sex === 'male'} onchange={() => change('sex', 'male')} /> Male</label>
+							<label><input type="radio" name="sex" checked={mii.sex === 'female'} onchange={() => change('sex', 'female')} /> Female</label>
+						</fieldset>
+						<label class="check"><input type="checkbox" checked={mii.favourite} onchange={(e) => change('favourite', e.currentTarget.checked)} /> Favourite</label>
+					</div>
+					{@render colour('favouriteColour', 'Favourite colour')}
+					{#each BASIC_SLIDERS as s (s.path)}{@render slider(s.path, s.label)}{/each}
+				{:else}
+					{#key section.id}
+						<div class="part" class:split={section.grid || section.choices}>
+							{#if section.grid}
+								{@const { part, path } = section.grid}
+								<StyleGrid
+									label={`${section.label.replace(/s$/, '')} style`}
+									grid={gridFor(part, gen)}
+									value={getPath(mii, path) as number}
+									disabledAbove={gen === 'wii' ? wiiStyleMax(part) : undefined}
+									onpick={(id) => change(path, id)}
+								>
+									{#snippet preview(id)}
+										{#snippet sketch()}<MiiSketch mii={withStyle(path, id)} view={section.crop} />{/snippet}
+										{#if library && part !== 'face' && part !== 'hair'}
+											<FeatureTexture archive={library.archive} {part} style={id} tints={tintsOf(mii)} skin={hexOf(SKIN, mii.face.skin)}>{@render sketch()}</FeatureTexture>
+										{:else}{@render sketch()}{/if}
+									{/snippet}
+								</StyleGrid>
+							{:else if section.choices}
+								<div class="stack">
+									{#each section.choices as c (c.path)}
+										<StyleGrid label={c.label} grid={shortGrid(c.path, gen)} value={getPath(mii, c.path) as number} onpick={(id) => change(c.path, id)}>
+											{#snippet preview(id)}<MiiSketch mii={withStyle(c.path, id)} view={section.crop} />{/snippet}
+										</StyleGrid>
+									{/each}
+								</div>
+							{/if}
+							<div class="stack">
+								{#if section.colour}{@render colour(section.colour.path, section.colour.label)}{/if}
+								{#each section.toggles ?? [] as t (t.path)}
+									<label class="check"><input type="checkbox" checked={Boolean(getPath(mii, t.path))} onchange={(e) => change(t.path, e.currentTarget.checked)} /> {t.label}</label>
+								{/each}
+								{#each section.sliders as s (s.path)}{@render slider(s.path, s.label)}{/each}
+								{#if section.id === 'face'}<p class="hint">Wrinkles and makeup are saved but not drawn in the preview.</p>{/if}
+							</div>
+						</div>
+					{/key}
+				{/if}
+			</div>
+		</div>
+	</div>
 
+	<div class="lower">
 		<section class="account">
 			<h2>Your Miis</h2>
 			{#if !client}
 				<StepCard eyebrow="Sign in" title="Sign in to ATProto" description="Needed to save, list and delete your Miis. You can keep editing without it.">
-					<SignInForm tool="mii" bind:handle loading={signingIn} error={authError} onsubmit={handleSignIn} />
+					<SignInForm tool="@mii" bind:handle loading={signingIn} error={authError} onsubmit={handleSignIn} />
 				</StepCard>
 			{:else}
-				<div class="row">
-					<button type="button" class="btn primary" onclick={save} disabled={busy || issues.length > 0}>{editingRkey ? 'Save changes' : 'Save as new'}</button>
-					{#if editingRkey}<button type="button" class="btn" onclick={saveAsNew} disabled={busy || issues.length > 0}>Save as copy</button>{/if}
-					<button type="button" class="btn" onclick={newMii} disabled={busy}>New Mii</button>
-				</div>
+				{#if editingRkey}
+					<button type="button" class="btn copy" onclick={saveAsNew} disabled={busy || issues.length > 0}>Save as a copy</button>
+				{/if}
 				{#if saved.length === 0}
-					<p class="hint">Nothing saved yet.</p>
+					<p class="hint">Nothing saved yet. Press Save at the top to keep this Mii in your account.</p>
 				{/if}
 				<ul class="saved">
 					{#each saved as entry (entry.uri)}
@@ -404,104 +504,266 @@
 				</ul>
 			{/if}
 		</section>
+
+		<section class="card">
+			<h2>Files</h2>
+			<p class="hint">Move a Mii to or from a console or another tool. Your console’s ID and MAC address are dropped on import.</p>
+			<div class="row">
+				<label class="btn"><Upload size={16} /> Import<input class="file" type="file" accept=".rcd,.ffsd" onchange={onFile} aria-label="Import a .rcd or .ffsd file" /></label>
+				<button type="button" class="btn" onclick={() => download('rcd')} disabled={issues.length > 0}><Download size={16} /> .rcd (Wii)</button>
+				<button type="button" class="btn" onclick={() => download('ffsd')} disabled={issues.length > 0}><Download size={16} /> .ffsd (Wii U)</button>
+			</div>
+			<p class="hint">Pretendo Network IDs can’t be imported. <a href={resolve('/about')}>Why, and what else is missing</a>.</p>
+		</section>
+
+		<div class="library-card">
+			<FaceLibrary store={libraryStore} onchange={(next) => (library = next)} />
+			{#if library}<FeaturePreview {mii} archive={library.archive} />{/if}
+		</div>
 	</div>
 </main>
 
 <style>
 	main {
-		max-width: 84rem;
+		/* The site header floats over the page, so sticky parts stop beneath it. */
+		--below-header: 4.25rem;
+		max-width: 76rem;
 		margin: 0 auto;
-		padding: 1.5rem 1rem 3rem;
+		padding: 1.25rem 1rem 3rem;
 		display: grid;
+		grid-template-columns: minmax(0, 1fr);
 		gap: 1rem;
 	}
+	.top {
+		display: flex;
+		justify-content: space-between;
+		align-items: end;
+		gap: 0.75rem;
+		flex-wrap: wrap;
+	}
 	.back {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.25rem;
+		font-size: 0.9rem;
 		color: var(--text-muted);
 		text-decoration: none;
+	}
+	h1 {
+		font-size: 1.75rem;
+		font-weight: 600;
+		line-height: 1.2;
+	}
+	h2 {
+		font-size: 1.1rem;
+		font-weight: 600;
+	}
+	.tools,
+	.row {
+		display: flex;
+		gap: 0.5rem;
+		flex-wrap: wrap;
 	}
 	.layout {
 		display: grid;
-		grid-template-columns: 18rem 1fr;
-		gap: 1.25rem;
+		grid-template-columns: 19rem minmax(0, 1fr);
+		gap: 1rem;
 		align-items: start;
-	}
-	/* Keeps the section links in view while the long form scrolls under them. */
-	.jump {
-		position: sticky;
-		top: 0;
-		z-index: 1;
-		display: flex;
-		flex-wrap: wrap;
-		gap: 0.35rem;
-		padding: 0.5rem 0;
-		background: var(--bg);
-	}
-	.jump a {
-		font-size: 0.8rem;
-		padding: 0.2rem 0.55rem;
-		border: 1px solid var(--border);
-		border-radius: 999px;
-		color: var(--text-muted);
-		text-decoration: none;
-	}
-	.jump a:hover,
-	.jump a:focus-visible {
-		color: var(--text);
-		border-color: var(--accent);
-	}
-	.edit fieldset {
-		scroll-margin-top: 4rem;
-	}
-	.account {
-		grid-column: 1 / -1;
 	}
 	aside {
 		display: grid;
-		gap: 1rem;
-		position: sticky;
-		top: 1rem;
-	}
-	.edit {
-		display: grid;
-		gap: 1rem;
-	}
-	fieldset {
-		border: 1px solid var(--border);
-		border-radius: 0.75rem;
-		padding: 0.75rem 1rem 1rem;
-		display: grid;
 		gap: 0.75rem;
+		position: sticky;
+		top: var(--below-header);
+	}
+	.stage {
+		margin: 0;
+		overflow: hidden;
+		border: 1px solid var(--border);
+		border-radius: 1rem;
 		background: var(--surface);
 	}
-	fieldset.inline {
-		border: none;
-		padding: 0;
-		display: flex;
-		gap: 1rem;
-		background: none;
+	.portrait {
+		aspect-ratio: 432 / 472;
+		background: linear-gradient(#cfe9f7, #f4fafd);
 	}
-	legend {
-		padding: 0 0.4rem;
-		color: var(--accent-bright);
+	.stage figcaption {
+		display: grid;
+		padding: 0.6rem 0.9rem;
+		font-size: 0.8rem;
+		color: var(--text-muted);
+	}
+	.stage strong {
+		font-size: 1.1rem;
+		color: var(--text);
+		overflow-wrap: anywhere;
 	}
 	.gen {
+		display: grid;
+		grid-template-columns: 1fr 1fr;
+		gap: 0.25rem;
+		padding: 0.25rem;
+		border: 1px solid var(--border);
+		border-radius: 0.75rem;
+		background: var(--surface);
+	}
+	.gen legend {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+	}
+	.gen label {
+		position: relative;
+		padding: 0.5rem;
+		text-align: center;
+		border-radius: 0.5rem;
+		cursor: pointer;
+		color: var(--text-muted);
+	}
+	.gen label.on {
+		background: var(--surface-2);
+		color: var(--accent-bright);
+	}
+	.gen input,
+	.file {
+		position: absolute;
+		inset: 0;
+		opacity: 0;
+		cursor: pointer;
+	}
+	.gen label:focus-within {
+		outline: 2px solid var(--accent-bright);
+	}
+	.edit,
+	.account,
+	.card,
+	.library-card {
+		min-width: 0;
+	}
+	.edit {
+		border: 1px solid var(--border);
+		border-radius: 1rem;
+		background: var(--surface);
+		overflow: hidden;
+	}
+	.tabs {
 		display: flex;
-		gap: 1rem;
+		overflow-x: auto;
+		border-bottom: 1px solid var(--border);
+		scrollbar-width: thin;
+	}
+	.tabs button {
+		flex: 1 0 auto;
+		min-height: 2.9rem;
+		padding: 0 0.85rem;
+		color: var(--text-muted);
+		border-bottom: 3px solid transparent;
+		cursor: pointer;
+		white-space: nowrap;
+	}
+	.tabs button:hover {
+		color: var(--text);
+		background: var(--surface-2);
+	}
+	.tabs button[aria-selected='true'] {
+		color: var(--accent-bright);
+		border-bottom-color: var(--accent);
+	}
+	.tabs button:focus-visible {
+		outline-offset: -3px;
+	}
+	.panel {
+		display: grid;
+		gap: 1.1rem;
+		padding: 1.1rem;
+	}
+	.part,
+	.stack {
+		display: grid;
+		gap: 1.1rem;
+		align-content: start;
+		min-width: 0;
+	}
+	.part.split {
+		grid-template-columns: minmax(0, 27rem) minmax(0, 1fr);
+		gap: 1.75rem;
+	}
+	.fields {
+		display: grid;
+		grid-template-columns: 1fr 1fr;
+		gap: 0.9rem;
 	}
 	.text {
 		display: grid;
-		gap: 0.25rem;
-		font-size: 0.85rem;
+		gap: 0.3rem;
+		font-size: 0.9rem;
 		color: var(--text-muted);
 	}
-	input:not([type]),
+	.text > span {
+		display: flex;
+		justify-content: space-between;
+	}
+	.count {
+		font-family: var(--font-mono);
+		font-size: 0.75rem;
+	}
+	.text input,
 	select {
+		width: 100%;
+		min-height: 2.6rem;
 		background: var(--surface-2);
 		color: var(--text);
 		border: 1px solid var(--border);
-		border-radius: 0.4rem;
-		padding: 0.4rem 0.6rem;
-		max-width: 14rem;
+		border-radius: 0.5rem;
+		padding: 0.4rem 0.7rem;
+		font-size: 1rem;
+	}
+	.choices,
+	.inline {
+		display: flex;
+		align-items: center;
+		flex-wrap: wrap;
+		gap: 0.5rem 1.25rem;
+	}
+	.inline legend {
+		float: left;
+		margin-right: 1rem;
+		font-size: 0.9rem;
+		color: var(--text-muted);
+	}
+	.inline label,
+	.check {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.45rem;
+		min-height: 2rem;
+	}
+	input[type='radio'],
+	input[type='checkbox'] {
+		accent-color: var(--accent);
+	}
+	.lower {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+		gap: 1rem;
+		align-items: start;
+	}
+	.account,
+	.card {
+		display: grid;
+		gap: 0.75rem;
+	}
+	.card {
+		padding: 0.9rem;
+		border: 1px solid var(--border);
+		border-radius: 1rem;
+		background: var(--surface);
+	}
+	.library-card {
+		display: grid;
+		gap: 0.75rem;
 	}
 	.btn,
 	.saved button {
@@ -513,6 +775,19 @@
 		cursor: pointer;
 		font: inherit;
 		text-align: center;
+	}
+	.btn {
+		position: relative;
+		display: inline-flex;
+		align-items: center;
+		gap: 0.4rem;
+		min-height: 2.6rem;
+	}
+	.btn:hover:not(:disabled) {
+		border-color: var(--accent);
+	}
+	.copy {
+		justify-self: start;
 	}
 	.btn.primary {
 		background: var(--accent-dim);
@@ -531,10 +806,6 @@
 	.danger {
 		border-color: var(--error) !important;
 		color: var(--error);
-	}
-	.files {
-		display: grid;
-		gap: 0.5rem;
 	}
 	.hint {
 		font-size: 0.85rem;
@@ -562,12 +833,6 @@
 	.notice ul {
 		margin: 0.25rem 0;
 		padding-left: 1.1rem;
-	}
-	.row {
-		display: flex;
-		gap: 0.5rem;
-		flex-wrap: wrap;
-		margin-bottom: 0.75rem;
 	}
 	.saved {
 		list-style: none;
@@ -601,12 +866,35 @@
 		gap: 0.35rem;
 		flex-wrap: wrap;
 	}
+	@media (max-width: 64rem) {
+		.part.split {
+			grid-template-columns: minmax(0, 1fr);
+		}
+	}
 	@media (max-width: 52rem) {
 		.layout {
-			grid-template-columns: 1fr;
+			grid-template-columns: minmax(0, 1fr);
 		}
+		/* On a phone the portrait stays in view above the controls, small enough to leave room. */
 		aside {
-			position: static;
+			display: contents;
+		}
+		.stage {
+			position: sticky;
+			top: var(--below-header);
+			z-index: 2;
+			display: flex;
+			align-items: center;
+			box-shadow: 0 6px 16px rgb(0 0 0 / 0.4);
+		}
+		.portrait {
+			flex: none;
+			height: 8.5rem;
+		}
+	}
+	@media (max-width: 30rem) {
+		.fields {
+			grid-template-columns: minmax(0, 1fr);
 		}
 	}
 </style>

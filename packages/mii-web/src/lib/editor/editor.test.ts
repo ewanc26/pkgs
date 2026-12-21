@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { RANGES, buildFfsd, buildRcd, validateRcd } from '@ewanc26/mii';
-import { defaultMii, getPath, hasField, setPath } from './state.ts';
+import { defaultMii, getPath, hasField, randomMii, setPath } from './state.ts';
 import { gridFor } from './grids.ts';
 import { SECTIONS } from './sections.ts';
 import { exportAs, importBytes } from './files.ts';
@@ -92,4 +92,19 @@ test('filenames are made safe', () => {
 	const m = defaultMii('wii');
 	m.name = '../évil n!';
 	assert.equal(exportAs(m, 'rcd').filename, 'évil_n.rcd');
+});
+
+test('random Miis are always valid and keep who the Mii is', () => {
+	for (const gen of ['wii', 'wiiu'] as const) {
+		const from = { ...defaultMii(gen), name: 'Ada', sex: 'female' as const };
+		for (let i = 0; i < 300; i++) {
+			const mii = randomMii(from);
+			assert.equal(mii.name, 'Ada');
+			assert.equal(mii.sex, 'female');
+			for (const [p, r] of Object.entries(RANGES[gen])) {
+				const v = getPath(mii, p) as number;
+				assert.ok(v >= r.min && v <= r.max, `${gen} ${p}=${v}`);
+			}
+		}
+	}
 });

@@ -16,10 +16,30 @@ export function setPath(mii: Mii, path: string, value: unknown): void {
 	cur[parts[parts.length - 1]] = value;
 }
 
-/** Wii U y-scale starting value (no source documents a default; this is the editor centre in the maintainer's Mii). */
-const Y_SCALE_START = 3;
+/**
+ * Where a new Mii starts when the format documents no default. These are this editor's
+ * choices, picked so a new Mii looks like a person: middle height and weight, level eyes and
+ * brows (rotation 0 is a steep tilt), and plain parts. All are valid in both formats.
+ */
+const START: Record<string, number> = {
+	height: 64,
+	weight: 64,
+	'hair.style': 33,
+	'hair.colour': 1,
+	'eyebrows.style': 8,
+	'eyebrows.colour': 1,
+	'eyebrows.rotation': 5,
+	'eyebrows.yScale': 3,
+	'eyes.style': 2,
+	'eyes.rotation': 4,
+	'eyes.yScale': 3,
+	'nose.style': 1,
+	'mouth.style': 19,
+	'mouth.yScale': 3,
+	favouriteColour: 5
+};
 
-/** A new Mii at each field's documented default, or its minimum where none is documented. */
+/** A new Mii at each field's documented default, or this editor's starting value where none is documented. */
 export function defaultMii(generation: Generation): Mii {
 	const mii = {
 		generation,
@@ -31,9 +51,33 @@ export function defaultMii(generation: Generation): Mii {
 		mole: { enabled: false }
 	} as unknown as Mii;
 	for (const [path, r] of Object.entries(RANGES[generation])) {
-		setPath(mii, path, path.endsWith('yScale') ? Y_SCALE_START : (r.default ?? r.min));
+		setPath(mii, path, r.default ?? START[path] ?? r.min);
 	}
-	// Eyebrow rotation and eye rotation defaults vary by style on real hardware; 0 is always valid.
+	return mii;
+}
+
+/** Parts a random Mii varies freely; sizes and positions only drift a step from their start. */
+const RANDOM_FREE = /\.(style|shape|skin)$|^favouriteColour$|^(height|weight)$|^(eyes|mouth|hair|glasses)\.colour$/;
+const RANDOM_NUDGED = /^(eyes|eyebrows|nose|mouth)\.(scale|yPosition|xSpacing|rotation)$/;
+
+/** A random but plausible Mii, keeping the name, creator, sex and birthday of `from`. */
+export function randomMii(from: Mii, random: () => number = Math.random): Mii {
+	const mii = defaultMii(from.generation);
+	const between = (min: number, max: number) => min + Math.floor(random() * (max - min + 1));
+	for (const key of ['name', 'creatorName', 'sex', 'birthday', 'favourite'] as const) setPath(mii, key, from[key]);
+	for (const [path, r] of Object.entries(RANGES[from.generation])) {
+		if (RANDOM_FREE.test(path)) setPath(mii, path, between(r.min, r.max));
+		else if (RANDOM_NUDGED.test(path)) {
+			const start = getPath(mii, path) as number;
+			setPath(mii, path, between(Math.max(r.min, start - 1), Math.min(r.max, start + 1)));
+		}
+	}
+	mii.eyebrows.colour = mii.hair.colour;
+	mii.facialHair.colour = mii.hair.colour;
+	mii.hair.flip = random() < 0.5;
+	// Most people have neither glasses nor a beard.
+	if (random() > 0.25) mii.glasses.style = 0;
+	if (from.sex === 'male' && random() < 0.2) mii.facialHair.beard = between(1, 3);
 	return mii;
 }
 
