@@ -36,7 +36,7 @@ const rgb = (hex: string): Rgb => {
 	return [n >> 16, (n >> 8) & 255, n & 255];
 };
 
-/** A Mii's own colour choices, in the approximate palette: the face library holds no colours. */
+/** A Mii's own colour choices, from the package's palettes: the face library holds no colours. */
 export const tintsOf = (mii: Mii): Tints => ({
 	iris: rgb(hexOf(EYES, mii.eyes.colour)),
 	brow: rgb(hexOf(HAIR, mii.eyebrows.colour)),

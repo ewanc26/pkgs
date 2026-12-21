@@ -47,7 +47,6 @@
 		<h2>What is not supported yet</h2>
 		<ul>
 			<li><strong>A full 3D preview.</strong> The portrait is a simplified drawing of your Mii: it follows your choices, but its shapes are rough versions of the real parts, and wrinkles and makeup aren't drawn. PNG and GLB export, expressions and camera presets are not built yet.</li>
-			<li><strong>Exact colours.</strong> The swatches are approximate, matched by eye. The file stores your choice exactly, so the console shows its own colour.</li>
 			<li><strong>Wii part order.</strong> The Wii's in-game ordering of parts isn't documented, so Wii grids are in numeric order. Wii U grids use the in-game order.</li>
 			<li><strong>Wii → Wii U conversion isn't lossless for every Mii.</strong> A Wii facial feature has no known Wii U equivalent and is dropped; the editor tells you when that happens.</li>
 		</ul>

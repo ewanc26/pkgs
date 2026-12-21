@@ -352,7 +352,7 @@
 				<div class="portrait"><MiiSketch {mii} label={`Simplified preview of ${mii.name || 'this Mii'}`} /></div>
 				<figcaption>
 					<strong>{mii.name || '(unnamed)'}</strong>
-					<span>Simplified preview, approximate colours</span>
+					<span>Simplified preview</span>
 				</figcaption>
 			</figure>
 			<fieldset class="gen">

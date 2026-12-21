@@ -55,7 +55,7 @@
 		{/each}
 	</div>
 	<figcaption>
-		{failed ? 'Could not read these features from the face library.' : 'Your Mii’s features, drawn from your face library. Colours are approximate, and they are not placed on the face.'}
+		{failed ? 'Could not read these features from the face library.' : 'Your Mii’s features, drawn from your face library. They are not placed on the face.'}
 	</figcaption>
 </figure>
 
