@@ -266,4 +266,12 @@ The pupil tracker is not used for these figures. A window centred on the model r
 
 Unmeasured: 93 of 480 cases. 56 of these are styles 13, 14, 21, 23, 26, 34 and 47 (eight cases each), which show no change under an eye-colour twin, so the method cannot see them. The other 37 have too few eye pixels in the difference mask. The method is therefore blind to these styles, not wrong about them.
 
-Open: the model is about 7 px low on average, and the spread (p90 about 21 px) is not explained by a constant. The missing term has not been identified. Next: fit the signed residual against style, yPosition, rotation and scale on the stratified set.
+Open: the model is about 7 px low on average, and the spread (p90 about 21 px) is not explained by a constant.
+
+Factors (share of residual variance explained, eta squared, 387 measured cases): eye style 0.38, yPosition 0.07, rotation 0.05, scale 0.02. Eye style is the main factor. Per-style mean residuals run from about -20 px (style 50) to +3 px (style 41), with 6-8 cases per style, so each mean is noisy (standard error about 3 px).
+
+Split-half check of a per-style offset (fit on one half, test on the other):
+- Fit A, test B: median 6.7 px raw, 6.5 px with the offset; p90 15.7 px raw, 13.3 px with it.
+- Fit B, test A: median 8.1 px raw, 7.2 px with it; p90 17.7 px raw, 14.9 px with it.
+
+A per-style offset helps the tail a little and the median very little. Even with it, the held-out p90 is about 14 px, so the eye model is not adequate. The within-style spread (sd about 8 px) is the larger part of the error, and its cause is not identified. A per-style table should not be wired into `featureOriginY` on this evidence.
