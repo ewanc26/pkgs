@@ -405,3 +405,16 @@ were read from a user-owned console dump, and no machine code is reproduced here
   character-model code in `WAGONU.rpx` and `surf.rpx`, and the app's own code. The FFL internals
   are stripped, so the shape lookup remains unresolved.
 - **Mole:** no separate table was found.
+
+## Vertical check against the reference renderer (visual)
+
+Four corpus Miis were rendered by the local FFL-Testing renderer (user-allowed, local only) and
+the vertical rows from `featureOriginY` were drawn over each render. The check is visual, not a
+pixel measurement.
+
+- c04 (eyes Y 11, brows Y 10, mouth Y 14): the brow and mouth rows sit on their features; the eye row is a few px high.
+- c03 (eyes Y 12, brows Y 10, mouth Y 11): the eye row is about 15-20 px above the eyes, and the mouth row about 15-20 px above the mouth.
+
+Conclusion: the vertical model is not yet reliable. It ignores `yScale` and the face's own vertical
+placement, which matches the residuals recorded above. The reference renders contain Nintendo
+textures and are not committed.
