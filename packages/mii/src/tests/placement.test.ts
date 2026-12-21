@@ -35,6 +35,16 @@ test('featureOriginSpacing moves 7.125 px per step and anchors the inner edge on
 	close(featureOriginSpacing(0, 1.3, 76) - 1.3 * 38, 0, 1e-9);
 });
 
+test('featureOriginY: eye rotation and scale offset, reference rotation 4', () => {
+	// Fitted model (docs/placement.md): rotation 4 is the reference, so scale 0 gives about 0.2 px.
+	close(featureOriginY('eyes', 12, { scale: 0, rotation: 4 }), featureOriginY('eyes', 12) + 0.2067, 1e-6);
+	// Measured on the third Mii at scale 4: rotation 0 gave +28.6 px and rotation 7 gave -12.7 px.
+	close(featureOriginY('eyes', 12, { scale: 4, rotation: 0 }) - featureOriginY('eyes', 12), 28.6, 2);
+	close(featureOriginY('eyes', 12, { scale: 4, rotation: 7 }) - featureOriginY('eyes', 12), -12.7, 2);
+	// Mouths and brows ignore the eye term.
+	close(featureOriginY('mouth', 12, { scale: 4, rotation: 0 }), featureOriginY('mouth', 12), 1e-9);
+});
+
 test('featureOriginSpacing reproduces the controlled eyebrow series to a pixel', () => {
 	// box-centre half-distances measured at xSpacing 0 and 12, plus the 2.5 px texture offset at scale 0.65
 	const offset = 0.65 * 2.5;

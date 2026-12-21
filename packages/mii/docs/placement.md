@@ -188,3 +188,9 @@ Fitted on the third Mii's 31-point grid (rotations 0-7, scales 0-6): RMS 0.81 px
 Validation on two other Miis (base, picked entry 0; second, picked entry 4), rotations 2 and 6, scales 1, 3 and 5, not in the fit: 10 of 12 readings usable, RMS error 1.5 px, errors from -2.9 to +1.4 px. Two readings failed the tracker (base, rotation 6, scales 3 and 5).
 
 Limits: one style (style 2), one yScale (3), xSpacing 2 and colour 0 throughout. The model covers the eye's vertical offset only, not the horizontal position or the brows and mouth. The model is not yet wired into `featureOriginY`.
+
+## Wired into featureOriginY
+
+`src/render/eye-rotation.ts` holds the fitted term. `featureOriginY(part, yPosition, eye?)` adds it to the eye row when `eye = { scale, rotation }` is passed. Brows and mouths are unaffected, and the style is not part of the term. Tests pin the zero at rotation 4, the two measured grid points at scale 4, and the mouth staying put. `pnpm test` in packages/mii passes 77/77.
+
+No production code calls `featureOriginY` yet, so this changes no rendered output so far. Limits as above: one style, one yScale, one fit Mii, and style effects still unmodelled.
