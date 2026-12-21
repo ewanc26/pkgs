@@ -1,8 +1,7 @@
-// Per-style vertical correction (frame px) for eye textures, from the coverage set of valid Miis:
-// the median residual per style (measured minus model, rotation/scale term already applied),
-// negated so that adding it moves the eye onto the measured row. Styles with fewer than five
-// tracked cases are not listed and get 0. Held-out check: median error 0.9 px -> 0.0 px.
-// See docs/placement.md.
+// Per-style vertical correction (frame px) for eye textures, from an early coverage set. It came
+// from a set that was almost all one base Mii at one rotation and scale, so it is NOT validated.
+// A held-out check on a larger, valid set found no gain, with or without the faceline correction.
+// Kept for now; it should be removed or re-fitted. See docs/placement.md.
 export const EYE_STYLE_CORRECTION: Readonly<Record<number, number>> = {
   0: 3.1,
   2: 0.9,

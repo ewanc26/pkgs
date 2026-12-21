@@ -58,3 +58,16 @@ test('featureOriginY: per-style eye correction applies only when a style is give
 	close(featureOriginY('eyes', 12, { scale: 4, rotation: 4, style: 999 }) - base, 0, 1e-9);
 	close(featureOriginY('eyes', 12, { scale: 4, rotation: 4 }) - base, 0, 1e-9);
 });
+
+test('featureOriginY: faceline correction applies to eyes only, and to the measured value per shape', () => {
+	const base = featureOriginY('eyes', 12, { scale: 4, rotation: 4 });
+	// Shape 2 (measured mean residual -19.0 px) pulls the eye up; shape 9 (+7.5 px) pushes it down.
+	close(featureOriginY('eyes', 12, { scale: 4, rotation: 4, faceShape: 2 }) - base, -19.0, 1e-9);
+	close(featureOriginY('eyes', 12, { scale: 4, rotation: 4, faceShape: 9 }) - base, 7.5, 1e-9);
+	// Unknown shape and absent shape add nothing.
+	close(featureOriginY('eyes', 12, { scale: 4, rotation: 4, faceShape: 99 }) - base, 0, 1e-9);
+	close(featureOriginY('eyes', 12, { scale: 4, rotation: 4 }) - base, 0, 1e-9);
+	// The faceline term does not touch eyebrows or mouths.
+	close(featureOriginY('eyebrows', 12, { scale: 4, rotation: 4, faceShape: 2 }), featureOriginY('eyebrows', 12), 1e-9);
+	close(featureOriginY('mouth', 12, { scale: 4, rotation: 4, faceShape: 2 }), featureOriginY('mouth', 12), 1e-9);
+});
