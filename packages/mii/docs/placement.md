@@ -133,3 +133,17 @@ So the calibrated eye row is right only for some styles. The offset is per style
 The per-style eye correction above was tested on six corpus Miis with their own eye styles and scales, using their displayed renders. The correction did not generalise: the spread was 6.8 px without it and 7.0 px with it, and the corrected mean was -6 px. Some Miis improved (style 2) and others got worse (style 42, style 18). The offset depends on more than the style: scale and the Mii's own settings matter too.
 
 The table and the `featureOriginY` correction were therefore reverted. The eye row is back to the calibrated `at0` (165.92), which fits the base Mii and most corpus Miis to within about 7 px. A correct per-Mii eye model needs the scale and style together, measured across several scales, and is not yet done.
+
+## Eye scale, rerun with a pupil tracker
+
+Tracker: round dark blobs, eroded at radius 4 down to 1 until a left-right pair is found, matched to within 10 px. Measures the pupil pair's mean row. Residual is measured minus `featureOriginY('eyes', yPos)` (no style argument), yScale 3.
+
+Base Mii (picked entry 0), yPosition 12:
+- Style 2: scales 0, 1, 2, 4, 6 give residuals +0.14, +0.31, +0.28, +0.97, +0.81 px. Scale 0 was checked by eye against the model row.
+- Style 12: scales 0, 1 give +2.6, +3.4 px. Scales 2-6 (earlier runs) give about +5 to +9 px. So the style-12 offset grows with scale. This is the first sign that the eye offset depends on scale and style together.
+
+Second Mii (picked entry 4):
+- Style 2, scale 4: +0.8 px. Style 12, scale 2: +4.7 px; scale 4: +6.7 px. These match the base Mii's trend.
+- Style 2, scale 2 read -22.8 px, but the frame shows the eyes inside glasses at about the model row. Tracker error; not used.
+
+Still unmeasured: scales 3 and 5 for the second Mii, and any other Mii with glasses or a different eye shape.
