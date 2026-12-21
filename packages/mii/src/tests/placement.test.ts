@@ -14,9 +14,9 @@ test('featureScale: 0.5 + 0.2 per step for eyes and mouths, half that for eyebro
 });
 
 test('featureOriginY: about 8.6 frame pixels per yPosition step, calibrated to the displayed render', () => {
-	// Displayed-frame values: mouth 13 -> 346.1 (mask-frame value, not yet re-measured), eyes 13 -> 277.9 (+19 px),
+	// Displayed-frame values: mouth 13 -> 361.5 (+15.5 px), eyes 13 -> 277.9 (+19 px),
 	// eyebrows 10 -> 237.5 (+20 px median). See docs/placement.md.
-	close(featureOriginY('mouth', 13), 346.1, 1);
+	close(featureOriginY('mouth', 13), 361.5, 1);
 	close(featureOriginY('eyes', 13), 277.9, 1);
 	close(featureOriginY('eyebrows', 10), 237.5, 1);
 	for (const part of ['eyes', 'eyebrows', 'mouth'] as const) {

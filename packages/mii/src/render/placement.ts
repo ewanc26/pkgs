@@ -35,7 +35,8 @@ const ORIGIN_Y: Record<PlacedPart, { at0: number; perStep: number }> = {
 	// eyebrows: displayed-frame median offset of +20 px (normal-frame template fit; wider spread).
 	eyes: { at0: 165.92, perStep: 8.618 },
 	eyebrows: { at0: 151.39, perStep: 8.612 },
-	mouth: { at0: 233.67, perStep: 8.646 }
+	// mouth: displayed-frame offset of about +15.5 px (visual reads at yPosition 6 and 12, and one check at 13).
+	mouth: { at0: 249.17, perStep: 8.646 }
 };
 
 /**

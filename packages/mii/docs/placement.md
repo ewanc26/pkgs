@@ -103,3 +103,10 @@ Checks: `pnpm test` in packages/mii passes 76/76, and the package build (tsc) pa
 The horizontal spacing is unchanged. Its residuals against the mask frame are about 1 px.
 
 Not yet done: a controlled measurement of brows and the mouth in the displayed frame, and a recheck of the precision numbers above against displayed renders.
+
+## Mouth calibration and a caveat on the eyes
+
+- Mouth: a controlled sweep of one Mii (yPosition 6 and 12, read by eye from displayed renders) gives an offset of about +15 px, with a slope of about 8.8 px per step, matching the model. `at0` moves from 233.67 to 249.17. A detector-based sweep was contaminated by the nose outline and was discarded.
+- Eyes: the +19 px offset comes from the controlled base Mii. On another matched Mii (`m2`, with glasses) the displayed eyes are about +6 px below the model, so the calibrated row overshoots there by about 14 px. The eye offset is therefore Mii-dependent. The likely cause is the eye's own vertical scale, which the model ignores, but this has not been tested.
+
+Next step: a controlled sweep varying the eye's yScale on one Mii, to see whether the offset follows it.
