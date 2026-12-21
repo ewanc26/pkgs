@@ -224,3 +224,9 @@ The model holds for most of the field space but not for a set of eye styles, and
 - The remaining error is in the tail: styles 8, 4, 40, 44 and 24 have large per-style medians, and tracker failures leave about one case in five unmeasured.
 
 Tests: `pnpm test` in packages/mii passes 78/78.
+
+## The tail is mostly tracker error
+
+The worst styles (8, 4, 40, 44, 24) have their largest residuals at rotation 0, scale 0 (for example 45 px, 46 px and 22 px). Two of those frames, checked by eye, show the eyes pushed out to the sides of the face, while the tracker matched the beard, glasses or nose instead. So the tail is mostly a tracker error at the extreme rotation, not a model error. The per-style medians are still in the -4 to -9 px range for these styles, so those corrections stand; the spread is inflated by the bad readings.
+
+Next: fix the tracker's horizontal window so it reaches the side eyes at rotation 0, then re-measure these styles.
