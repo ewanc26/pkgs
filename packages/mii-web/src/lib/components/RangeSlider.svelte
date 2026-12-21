@@ -36,22 +36,31 @@
 		oninput={(e) => oninput(Number(e.currentTarget.value))}
 	/>
 	<output for={id}>{disabled ? '—' : value}</output>
-	{#if !disabled && fallback !== undefined && value !== fallback}
-		<button type="button" class="reset" onclick={() => oninput(fallback)} aria-label={`Reset ${label} to ${fallback}`}>↺</button>
-	{/if}
+	<span class="reset-slot">
+		{#if !disabled && fallback !== undefined && value !== fallback}
+			<button type="button" class="reset" onclick={() => oninput(fallback)} aria-label={`Reset ${label} to ${fallback}`}>↺</button>
+		{/if}
+	</span>
 	{#if disabled && note}<small>{note}</small>{/if}
 </div>
 
 <style>
 	.slider {
 		display: grid;
-		grid-template-columns: 9rem 1fr 2.5rem auto;
+		/* The reset slot is always reserved, so showing or hiding the button never moves the track. */
+		grid-template-columns: 9rem 1fr 2.5rem 1.75rem;
 		align-items: center;
 		gap: 0.5rem;
 		font-size: 0.85rem;
 	}
-	.slider.disabled {
+	/* Dim only the control, not the label: a disabled row must still be readable. */
+	.slider.disabled input,
+	.slider.disabled output {
 		opacity: 0.45;
+	}
+	.reset-slot {
+		display: flex;
+		justify-content: center;
 	}
 	input[type='range'] {
 		accent-color: var(--accent);
@@ -70,11 +79,14 @@
 	}
 	small {
 		grid-column: 2 / -1;
-		color: var(--text-dim);
+		color: var(--text-muted);
 	}
 	@media (max-width: 36rem) {
 		.slider {
-			grid-template-columns: 1fr 2.5rem auto;
+			grid-template-columns: 1fr 2.5rem 1.75rem;
+		}
+		.slider small {
+			grid-column: 1 / -1;
 		}
 		label {
 			grid-column: 1 / -1;
