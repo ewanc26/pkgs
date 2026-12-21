@@ -418,3 +418,19 @@ pixel measurement.
 Conclusion: the vertical model is not yet reliable. It ignores `yScale` and the face's own vertical
 placement, which matches the residuals recorded above. The reference renders contain Nintendo
 textures and are not committed.
+
+## Correction: template-matched residuals (supersedes the visual check above)
+
+Re-fitting against the mask renders with the current placement code gives:
+
+- Horizontal (`dfit`, 67 matched rows with precision >= 0.8): eyes mean offset 0.3 px, sd 1.1 px; eyebrows mean 0.3 px, sd 0.9 px; slope on `xSpacing` about -0.3 px per step (flat).
+- Vertical (`vfit`, same rows): eyes mean -0.2 px, sd 3.0 px; eyebrows mean 0.6 px, sd 1.9 px.
+- `yScale` and rotation do not explain the vertical scatter. The eyebrow `yScale` term fails leave-one-out (2.47 px against 1.91 px for a constant), and the corpus has only two `yScale` values (3 and 4).
+
+Two errors were found and fixed along the way. `dfit.mjs` called `featureOriginSpacing` with the old
+argument list, so its earlier output (sd 8 px) was stale and is not used here. The regression's large
+constant for eyes was a rotation/scale artefact, not a real offset.
+
+The visual vertical check above (eye rows about 15-20 px high on c03) is not reproduced by template
+matching. The overlay used Miis outside the matched set and the normal-mode frame, so it is not evidence
+of a model error. The model needs no change on these numbers.
