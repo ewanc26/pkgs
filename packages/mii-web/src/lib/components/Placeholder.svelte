@@ -12,14 +12,17 @@
 	const mouthW = $derived(8 + (mii.mouth.scale ?? 4) * 1.5);
 	const width = $derived(60 + (mii.weight ?? 64) * 0.25);
 	const tall = $derived(130 + (mii.height ?? 64) * 0.3);
+	// A brow is a short arc, not a bar: it rises slightly toward the middle.
+	const brow = (cx: number) => `M${cx - 7} ${browY} Q${cx} ${browY - 3} ${cx + 7} ${browY}`;
 </script>
 
 <figure>
-	<svg viewBox="0 0 160 220" role="img" aria-label={`Placeholder sketch of ${mii.name || 'this Mii'}`}>
+	<!-- The viewBox is cropped to the head and body, so the face fills the frame. -->
+	<svg viewBox="20 26 120 146" role="img" aria-label={`Placeholder sketch of ${mii.name || 'this Mii'}`}>
 		<ellipse cx="80" cy={tall - 25} rx={width / 2} ry="26" fill="#3a98cc" opacity="0.8" />
 		<ellipse cx="80" cy="82" rx="38" ry="46" fill="#e9c9a8" stroke="#8f6f50" />
-		<line x1={80 - eyeDx - 7} x2={80 - eyeDx + 7} y1={browY} y2={browY} stroke="#4a3a2a" stroke-width="2" />
-		<line x1={80 + eyeDx - 7} x2={80 + eyeDx + 7} y1={browY} y2={browY} stroke="#4a3a2a" stroke-width="2" />
+		<path d={brow(80 - eyeDx)} fill="none" stroke="#4a3a2a" stroke-width="2.5" stroke-linecap="round" />
+		<path d={brow(80 + eyeDx)} fill="none" stroke="#4a3a2a" stroke-width="2.5" stroke-linecap="round" />
 		<circle cx={80 - eyeDx} cy={eyeY} r={eyeR} fill="#1c2b36" />
 		<circle cx={80 + eyeDx} cy={eyeY} r={eyeR} fill="#1c2b36" />
 		<line x1="80" x2="80" y1={noseY - 6} y2={noseY + 3} stroke="#8f6f50" stroke-width="2" />
