@@ -71,3 +71,16 @@ test('featureOriginY: faceline correction applies to eyes only, and to the measu
 	close(featureOriginY('eyebrows', 12, { scale: 4, rotation: 4, faceShape: 2 }), featureOriginY('eyebrows', 12), 1e-9);
 	close(featureOriginY('mouth', 12, { scale: 4, rotation: 4, faceShape: 2 }), featureOriginY('mouth', 12), 1e-9);
 });
+
+test('featureOriginY: eyebrow rotation term is linear in rotation and applies to eyebrows only', () => {
+	const base = featureOriginY('eyebrows', 10);
+	// offset = 22.10 - 5.15 * rotation (fitted on 591 eyebrow cases across 203 designs)
+	close(featureOriginY('eyebrows', 10, undefined, { rotation: 0 }) - base, 22.1, 1e-9);
+	close(featureOriginY('eyebrows', 10, undefined, { rotation: 6 }) - base, 22.1 - 5.15 * 6, 1e-9);
+	close(featureOriginY('eyebrows', 10, undefined, { rotation: 11 }) - base, 22.1 - 5.15 * 11, 1e-9);
+	// Without a rotation, the eyebrow row is unchanged, so existing callers keep their output.
+	close(featureOriginY('eyebrows', 10), base, 1e-9);
+	// The eyebrow term does not touch eyes or mouths.
+	close(featureOriginY('eyes', 12, undefined, { rotation: 6 }), featureOriginY('eyes', 12), 1e-9);
+	close(featureOriginY('mouth', 12, undefined, { rotation: 6 }), featureOriginY('mouth', 12), 1e-9);
+});
