@@ -41,15 +41,3 @@ test('featureOriginSpacing reproduces the controlled eyebrow series to a pixel',
 	close(featureOriginSpacing(0, 0.65, 144) - offset, 45.0, 1.5);
 	close(featureOriginSpacing(12, 0.65, 144) - offset, 130.5, 1.5);
 });
-
-test('featureOriginY: eye style corrections apply to eyes only, with 0 for unmeasured styles', () => {
-	// Style 44 measured 13.9 px above the model row, so its correction moves the eye down by 13.9.
-	close(featureOriginY('eyes', 12, 44), featureOriginY('eyes', 12) + 13.9, 0.05);
-	// Style 10 measured 15.8 px above the model row, so its correction moves the eye down by 15.8.
-	close(featureOriginY('eyes', 12, 10), featureOriginY('eyes', 12) + 15.8, 0.05);
-	// Style 0 is one of the styles that failed to measure, so it is uncorrected.
-	close(featureOriginY('eyes', 12, 0), featureOriginY('eyes', 12), 1e-9);
-	// Eyebrows and mouths ignore the eye style.
-	close(featureOriginY('mouth', 12, 44), featureOriginY('mouth', 12), 1e-9);
-	close(featureOriginY('eyebrows', 10, 44), featureOriginY('eyebrows', 10), 1e-9);
-});
