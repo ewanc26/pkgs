@@ -237,6 +237,6 @@ The rotation-0 readings are not trusted: the tracker fails there, and the eyes s
 
 Rotations 1-7, coverage set, 659 of 703 cases tracked:
 - Before the per-style correction: median 0.9 px, p90 1.4 px, max 42.9 px, 31 cases over 6 px.
-- After the per-style correction (in-sample): see the next line.
+- After the per-style correction (in-sample): median 0.0 px, p90 1.2 px, max 43.8 px, 29 cases over 6 px.
 
 The remaining 31 cases over 6 px are tracker failures or outlier styles, not confirmed model errors. The luminance-threshold attempt to read rotation 0 was worse (median 13.5 px, 37 of 107 read) and is not used.
