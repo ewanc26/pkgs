@@ -11,7 +11,7 @@ export function normalise(v: Vector): void {
 }
 
 /**
- * Lights `colour` (0-1) in place. `toEye`, `normal` and `strand` have length 1.
+ * Lights `colour` (0-1) in place. `toEye` and `normal` have length 1; `strand` is shorter where strands part ways.
  * `surface` is the mesh's own 0-1 weights: how much the highlight ignores the strands,
  * how strong it is, one of unknown use, and how strong the glow at the edge is.
  */
