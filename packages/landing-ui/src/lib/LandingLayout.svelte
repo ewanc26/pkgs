@@ -318,6 +318,7 @@
 		opacity: 0.55;
 	}
 	.footer-trademark :global(a) {
+		color: inherit;
 		text-decoration: underline;
 		text-underline-offset: 2px;
 	}
