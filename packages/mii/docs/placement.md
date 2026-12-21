@@ -284,4 +284,11 @@ Reference: a per-style eye rotation group in the public Mii Creator app. Its UI 
 
 Test: shift each case's rotation by the group value (sign -1, one sign tested) before the rotation term. Median absolute residual 8.9 to 7.2 px, p90 20.6 to 17.7 px, signed median -7.2 to -4.4 px. A partial improvement only, not wired into `featureOriginY`. The group table is external and was not fitted to our data, but only one sign was tried, so this needs a held-out check.
 
+Held-out check, split by base Mii (13 bases per half, 96 and 291 cases, unbalanced):
+- Constant, no shift: median 7.7 / 7.1 px, p90 17.9 / 14.9 px (test on each half).
+- Constant with the group shift: median 6.7 / 6.8 px, p90 15.9 / 13.1 px.
+- Per-style offset, with or without the shift: no gain beyond the constant.
+
+The group shift is the only per-style term that survives a split by base, and it is worth about 1 px on the median and 1-2 px on the p90. The eye model is still not adequate, with a median near 7 px and a p90 of 13-16 px. The group shift is a candidate for the rotation model, not a fix, and is not wired into `featureOriginY`.
+
 A per-style offset alone helps the tail a little and the median very little. Even with it, the held-out p90 is about 14 px, so the eye model is not adequate. The within-style spread (sd about 8 px) is the larger part of the error, and its cause is not identified. A per-style table should not be wired into `featureOriginY` on this evidence.
