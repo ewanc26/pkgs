@@ -72,11 +72,8 @@
 
 	function CommentItem(comment: Comment) {
 		const authorUrl = `https://bsky.app/profile/${comment.author.handle}`;
-		const postUrl = $derived.by(() => {
-			const match = comment.uri.match(/^at:\/\/([^/]+)\/app\.bsky\.feed\.post\/(.+)$/);
-			if (!match) return null;
-			return `https://bsky.app/profile/${comment.author.handle}/post/${match[2]}`;
-		});
+		const match = comment.uri.match(/^at:\/\/([^/]+)\/app\.bsky\.feed\.post\/(.+)$/);
+		const postUrl = match ? `https://bsky.app/profile/${comment.author.handle}/post/${match[2]}` : null;
 
 		return {
 			comment,
