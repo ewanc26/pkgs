@@ -66,21 +66,28 @@ test('face library: load, preview, survive a reload, remove, never uploaded', { 
 		await library.locator('[role=alert]').waitFor();
 		assert.match(await library.locator('[role=alert]').innerText(), /doesn.t look like a face library/);
 
-		// The real archive loads and the feature preview draws.
+		// The real archive loads, and the portrait and style pictures become real heads.
+		const portrait = page.locator('.portrait canvas');
+		assert.equal(await portrait.count(), 0);
 		await library.locator('input[type=file]').setInputFiles(archive);
 		await library.getByText(/Loaded: .* MB, \d+ textures and \d+ shapes/).waitFor({ timeout: 30000 });
-		await page.locator('figure.features canvas').first().waitFor({ timeout: 30000 });
-		const canvases = await page.locator('figure.features canvas').count();
-		assert.ok(canvases >= 3, `expected at least eyes, eyebrows and mouth, got ${canvases}`);
-		const painted = await page.evaluate(() =>
-			[...document.querySelectorAll('figure.features canvas')].map((c) => {
-				const px = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
-				let covered = 0;
-				for (let i = 3; i < px.length; i += 4) if (px[i] > 0) covered++;
-				return covered;
-			})
-		);
-		assert.ok(painted.every((n) => n > 0), `every canvas should have some covered pixels: ${painted}`);
+		await portrait.waitFor({ timeout: 30000 });
+		const pixels = () => portrait.evaluate((c) => c.toDataURL());
+		const covered = await portrait.evaluate((c) => {
+			const px = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+			let n = 0;
+			for (let i = 3; i < px.length; i += 4) if (px[i] > 0) n++;
+			return n / (c.width * c.height);
+		});
+		assert.ok(covered > 0.2 && covered < 0.8, `the head should fill part of the portrait: ${covered}`);
+		await page.getByRole('tab', { name: 'Hair', exact: true }).click();
+		const cells = await page.locator('.cells button').count();
+		await page.waitForFunction((n) => document.querySelectorAll('.cells canvas').length === n, cells, { timeout: 30000 });
+		// Let the finer drawing land first, so that a change below can only come from the new style.
+		await sleep(2000);
+		const before = await pixels();
+		await page.getByRole('radio', { checked: false, disabled: false }).last().click();
+		await page.waitForFunction((was) => document.querySelector('.portrait canvas').toDataURL() !== was, before, { timeout: 30000 });
 
 		if (process.env.MII_E2E_SCREENSHOT) await page.screenshot({ path: process.env.MII_E2E_SCREENSHOT, fullPage: true });
 
@@ -88,7 +95,7 @@ test('face library: load, preview, survive a reload, remove, never uploaded', { 
 		await page.reload();
 		await page.waitForLoadState('networkidle');
 		await page.locator('section.library').getByText(/Loaded: /).waitFor({ timeout: 30000 });
-		await page.locator('figure.features canvas').first().waitFor({ timeout: 30000 });
+		await portrait.waitFor({ timeout: 30000 });
 
 		// Removing it clears the store.
 		await page.getByRole('button', { name: 'Remove from this browser' }).click();
@@ -98,6 +105,7 @@ test('face library: load, preview, survive a reload, remove, never uploaded', { 
 		await page.locator('section.library').waitFor();
 		await sleep(1500);
 		assert.equal(await page.locator('section.library').getByText(/Loaded: /).count(), 0, 'removed library must not come back');
+		assert.equal(await portrait.count(), 0, 'the sketch is back');
 
 		assert.deepEqual(sent, [], 'no request carried a body over 1 KB; the archive is never uploaded');
 		assert.deepEqual(errors, [], 'no uncaught page errors');

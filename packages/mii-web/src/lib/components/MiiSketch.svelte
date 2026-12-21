@@ -1,19 +1,32 @@
+<script lang="ts" module>
+	import type { Mii } from '@ewanc26/mii';
+
+	/** Width and height of the frame parts are placed in. */
+	export const FRAME = 512;
+	/** The whole portrait, as an SVG viewBox. */
+	export const PORTRAIT = '10 0 492 538';
+	/** How far up a Mii stands in the portrait: a taller one shows more body. */
+	export const riseOf = (mii: Mii): number => (mii.height - 64) * 0.62;
+</script>
+
 <script lang="ts">
 	import { featureOriginSpacing, featureOriginY, featureScale } from '@ewanc26/mii/render';
-	import type { Mii } from '@ewanc26/mii';
 	import { EYES, FAVOURITE, GLASSES, HAIR, MOUTH, SKIN, hexOf, shade } from '../preview/palette.ts';
 	import { browLook, eyeLook, faceLook, hairLook, mouthLook, noseLook } from '../preview/styles.ts';
 
 	let {
 		mii,
 		view,
-		label
+		label,
+		headless = false
 	}: {
 		mii: Mii;
 		/** Crop, in the placement model's 512-pixel frame; without one, the whole portrait. */
 		view?: string;
 		/** Accessible name; without one the drawing is decorative. */
 		label?: string;
+		/** Draw only the body, for a real head to go on top. */
+		headless?: boolean;
 	} = $props();
 
 	// Drawn in the same frame as the package's placement model, so parts land where it puts them.
@@ -138,8 +151,8 @@
 
 	/** Half the body's width: weight only. */
 	const body = $derived((156 + (mii.weight - 64) * 0.95) / 2);
-	/** A taller Mii stands higher in the portrait, showing more body. Crops stay on the part they show. */
-	const rise = $derived(view ? 0 : (mii.height - 64) * 0.62);
+	/** Crops stay on the part they show. */
+	const rise = $derived(view ? 0 : riseOf(mii));
 	const mole = $derived({ x: 145.5 + mii.mole.xPosition * 13.7, y: 165 + mii.mole.yPosition * 8.35, r: 2 + mii.mole.scale * 1.12 });
 </script>
 
@@ -181,8 +194,9 @@
 	{/if}
 {/snippet}
 
-<svg viewBox={view ?? '10 0 492 538'} role={label ? 'img' : undefined} aria-label={label} aria-hidden={label ? undefined : 'true'}>
+<svg viewBox={view ?? PORTRAIT} role={label ? 'img' : undefined} aria-label={label} aria-hidden={label ? undefined : 'true'}>
 	<g transform={`translate(0 ${-rise})`} data-part="figure">
+	{#if !headless}
 	<g transform={mii.hair.flip ? 'translate(512) scale(-1 1)' : undefined} data-part="hair-back">
 		{#if look.extra === 'afro'}<ellipse cx={CX} cy={crown + 112} rx="172" ry="142" fill={hairBack} />{/if}
 		{#if look.extra === 'buns'}<circle cx="112" cy="150" r="46" fill={hairBack} /><circle cx="400" cy="150" r="46" fill={hairBack} />{/if}
@@ -200,8 +214,10 @@
 		{#if back}<path d={back} fill={hairBack} />{/if}
 		{#each waves as [x, y, r] (`${x},${y}`)}<circle cx={x} cy={y} {r} fill={hairBack} />{/each}
 	</g>
+	{/if}
 
 	<path d={`M${CX - body} 600 L${CX - body} 520 Q${CX - body} 436 ${CX - body * 0.5} 414 Q${CX} 396 ${CX + body * 0.5} 414 Q${CX + body} 436 ${CX + body} 520 L${CX + body} 600 Z`} fill={shirt} stroke={shade(shirt, 0.8)} stroke-width="3" data-part="body" />
+	{#if !headless}
 	<path d={facePath} fill={skin} stroke={shade(skin, 0.78)} stroke-width="3" />
 
 	{#if mii.facialHair.beard > 0}<path d={BEARD[mii.facialHair.beard]} fill={beardColour} fill-rule="evenodd" />{/if}
@@ -263,6 +279,7 @@
 			{/each}
 			<path d="M-18 -6 Q0 -16 18 -6" fill="none" />
 		</g>
+	{/if}
 	{/if}
 	</g>
 </svg>
