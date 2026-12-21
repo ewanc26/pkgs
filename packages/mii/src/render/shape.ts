@@ -20,14 +20,11 @@ export interface Shape {
 	normals: Float32Array;
 	/** uv per vertex, when the shape has texture coordinates. */
 	uvs?: Float32Array;
-	/**
-	 * Four bytes per vertex of an attribute that is present in some shapes. It is not
-	 * a packed unit vector, and its meaning is not known, so it is kept raw.
-	 */
+	/** Hair only: which way the strands run, as three signed bytes over 127, then an unused one. Kept raw. */
 	attribute3?: Uint8Array;
 	/**
-	 * Four bytes per vertex (read as RGBA; that is an inference). Shapes store either
-	 * one value shared by every vertex or one per vertex; both are returned per vertex.
+	 * Four bytes per vertex: weights for the light, not a colour (see docs/picture.md). Shapes
+	 * store either one value shared by every vertex or one per vertex; both are returned per vertex.
 	 */
 	colours: Uint8Array;
 	/** Triangle list. */

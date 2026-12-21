@@ -99,8 +99,8 @@ Each inflated shape record is laid out as below; integers and floats are big-end
 - **Positions:** 16 bytes per vertex, three f32 and a zero word. The vertex count is the position size divided by 16.
 - **Normals:** 4 bytes per vertex, three signed 10-bit components (bits 0-9, 10-19, 20-29) divided by 511. The mean length error over all of FFLResHigh is 0.0005, against 0.19 when the same bytes are read as signed bytes, so this layout is right.
 - **UVs:** two f32 per vertex, in 263 shapes absent (size 0). Most values are in 0-1; some shapes go outside it.
-- **Attribute 3:** absent or 4 bytes per vertex (262 of 582 shapes). It is **not** a packed unit vector (length error 0.24, not perpendicular to the normal), and its meaning is unknown, so it is kept raw.
-- **Colours:** 4 bytes, either stored once for the whole shape (329 shapes) or once per vertex (253). Read as RGBA by inference; the per-vertex ones seen repeat one value.
+- **Attribute 3:** absent or 4 bytes per vertex (262 of 582 shapes, all hair): the direction the strands run, as three signed bytes divided by 127, then 127. On the hair shape checked its mean length is 0.99993 and it is at right angles to the normal to 0.002. An earlier version of these notes said it was not a unit vector; that was wrong.
+- **Colours:** 4 bytes, either stored once for the whole shape (329 shapes) or once per vertex (253). Not a colour: weights for the light (see picture.md). They vary only on hair.
 - **Indices:** u16, a triangle list reaching the end of the record exactly. All 252,221 triangles in the 582 non-empty shapes are non-degenerate and every index is below the vertex count.
 
 Checks over the 583 readable shapes: 579 have a header bounding box equal to the box of the
@@ -111,7 +111,7 @@ positions are not just self-consistent but look like the right geometry. The ord
 attributes in the header (normals before uvs) is the header's; the buffers themselves are
 stored uvs first.
 
-Not established: what attribute 3 is, which texture and which part ID each shape belongs to,
+Not established: which texture and which part ID each shape belongs to,
 and shapes 0-2, which are not zlib streams. `parseShape` in `src/render/shape.ts` implements
 this layout and returns an error value, never throwing.
 

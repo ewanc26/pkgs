@@ -10,7 +10,6 @@ import {
 	EYEBROW,
 	EYEBROW_REST,
 	EYE_REST,
-	HINGE,
 	MASK_CENTRE,
 	MASK_UNITS,
 	MOLE,
@@ -24,9 +23,10 @@ import {
 import { EYE_COLOURS, HAIR_COLOURS, MOLE_COLOUR, MOUTH_COLOURS, UPPER_LIP_COLOURS } from '../data/palette.js';
 import type { Mii } from '../model/types.js';
 import { inflateRecord, type Archive } from './archive.js';
-import { tintMask, type Rgb } from './layers.js';
+import type { Rgb } from './layers.js';
 import { MOLE_TEXTURE, textureIndex } from './parts.js';
-import { decodeTexture, type DecodedTexture } from './texture.js';
+import { halvings, sample, type Image } from './sample.js';
+import { decodeTexture } from './texture.js';
 
 export type MaskPart = 'eyes' | 'eyebrows' | 'mouth' | 'mustache' | 'mole';
 
@@ -52,12 +52,13 @@ function pair(part: MaskPart, texture: number, spacing: number, y: number, width
 	const angle = (degrees * Math.PI) / 180;
 	const across = [width * Math.cos(angle), width * Math.sin(angle) * STRETCH] as const;
 	const down = [-height * Math.sin(angle), height * Math.cos(angle) * STRETCH] as const;
-	const x = HINGE - SPACING_STEP * spacing;
+	const x = MASK_CENTRE - SPACING_STEP * spacing;
 	const centre = [x - across[0] / 2, y - across[1] / 2] as const;
 	const mirror = 2 * MASK_CENTRE;
 	return [
-		{ part, texture, centre, across, down },
-		{ part, texture, centre: [mirror - centre[0], centre[1]], across: [-across[0], across[1]], down: [-down[0], down[1]] }
+		{ part, texture, centre: [mirror - centre[0], centre[1]], across: [-across[0], across[1]], down: [-down[0], down[1]] },
+		// Where they overlap, the one on the left of the picture is on top.
+		{ part, texture, centre, across, down }
 	];
 }
 
@@ -135,34 +136,41 @@ const WHITE: Rgb = [255, 255, 255];
 /** Only eye style 20 has any. */
 const EYESHADOW: Rgb = [0, 255, 255];
 
+/** Turns a texel into its finished colour, in place, and returns its opacity. */
+type Tint = (texel: number[]) => number;
+
 /** Each channel lights its own colour and the results add up; alpha is the texture's own. */
-function addLayers(texture: DecodedTexture, colours: readonly [Rgb, Rgb, Rgb]): Uint8Array {
-	const { pixels } = texture;
-	const out = new Uint8Array(pixels.length);
-	for (let i = 0; i < pixels.length; i += 4) {
-		for (let c = 0; c < 3; c++) {
-			const sum = (pixels[i] * colours[0][c] + pixels[i + 1] * colours[1][c] + pixels[i + 2] * colours[2][c]) / 255;
-			out[i + c] = Math.min(255, Math.round(sum));
-		}
-		out[i + 3] = pixels[i + 3];
-	}
-	return out;
-}
+const addLayers =
+	(...layers: [Rgb, Rgb, Rgb]): Tint =>
+	(texel) => {
+		const [r, g, b] = texel;
+		for (let c = 0; c < 3; c++) texel[c] = Math.min(1, (r * layers[0][c] + g * layers[1][c] + b * layers[2][c]) / 255);
+		return texel[3];
+	};
+
+/** One colour throughout; the texture says only how solid it is. */
+const flat =
+	(colour: Rgb): Tint =>
+	(texel) => {
+		const [alpha] = texel;
+		for (let c = 0; c < 3; c++) texel[c] = colour[c] / 255;
+		return alpha;
+	};
 
 const pick = (palette: readonly string[], index: number): Rgb => rgb(palette[index] ?? palette[0]);
 
-function colourise(texture: DecodedTexture, part: MaskPart, mii: Mii): Uint8Array {
+function tintFor(part: MaskPart, mii: Mii): Tint {
 	switch (part) {
 		case 'eyes':
-			return addLayers(texture, [EYESHADOW, WHITE, pick(EYE_COLOURS, mii.eyes.colour)]);
+			return addLayers(EYESHADOW, WHITE, pick(EYE_COLOURS, mii.eyes.colour));
 		case 'mouth':
-			return addLayers(texture, [pick(MOUTH_COLOURS, mii.mouth.colour), pick(UPPER_LIP_COLOURS, mii.mouth.colour), WHITE]);
+			return addLayers(pick(MOUTH_COLOURS, mii.mouth.colour), pick(UPPER_LIP_COLOURS, mii.mouth.colour), WHITE);
 		case 'eyebrows':
-			return tintMask(texture, pick(HAIR_COLOURS, mii.eyebrows.colour));
+			return flat(pick(HAIR_COLOURS, mii.eyebrows.colour));
 		case 'mustache':
-			return tintMask(texture, pick(HAIR_COLOURS, mii.facialHair.colour));
+			return flat(pick(HAIR_COLOURS, mii.facialHair.colour));
 		case 'mole':
-			return tintMask(texture, rgb(MOLE_COLOUR));
+			return flat(rgb(MOLE_COLOUR));
 	}
 }
 
@@ -175,16 +183,16 @@ function colourise(texture: DecodedTexture, part: MaskPart, mii: Mii): Uint8Arra
  */
 export async function composeMask(archive: Archive, mii: Mii, size = 512): Promise<MaskImage> {
 	const canvas: Canvas = { size, colour: new Float32Array(size * size * 3), cover: new Float32Array(size * size), alpha: new Float32Array(size * size) };
-	const images = new Map<number, { texture: DecodedTexture; rgba: Uint8Array } | undefined>();
+	const images = new Map<number, Image[] | undefined>();
 	for (const quad of maskQuads(mii).reverse()) {
 		if (!images.has(quad.texture)) {
 			const record = archive.textures[quad.texture];
 			const bytes = record && record.compressedSize > 0 ? await inflateRecord(archive, record) : undefined;
 			const texture = bytes && decodeTexture(bytes);
-			images.set(quad.texture, texture && !texture.placeholder ? { texture, rgba: colourise(texture, quad.part, mii) } : undefined);
+			images.set(quad.texture, texture && !texture.placeholder ? halvings({ ...texture, channels: texture.bytesPerElement }, texture.levels) : undefined);
 		}
 		const image = images.get(quad.texture);
-		if (image) drawQuad(canvas, quad, image.texture.width, image.texture.height, image.rgba);
+		if (image) drawQuad(canvas, quad, image, tintFor(quad.part, mii));
 	}
 	const rgba = new Uint8Array(size * size * 4);
 	for (let i = 0; i < size * size; i++) {
@@ -203,8 +211,8 @@ interface Canvas {
 	alpha: Float32Array;
 }
 
-/** Draws one textured parallelogram beneath what is there, averaging texels where it is drawn smaller than its texture. */
-function drawQuad({ size, colour, cover, alpha: total }: Canvas, quad: MaskQuad, width: number, height: number, rgba: Uint8Array): void {
+/** Draws one textured parallelogram beneath what is there. A pixel is covered when its centre is. */
+function drawQuad({ size, colour, cover, alpha: total }: Canvas, quad: MaskQuad, levels: readonly Image[], tint: Tint): void {
 	const unit = size / MASK_UNITS;
 	const [cx, cy] = [quad.centre[0] * unit, quad.centre[1] * unit];
 	const [ax, ay] = [quad.across[0] * unit, quad.across[1] * unit];
@@ -213,38 +221,22 @@ function drawQuad({ size, colour, cover, alpha: total }: Canvas, quad: MaskQuad,
 	if (Math.abs(det) < 1e-9) return;
 	const reachX = (Math.abs(ax) + Math.abs(dx)) / 2 + 1;
 	const reachY = (Math.abs(ay) + Math.abs(dy)) / 2 + 1;
-	const samples = Math.max(1, Math.min(8, Math.ceil(Math.max(width / Math.hypot(ax, ay), height / Math.hypot(dx, dy)))));
+	const { width, height } = levels[0];
+	const shrink = Math.max(Math.hypot((dy / det) * width, (ay / det) * height), Math.hypot((dx / det) * width, (ax / det) * height));
 
-	const at = (x: number, y: number, c: number): number => (x < 0 || y < 0 || x >= width || y >= height ? 0 : rgba[(y * width + x) * 4 + c]);
 	const texel = [0, 0, 0, 0];
 	for (let py = Math.max(0, Math.floor(cy - reachY)); py < Math.min(size, cy + reachY); py++) {
 		for (let px = Math.max(0, Math.floor(cx - reachX)); px < Math.min(size, cx + reachX); px++) {
-			texel.fill(0);
-			for (let sy = 0; sy < samples; sy++) {
-				for (let sx = 0; sx < samples; sx++) {
-					const x = px + (sx + 0.5) / samples - cx;
-					const y = py + (sy + 0.5) / samples - cy;
-					const u = (x * dy - y * dx) / det;
-					const v = (y * ax - x * ay) / det;
-					if (Math.abs(u) > 0.5 || Math.abs(v) > 0.5) continue;
-					const tx = (u + 0.5) * width - 0.5;
-					const ty = (v + 0.5) * height - 0.5;
-					const [x0, y0] = [Math.floor(tx), Math.floor(ty)];
-					const [fx, fy] = [tx - x0, ty - y0];
-					for (let k = 0; k < 4; k++) {
-						const [ix, iy] = [x0 + (k & 1), y0 + (k >> 1)];
-						const alpha = ((k & 1 ? fx : 1 - fx) * (k >> 1 ? fy : 1 - fy) * at(ix, iy, 3)) / 255;
-						if (alpha === 0) continue;
-						for (let c = 0; c < 3; c++) texel[c] += (alpha * at(ix, iy, c)) / 255;
-						texel[3] += alpha;
-					}
-				}
-			}
-			if (texel[3] === 0) continue;
-			const alpha = texel[3] / (samples * samples);
+			const [x, y] = [px + 0.5 - cx, py + 0.5 - cy];
+			const u = (x * dy - y * dx) / det;
+			const v = (y * ax - x * ay) / det;
+			if (Math.abs(u) > 0.5 || Math.abs(v) > 0.5) continue;
+			sample(levels, u + 0.5, v + 0.5, shrink, texel);
+			const alpha = tint(texel);
+			if (alpha === 0) continue;
 			const o = py * size + px;
 			const hidden = cover[o];
-			for (let c = 0; c < 3; c++) colour[o * 3 + c] = (texel[c] / texel[3]) * (1 - hidden) + colour[o * 3 + c] * hidden;
+			for (let c = 0; c < 3; c++) colour[o * 3 + c] = texel[c] * (1 - hidden) + colour[o * 3 + c] * hidden;
 			cover[o] = Math.max(hidden, alpha);
 			total[o] += alpha * alpha;
 		}

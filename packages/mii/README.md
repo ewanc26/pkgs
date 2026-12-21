@@ -70,11 +70,11 @@ Not done:
 
 - **PNID import.** No sanctioned route could be confirmed; see [docs/pnid.md](docs/pnid.md).
   Import a `.ffsd` instead.
-- **Local renderer** (`@ewanc26/mii/render`). Only the first step exists: `readArchive`,
+- **Local renderer** (`@ewanc26/mii/render`). It draws heads, not bodies: `readArchive`,
   `inflateRecord` and `textureTrailer` read the container of a face library the user supplies
   (tables, zlib entries, texture dimensions), from empirical notes in [docs/ffra.md](docs/ffra.md).
   `decodeTexture` returns the first mip level of any texture (1, 2 or 4 bytes per pixel, checked
-  against all four of the maintainer's archives and by eye on several). `parseShape` reads a mesh record (positions, normals, uvs, colours, triangle indices), and `textureIndex` maps an eye, eyebrow, nose, mouth, wrinkle, makeup, glasses or mustache style to its texture. `colourLayers` and `tintMask` colour a feature texture with colours the caller supplies. `featureScale` and `featureOriginY` give where an eye, eyebrow or mouth texture lands in a frontal 512 px render (fitted to reference renders; see [docs/placement.md](docs/placement.md), which also says what is not established). `composeMask`, `composeFace` and `buildHead` give the finished face textures and every head mesh in place, matched against a local reference (see [docs/mask.md](docs/mask.md)). Remaining: later mip levels, camera and lighting, the body, expressions,
+  against all four of the maintainer's archives and by eye on several). `parseShape` reads a mesh record (positions, normals, uvs, colours, triangle indices), and `textureIndex` maps an eye, eyebrow, nose, mouth, wrinkle, makeup, glasses or mustache style to its texture. `colourLayers` and `tintMask` colour a feature texture with colours the caller supplies. `featureScale` and `featureOriginY` give where an eye, eyebrow or mouth texture lands in a frontal 512 px render (fitted to reference renders; see [docs/placement.md](docs/placement.md), which also says what is not established). `composeMask`, `composeFace` and `buildHead` give the finished face textures and every head mesh in place, matched against a local reference (see [docs/mask.md](docs/mask.md)). `drawHead` gives a finished, lit picture of the head (see [docs/picture.md](docs/picture.md)). Remaining: the body, expressions,
   GLB export and the three.js layer. Nintendo textures and meshes are never
   bundled; the renderer works only on an archive from the user's own console.
 - Wii RCD style-ID <-> editor-grid mapping (only the Wii U table is documented).

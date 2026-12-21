@@ -1,5 +1,5 @@
 /** The meshes that make up a Mii's head, placed and coloured. See docs/mask.md. */
-import { FACES, GLASSES, HEIGHT_STEP, NOSE, SHAPES } from '../data/head-layout.js';
+import { CAP_TEXTURES, FACES, GLASSES, HEIGHT_STEP, NOSE, SHAPES } from '../data/head-layout.js';
 import { FAVOURITE_COLOURS, GLASSES_COLOURS, HAIR_COLOURS, SKIN_COLOURS } from '../data/palette.js';
 import type { Mii } from '../model/types.js';
 import { inflateRecord, type Archive } from './archive.js';
@@ -17,7 +17,7 @@ export interface HeadPart {
 	translate: readonly [number, number, number];
 	/** #rrggbb; white for the mask, which carries its own colours. */
 	colour: string;
-	/** Texture slot, for the nose line and glasses. The mask's texture comes from `composeMask`. */
+	/** Texture slot, for the hat, nose line and glasses. The mask's texture comes from `composeMask`. */
 	texture?: number;
 }
 
@@ -57,7 +57,7 @@ export function headParts(mii: Mii): HeadPart[] {
 	parts.push(
 		{ name: 'forehead', shape: SHAPES.forehead + style, scale: flip, translate: raised, colour: skin },
 		{ name: 'hair', shape: SHAPES.hair + style, scale: flip, translate: raised, colour: pick(HAIR_COLOURS, mii.hair.colour) },
-		{ name: 'cap', shape: SHAPES.cap + style, scale: flip, translate: raised, colour: pick(FAVOURITE_COLOURS, mii.favouriteColour) },
+		{ name: 'cap', shape: SHAPES.cap + style, scale: flip, translate: raised, colour: pick(FAVOURITE_COLOURS, mii.favouriteColour), texture: CAP_TEXTURES + style },
 		{ name: 'mask', shape: SHAPES.mask + mii.face.shape, scale: NONE, translate: [0, 0, 0], colour: '#ffffff' },
 		{ name: 'noseLine', shape: SHAPES.noseLine + mii.nose.style, ...nose, colour: '#000000', texture: textureIndex('nose', mii.nose.style) }
 	);
@@ -81,6 +81,10 @@ export interface HeadMesh extends HeadPart {
 	positions: Float32Array;
 	normals: Float32Array;
 	uvs?: Float32Array;
+	/** Four bytes per vertex: how the surface takes highlights. See docs/picture.md. */
+	surface: Uint8Array;
+	/** Which way the strands run: signed bytes, four per vertex with the last unused. Hair only. */
+	strands?: Uint8Array;
 	/** Triangle list, wound the same way whether or not the part is mirrored. */
 	indices: Uint16Array;
 }
@@ -96,11 +100,13 @@ export async function buildHead(archive: Archive, mii: Mii): Promise<HeadMesh[]>
 		if (!parsed || !parsed.ok) continue;
 		const { shape } = parsed;
 		const positions = shape.positions.map((v, i) => v * part.scale[i % 3] + part.translate[i % 3]);
+		const strands = shape.attribute3?.slice();
 		const mirrored = part.scale[0] < 0;
 		const normals = mirrored ? shape.normals.map((v, i) => (i % 3 === 0 ? -v : v)) : shape.normals;
 		const indices = shape.indices.slice();
 		if (mirrored) for (let i = 0; i < indices.length; i += 3) [indices[i + 1], indices[i + 2]] = [indices[i + 2], indices[i + 1]];
-		meshes.push({ ...part, positions, normals, uvs: shape.uvs, indices });
+		if (mirrored && strands) for (let i = 0; i < strands.length; i += 4) strands[i] = -strands[i];
+		meshes.push({ ...part, positions, normals, uvs: shape.uvs, surface: shape.colours, strands, indices });
 	}
 	return meshes;
 }
