@@ -314,3 +314,7 @@ Face parameters and the eye spread: RETRACTED. This correlation (makeup at 0.51,
 Eyebrows, extended set (240 cases, brow rotation spread across 0-11, 194 measured, left and right agree to 0.2 px): the median residual by brow rotation is +12 (rotation 0, n 11), +26 (1, n 17), +9 (2), +7 (3), 0 (4), -2 (5), -10 (6), -11 (7), -18 (8), -25 (9), -21 (10), -31 (11). A linear brow-rotation term fits better than a wrapped one (slope -5.2 px per step, median abs 9.3 px, p90 24 px; wrapped rmse 21 px against 15 px linear). Rotations 0 and 1 do not follow the line and are not explained. They have few cases, so they are unresolved, not modelled. Not wired into `featureOriginY`.
 
 A per-style offset alone helps the tail a little and the median very little. Even with it, the held-out p90 is about 14 px, so the eye model is not adequate. The within-style spread (sd about 8 px) is the larger part of the error, and its cause is not identified. A per-style table should not be wired into `featureOriginY` on this evidence.
+
+## Mouth: colour twin does not isolate most styles
+
+A mouth-colour twin was tried on 30 random mouth styles from the corpus designs. Only 10 of 30 produced a difference mask of 50 px or more, and the median was 0 px. The colour setting does not change the render for most mouth styles, so this method cannot measure the mouth across styles. The mouth is therefore still unmeasured apart from the earlier tracker results, which are not trusted. A different isolation method is needed before the mouth can be modelled.
