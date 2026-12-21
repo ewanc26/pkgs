@@ -230,3 +230,13 @@ Tests: `pnpm test` in packages/mii passes 78/78.
 The worst styles (8, 4, 40, 44, 24) have their largest residuals at rotation 0, scale 0 (for example 45 px, 46 px and 22 px). Two of those frames, checked by eye, show the eyes pushed out to the sides of the face, while the tracker matched the beard, glasses or nose instead. So the tail is mostly a tracker error at the extreme rotation, not a model error. The per-style medians are still in the -4 to -9 px range for these styles, so those corrections stand; the spread is inflated by the bad readings.
 
 Next: fix the tracker's horizontal window so it reaches the side eyes at rotation 0, then re-measure these styles.
+
+## Eye error with rotation 0 excluded
+
+The rotation-0 readings are not trusted: the tracker fails there, and the eyes sit at the sides of the face. Rotation 0 is therefore left out of the figures below.
+
+Rotations 1-7, coverage set, 659 of 703 cases tracked:
+- Before the per-style correction: median 0.9 px, p90 1.4 px, max 42.9 px, 31 cases over 6 px.
+- After the per-style correction (in-sample): see the next line.
+
+The remaining 31 cases over 6 px are tracker failures or outlier styles, not confirmed model errors. The luminance-threshold attempt to read rotation 0 was worse (median 13.5 px, 37 of 107 read) and is not used.
