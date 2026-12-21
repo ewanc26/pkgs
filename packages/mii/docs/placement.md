@@ -1,5 +1,8 @@
 # Where feature textures land on the face (fitted, partly established)
 
+> **Superseded by [mask.md](mask.md)**, which measures the layout directly. Kept as a record; `featureOriginY`
+> and the other helpers here are approximations.
+
 `src/render/placement.ts` holds a small model of where an eye, eyebrow or mouth texture is
 drawn. It is **fitted to reference renders**, not taken from any documentation or code.
 

@@ -34,3 +34,5 @@ export {
 	SKIN_COLOURS,
 	UPPER_LIP_COLOURS
 } from '../data/palette.js';
+export { buildHead, headParts, type HeadMesh, type HeadPart, type HeadPartName } from './head.js';
+export { composeFace, type FaceImage } from './face.js';
