@@ -291,7 +291,14 @@
 				<p class="message error" role="alert">Can’t save or export yet: {issues[0].message}</p>
 			{/if}
 
-			<fieldset>
+			<nav class="jump" aria-label="Editor sections">
+					<a href="#sec-basics">Basics</a>
+					{#each SECTIONS as section (section.id)}
+						<a href={`#sec-${section.id}`}>{section.label}</a>
+					{/each}
+				</nav>
+
+				<fieldset id="sec-basics">
 				<legend>Basics</legend>
 				<label class="text">Name <input maxlength="10" value={mii.name} oninput={(e) => change('name', e.currentTarget.value)} /></label>
 				<label class="text">Creator <input maxlength="10" value={mii.creatorName} oninput={(e) => change('creatorName', e.currentTarget.value)} /></label>
@@ -313,7 +320,7 @@
 			</fieldset>
 
 			{#each SECTIONS as section (section.id)}
-				<fieldset>
+				<fieldset id={`sec-${section.id}`}>
 					<legend>{section.label}</legend>
 					{#if section.grid}
 						{@const grid = gridFor(section.grid.part, gen)}
@@ -393,7 +400,7 @@
 
 <style>
 	main {
-		max-width: 72rem;
+		max-width: 84rem;
 		margin: 0 auto;
 		padding: 1.5rem 1rem 3rem;
 		display: grid;
@@ -408,6 +415,33 @@
 		grid-template-columns: 18rem 1fr;
 		gap: 1.25rem;
 		align-items: start;
+	}
+	/* Keeps the section links in view while the long form scrolls under them. */
+	.jump {
+		position: sticky;
+		top: 0;
+		z-index: 1;
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.35rem;
+		padding: 0.5rem 0;
+		background: var(--bg);
+	}
+	.jump a {
+		font-size: 0.8rem;
+		padding: 0.2rem 0.55rem;
+		border: 1px solid var(--border);
+		border-radius: 999px;
+		color: var(--text-muted);
+		text-decoration: none;
+	}
+	.jump a:hover,
+	.jump a:focus-visible {
+		color: var(--text);
+		border-color: var(--accent);
+	}
+	.edit fieldset {
+		scroll-margin-top: 4rem;
 	}
 	.account {
 		grid-column: 1 / -1;
