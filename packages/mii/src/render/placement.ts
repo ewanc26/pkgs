@@ -45,21 +45,18 @@ export function featureOriginY(part: PlacedPart, yPosition: number): number {
 	return line.at0 + line.perStep * yPosition;
 }
 
-const ORIGIN_SPACING: Record<'eyes' | 'eyebrows', { at0: number; perStep: number }> = {
-	eyes: { at0: 49.53, perStep: 7.122 },
-	eyebrows: { at0: 46.78, perStep: 7.127 }
-};
+/** Frame pixels the inner edge of an eye or eyebrow moves outward for each step of `xSpacing`. */
+export const SPACING_STEP = 7.125;
 
 /**
- * How far each eye or eyebrow texture's own centre sits from the face's centre line, for an
- * `xSpacing`. The left-hand copy is drawn as stored at `FACE_CENTRE_X - spacing` and the
- * right-hand copy mirrored at `FACE_CENTRE_X + spacing`.
+ * How far an eye or eyebrow texture's own centre sits from the face's centre line. The
+ * texture's inner edge is anchored on the centre line at `xSpacing` 0 and moves outward
+ * by {@link SPACING_STEP} per step, so the centre is that far plus half the drawn width
+ * (`featureScale(...) * textureWidth / 2`), which is why smaller parts sit closer in.
  *
- * Fitted from a controlled series (one Mii, xSpacing 0-12, everything else fixed), so the
- * intercepts are only measured at scale 4; the slope is about 7.1 px per step for both.
- * Whether the spacing itself scales with the part's `scale` is not established.
+ * The left-hand copy is drawn as stored at `FACE_CENTRE_X - spacing` and the right-hand
+ * copy mirrored at `FACE_CENTRE_X + spacing`.
  */
-export function featureOriginSpacing(part: 'eyes' | 'eyebrows', xSpacing: number): number {
-	const line = ORIGIN_SPACING[part];
-	return line.at0 + line.perStep * xSpacing;
+export function featureOriginSpacing(xSpacing: number, scaleFactor: number, textureWidth: number): number {
+	return SPACING_STEP * xSpacing + (scaleFactor * textureWidth) / 2;
 }

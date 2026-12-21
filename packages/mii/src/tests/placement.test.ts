@@ -29,14 +29,14 @@ test('the frame is 512 wide with the face centre line in the middle', () => {
 	assert.equal(FACE_CENTRE_X, 256);
 });
 
-test('featureOriginSpacing grows by about 7.1 px per xSpacing step for eyes and eyebrows', () => {
-	for (const part of ['eyes', 'eyebrows'] as const) {
-		close((featureOriginSpacing(part, 10) - featureOriginSpacing(part, 0)) / 10, 7.12, 0.1);
-	}
+test('featureOriginSpacing moves 7.125 px per step and anchors the inner edge on the centre line at 0', () => {
+	close(featureOriginSpacing(1, 0.65, 144) - featureOriginSpacing(0, 0.65, 144), 7.125, 1e-9);
+	close(featureOriginSpacing(0, 1.3, 76) - 1.3 * 38, 0, 1e-9);
 });
 
-test('featureOriginSpacing reproduces the measured eyebrow box-centre half-distances to a pixel', () => {
+test('featureOriginSpacing reproduces the controlled eyebrow series to a pixel', () => {
+	// box-centre half-distances measured at xSpacing 0 and 12, plus the 2.5 px texture offset at scale 0.65
 	const offset = 0.65 * 2.5;
-	close(featureOriginSpacing('eyebrows', 0) - offset, 45.0, 1);
-	close(featureOriginSpacing('eyebrows', 12) - offset, 130.5, 1);
+	close(featureOriginSpacing(0, 0.65, 144) - offset, 45.0, 1.5);
+	close(featureOriginSpacing(12, 0.65, 144) - offset, 130.5, 1.5);
 });

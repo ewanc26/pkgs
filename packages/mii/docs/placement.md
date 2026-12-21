@@ -38,9 +38,9 @@ two eyebrows are symmetric about it (the measured centre of each pair was 256.0 
 
 ## Not established
 
-- **Spacing with other Miis.** The horizontal model below comes from one Mii. Whether the spacing depends on
-  the part's `scale`, and whether the earlier cross-Mii scatter (two clusters about 8 px apart at `xSpacing`
-  3-5) is just each style's texture offset, has not been checked against the corpus.
+- **Vertical errors that remain.** Where the model misses, the horizontal fit is already right (best shift dx
+  is 0) and the leftover is vertical or a tilt. It is not explained by `scale` (many scale 2 Miis fit
+  exactly), and a tilt fit against `rotation` was not monotonic, so rotation and `yScale` are still unmodelled.
 - **`yScale`.** Only a handful of rows had a non-default value; they suggest about +13% height per step above
   3, not enough to fit.
 - **Rotation**, which changes a feature's box; only default-rotation Miis were used.
@@ -65,8 +65,27 @@ every render of a series.
   eyebrows and 0.908 for eyes, against 0.093 and 0.283 unmirrored). The copies are therefore placed at
   `FACE_CENTRE_X -/+ featureOriginSpacing(...)`.
 - A box centre is offset from the texture's own centre by `scale factor * texture offset` (eyebrow style 1:
-  2.5 texture px, eyes style 16: 13.5), which is added to get the origin spacing: 46.78 and 49.53 at
-  `xSpacing` 0.
+  2.5 texture px, eyes style 16: 13.5). Removing that gives origin spacings of 46.78 and 49.53 px at
+  `xSpacing` 0, and both equal `scale factor * texture width / 2`: the texture's inner edge sits on the centre
+  line at `xSpacing` 0 and moves out by 7.125 px per step.
 
-Eyebrow style 1 and eye style 16 at scale 4 are the only styles checked; the intercepts will differ by style
-through that offset only if the model is right, which one series cannot show.
+The first version of this model used those two constants directly. Checking against all 50 Miis showed it only
+held at scale 4: fitting a symmetric spacing correction per Mii gave 0 at scale 4, about -7.7 per step below it
+for eyes, and about -7.2 for eyebrows, which is exactly half a texture width per 0.2 (0.1) scale step. So the
+anchor is the inner edge, not the centre, and `featureOriginSpacing(xSpacing, scaleFactor, textureWidth)` uses it.
+
+## Checked against the whole corpus
+
+For each of the 50 Miis, eyes, eyebrows and mouth were drawn from the stored textures with this model and
+compared with the mask-only render. The score is precision: the share of drawn pixels that land on inked
+pixels of the render. Features this module doesn't place (nose, glasses, mole, wrinkles, makeup, facial hair)
+can't lower it, but a big blob would inflate it, so treat it as a sanity check and not a similarity score.
+
+| Feature | Mean precision | Miis at 0.8 or more |
+|---|---|---|
+| Eyes | 0.81 | 34 of 50 |
+| Eyebrows | 0.76 (style 23 skipped, it has no texture) | 33 of 49 |
+| Mouth | 0.92 | 42 of 50 |
+
+Before the correction, eyes were 21 of 50 and eyebrows 26 of 50. Drawing a face from these is therefore
+approximate for about a third of the corpus.
