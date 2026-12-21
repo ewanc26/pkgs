@@ -110,3 +110,11 @@ Not yet done: a controlled measurement of brows and the mouth in the displayed f
 - Eyes: the +19 px offset comes from the controlled base Mii. On another matched Mii (`m2`, with glasses) the displayed eyes are about +6 px below the model, so the calibrated row overshoots there by about 14 px. The eye offset is therefore Mii-dependent. The likely cause is the eye's own vertical scale, which the model ignores, but this has not been tested.
 
 Next step: a controlled sweep varying the eye's yScale on one Mii, to see whether the offset follows it.
+
+## Eye yScale sweep (displayed frame)
+
+One Mii, yPosition 12, eye yScale 0-6. The eye's centre is on the calibrated row for yScale 0-3 (residual 0.3 to 1.0 px). At 4-6 the eyes grow taller and the tracker falls onto the brow row, so those steps were checked by eye: the centre moves by about 5 px at most. So yScale changes the eye's height, not its position, and is not the cause of the eye offset variation.
+
+A second hypothesis, that the offset follows each texture's visible-box centre (`cy` in the fit file), is also rejected: the correlation is -0.23 for eyes and -0.12 for eyebrows.
+
+The Mii-dependent eye offset (about +6 px on `m2`, about +19 px on the base Mii) is still unexplained. Next test: a controlled sweep of eye style on the base Mii at fixed yPosition, yScale and scale.
