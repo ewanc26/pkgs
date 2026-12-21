@@ -127,3 +127,9 @@ One Mii, yPosition 12, yScale 3, scale 4; eye style varied. The eye's visible ce
 - styles 0, 7 and 33 read onto the brow row, so they have no valid reading yet.
 
 So the calibrated eye row is right only for some styles. The offset is per style, about -14 to +7 px across the sampled styles. This explains the Mii-dependent eye offset. The fix is a per-style vertical correction, measured on displayed renders for all valid eye styles. It is not implemented, and the brow and mouth probably need the same.
+
+## Per-style correction: generalisation test (reverted)
+
+The per-style eye correction above was tested on six corpus Miis with their own eye styles and scales, using their displayed renders. The correction did not generalise: the spread was 6.8 px without it and 7.0 px with it, and the corrected mean was -6 px. Some Miis improved (style 2) and others got worse (style 42, style 18). The offset depends on more than the style: scale and the Mii's own settings matter too.
+
+The table and the `featureOriginY` correction were therefore reverted. The eye row is back to the calibrated `at0` (165.92), which fits the base Mii and most corpus Miis to within about 7 px. A correct per-Mii eye model needs the scale and style together, measured across several scales, and is not yet done.
