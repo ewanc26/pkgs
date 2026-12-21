@@ -84,3 +84,10 @@ Not done:
 
 `pnpm test` builds and runs the suite. Local-fixture tests read a folder of the maintainer's
 own Miis (`MII_FIXTURES`) and are skipped when it is absent; those files are never committed.
+
+## Trademark
+
+“Mii”, “Wii”, and “Wii U” are trademarks of Nintendo. This is an unofficial project, not
+affiliated with or endorsed by Nintendo, and it includes no Nintendo code or assets.
+“AT Protocol” and “atproto” are trademarks of Bluesky Social PBC, which does not endorse it
+either. See this repository's [TRADEMARKS.md](../../TRADEMARKS.md).

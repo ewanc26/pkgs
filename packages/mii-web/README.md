@@ -53,3 +53,10 @@ real one.
   `https://croft.click/mii/editor` and the `click.croft.mii.*` repo scopes; it must be deployed
   before sign-in works in production.
 - Publish the lexicons (`../mii/docs/lexicon-publishing.md`).
+
+## Trademark
+
+“Mii”, “Wii”, and “Wii U” are trademarks of Nintendo. This is an unofficial project, not
+affiliated with or endorsed by Nintendo, and it includes no Nintendo code or assets.
+“AT Protocol” and “atproto” are trademarks of Bluesky Social PBC, which does not endorse it
+either. See this repository's [TRADEMARKS.md](../../TRADEMARKS.md).

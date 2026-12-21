@@ -23,4 +23,8 @@
 	{cliVersion}
 >
 	{@render children()}
+	{#snippet trademarks()}
+		“Mii”, “Wii” and “Wii U” are trademarks of Nintendo. @mii is an unofficial project, not affiliated with or
+		endorsed by Nintendo. See the <a href={`${resolve('/about')}#trademarks`}>trademark notice</a>.
+	{/snippet}
 </LandingLayout>

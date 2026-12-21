@@ -53,6 +53,18 @@
 		</ul>
 	</section>
 
+	<section id="trademarks">
+		<h2>Trademarks</h2>
+		<p>
+			“Mii”, “Wii”, “Wii U” and “Nintendo” are trademarks of Nintendo. @mii uses the names to describe the
+			characters and files it works with. It is an unofficial fan project: Nintendo did not make, sponsor or approve it.
+		</p>
+		<p>
+			“AT Protocol” and “atproto” are trademarks of Bluesky Social PBC, which does not endorse @mii either. See the
+			<a href="https://github.com/ewanc26/pkgs/blob/main/TRADEMARKS.md" target="_blank" rel="noopener">full trademark notice</a>.
+		</p>
+	</section>
+
 	<section>
 		<h2>Licence</h2>
 		<p>AGPL-3.0-only. The Mii format notes are from public documentation (WiiBrew, 3dbrew and the Pretendo Nintendo Wiki). No Nintendo code or assets are included.</p>
