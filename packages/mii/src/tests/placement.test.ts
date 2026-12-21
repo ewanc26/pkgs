@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { FACE_CENTRE_X, FRAME_SIZE, featureOriginY, featureScale } from '../render/index.js';
+import { FACE_CENTRE_X, FRAME_SIZE, featureOriginSpacing, featureOriginY, featureScale } from '../render/index.js';
 
 const close = (a: number, b: number, tol: number) => assert.ok(Math.abs(a - b) <= tol, `${a} is not within ${tol} of ${b}`);
 
@@ -27,4 +27,16 @@ test('featureOriginY: about 8.6 frame pixels per yPosition step, with the measur
 test('the frame is 512 wide with the face centre line in the middle', () => {
 	assert.equal(FRAME_SIZE, 512);
 	assert.equal(FACE_CENTRE_X, 256);
+});
+
+test('featureOriginSpacing grows by about 7.1 px per xSpacing step for eyes and eyebrows', () => {
+	for (const part of ['eyes', 'eyebrows'] as const) {
+		close((featureOriginSpacing(part, 10) - featureOriginSpacing(part, 0)) / 10, 7.12, 0.1);
+	}
+});
+
+test('featureOriginSpacing reproduces the measured eyebrow box-centre half-distances to a pixel', () => {
+	const offset = 0.65 * 2.5;
+	close(featureOriginSpacing('eyebrows', 0) - offset, 45.0, 1);
+	close(featureOriginSpacing('eyebrows', 12) - offset, 130.5, 1);
 });

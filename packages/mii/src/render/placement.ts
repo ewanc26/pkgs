@@ -44,3 +44,22 @@ export function featureOriginY(part: PlacedPart, yPosition: number): number {
 	const line = ORIGIN_Y[part];
 	return line.at0 + line.perStep * yPosition;
 }
+
+const ORIGIN_SPACING: Record<'eyes' | 'eyebrows', { at0: number; perStep: number }> = {
+	eyes: { at0: 49.53, perStep: 7.122 },
+	eyebrows: { at0: 46.78, perStep: 7.127 }
+};
+
+/**
+ * How far each eye or eyebrow texture's own centre sits from the face's centre line, for an
+ * `xSpacing`. The left-hand copy is drawn as stored at `FACE_CENTRE_X - spacing` and the
+ * right-hand copy mirrored at `FACE_CENTRE_X + spacing`.
+ *
+ * Fitted from a controlled series (one Mii, xSpacing 0-12, everything else fixed), so the
+ * intercepts are only measured at scale 4; the slope is about 7.1 px per step for both.
+ * Whether the spacing itself scales with the part's `scale` is not established.
+ */
+export function featureOriginSpacing(part: 'eyes' | 'eyebrows', xSpacing: number): number {
+	const line = ORIGIN_SPACING[part];
+	return line.at0 + line.perStep * xSpacing;
+}

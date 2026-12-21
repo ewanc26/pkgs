@@ -38,10 +38,9 @@ two eyebrows are symmetric about it (the measured centre of each pair was 256.0 
 
 ## Not established
 
-- **Horizontal spacing of the eyes and eyebrows (`xSpacing`).** With the texture offset corrected, five Miis
-  at `xSpacing` 2 agree to 0.3 px, but at 3, 4 and 5 the values fall in two clusters about 8 px apart that do
-  not follow `xSpacing`, so something else is involved. Every eyebrow in the corpus had `xSpacing` 2, so
-  nothing was fitted for them. No function is provided.
+- **Spacing with other Miis.** The horizontal model below comes from one Mii. Whether the spacing depends on
+  the part's `scale`, and whether the earlier cross-Mii scatter (two clusters about 8 px apart at `xSpacing`
+  3-5) is just each style's texture offset, has not been checked against the corpus.
 - **`yScale`.** Only a handful of rows had a non-default value; they suggest about +13% height per step above
   3, not enough to fit.
 - **Rotation**, which changes a feature's box; only default-rotation Miis were used.
@@ -50,3 +49,24 @@ two eyebrows are symmetric about it (the measured centre of each pair was 256.0 
 - That the frame here is a projection of the face mask onto a curved head, not texture space.
 
 The fits are therefore good for building a frontal 2D preview at 512 px, and nothing more.
+
+## Horizontal spacing (controlled experiment)
+
+The corpus could not separate `xSpacing` from other differences between Miis, so one corpus Mii (eyes style 16,
+eyebrows style 1, both scale 4) was rebuilt with our own builder, identity stripped, changing only `xSpacing`
+(0, 1, 2, 3, 4, 5, 6, 8, 10, 12 for the eyes, and the same for the eyebrows) and rendered mask-only: 20
+requests, one at a time, 2 s apart. The feature that moves was isolated by removing pixels that are inked in
+every render of a series.
+
+- Eyebrows: the distance between the two boxes' centres, halved, is 45.0, 52.0, 59.5, 66.5, 74.0, 81.0, 88.0,
+  102.0, 116.5, 130.5 px, a line of 45.15 + 7.127 * xSpacing (largest residual 0.34 px).
+- Eyes: 31.98 + 7.122 * xSpacing (largest residual 0.48 px).
+- The right-hand copy is the **mirrored** texture for both (overlap with the mirrored texture 0.895 for
+  eyebrows and 0.908 for eyes, against 0.093 and 0.283 unmirrored). The copies are therefore placed at
+  `FACE_CENTRE_X -/+ featureOriginSpacing(...)`.
+- A box centre is offset from the texture's own centre by `scale factor * texture offset` (eyebrow style 1:
+  2.5 texture px, eyes style 16: 13.5), which is added to get the origin spacing: 46.78 and 49.53 at
+  `xSpacing` 0.
+
+Eyebrow style 1 and eye style 16 at scale 4 are the only styles checked; the intercepts will differ by style
+through that offset only if the model is right, which one series cannot show.
