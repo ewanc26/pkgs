@@ -118,3 +118,12 @@ One Mii, yPosition 12, eye yScale 0-6. The eye's centre is on the calibrated row
 A second hypothesis, that the offset follows each texture's visible-box centre (`cy` in the fit file), is also rejected: the correlation is -0.23 for eyes and -0.12 for eyebrows.
 
 The Mii-dependent eye offset (about +6 px on `m2`, about +19 px on the base Mii) is still unexplained. Next test: a controlled sweep of eye style on the base Mii at fixed yPosition, yScale and scale.
+
+## Eye style sweep (displayed frame)
+
+One Mii, yPosition 12, yScale 3, scale 4; eye style varied. The eye's visible centre relative to the calibrated row depends on style:
+
+- style 2: +1.0 px; style 12: +6.8 px; style 20: +3.1 px; style 58: -2.8 px; style 50: -9.4 px; style 44: -13.9 px (checked by eye).
+- styles 0, 7 and 33 read onto the brow row, so they have no valid reading yet.
+
+So the calibrated eye row is right only for some styles. The offset is per style, about -14 to +7 px across the sampled styles. This explains the Mii-dependent eye offset. The fix is a per-style vertical correction, measured on displayed renders for all valid eye styles. It is not implemented, and the brow and mouth probably need the same.
