@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
+	import { onMount, untrack } from 'svelte';
 
 	interface Props {
 		/** AT-URI of the document */
@@ -25,8 +25,9 @@
 		onUnrecommend
 	}: Props = $props();
 
-	let isRecommended = $state(recommended);
-	let recommendCount = $state(count);
+	// Optimistic local state, seeded once from the props and then updated by the button.
+	let isRecommended = $state(untrack(() => recommended));
+	let recommendCount = $state(untrack(() => count));
 	let isLoading = $state(false);
 
 	async function toggleRecommend() {

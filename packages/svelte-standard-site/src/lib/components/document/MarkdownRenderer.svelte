@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
+	import { onMount, untrack } from 'svelte';
 
 	interface Props {
 		/** Raw markdown string — rendered client-side via unified pipeline */
@@ -11,8 +11,9 @@
 
 	let { markdown, html: prerenderedHtml, class: className = '' }: Props = $props();
 
-	let renderedHtml = $state<string>(prerenderedHtml ?? '');
-	let loading = $state(!prerenderedHtml && !!markdown);
+	// Both start from the props once: the server HTML or the first markdown is the initial render.
+	let renderedHtml = $state<string>(untrack(() => prerenderedHtml) ?? '');
+	let loading = $state(untrack(() => !prerenderedHtml && !!markdown));
 
 	onMount(async () => {
 		if (prerenderedHtml || !markdown) return;
