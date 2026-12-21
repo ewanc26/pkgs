@@ -11,9 +11,9 @@
 </script>
 
 <LandingLayout
-	name="mii"
+	name="@mii"
 	{logo}
-	logoAlt="mii"
+	logoAlt="@mii"
 	subtitle="Wii &amp; Wii U Miis"
 	footerTagline="your Mii, your repo"
 	footerSourceUrl="https://github.com/ewanc26/pkgs/tree/main/packages/mii"

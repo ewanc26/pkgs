@@ -4,11 +4,11 @@
 </script>
 
 <svelte:head>
-	<title>About — mii</title>
+	<title>About — @mii</title>
 	<meta name="description" content="How the mii editor works, what it stores in your account, what is not supported, and privacy details." />
 	<link rel="canonical" href="https://croft.click/mii/about" />
 	<meta property="og:url" content="https://croft.click/mii/about" />
-	<meta property="og:title" content="About — mii" />
+	<meta property="og:title" content="About — @mii" />
 </svelte:head>
 
 <main>
