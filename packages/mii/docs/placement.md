@@ -203,3 +203,14 @@ Third Mii (picked entry 9). Residual is measured minus the calibrated model row.
 - Eyebrows: only some rotation and scale points give a reading. Between rotations 2 and 7 the residual falls about 2.7 px per rotation step, and it depends on scale at the lower rotations (for example, +9.1 px at scale 0 and rotation 2, +10.5 at scale 2 and rotation 3). The current brow model is only roughly right near rotation 5. Rotations 0, 1 and 8-11 have no reading, so there is no fit yet.
 
 Not validated visually beyond the mouth sheet, and no model is wired in for either part.
+
+## Coverage set: eye placement across the valid field space
+
+Not all valid combinations (about 10^51 from the field ranges, so not feasible). Instead: 1004 cases, all strictly valid, made of one-at-a-time sweeps of every field (every valid value, others at the base Mii) plus 300 random valid Miis. Birthday month and day are kept non-zero together, since the renderer rejects zero. 1003 cases rendered; one random case (rand_29) failed to render. Renders stay local, not committed.
+
+Eye residual (measured minus `featureOriginY('eyes', yPos, { scale, rotation })`), across the 1003 renders:
+- 804 tracked (199 tracker failures, not counted).
+- Median absolute error 0.9 px; 90th percentile 8.0 px; maximum 53.6 px.
+- 110 cases over 6 px. Those cluster in eye styles 2, 8, 16, 24, 28, 48 and 52, so style is the main missing factor, as the earlier per-style results suggested.
+
+The model holds for most of the field space but not for a set of eye styles, and the tracker misses about one case in five. Next: a per-style correction measured at a reference rotation, or a larger style sample.
