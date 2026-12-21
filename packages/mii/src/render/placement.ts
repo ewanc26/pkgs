@@ -1,3 +1,4 @@
+import { EYE_STYLE_OFFSET } from '../data/eye-style-offset.js';
 /**
  * Where feature textures land in a frontal render of the face.
  *
@@ -43,9 +44,10 @@ const ORIGIN_Y: Record<PlacedPart, { at0: number; perStep: number }> = {
  * The frame y of a feature texture's own centre for a given `yPosition`. Fitted on
  * yPosition 7-15; values outside that range are extrapolated along the same line.
  */
-export function featureOriginY(part: PlacedPart, yPosition: number): number {
+export function featureOriginY(part: PlacedPart, yPosition: number, eyeStyle?: number): number {
 	const line = ORIGIN_Y[part];
-	return line.at0 + line.perStep * yPosition;
+	const correction = part === 'eyes' && eyeStyle !== undefined ? (EYE_STYLE_OFFSET[eyeStyle] ?? 0) : 0;
+	return line.at0 + line.perStep * yPosition + correction;
 }
 
 /** Frame pixels the inner edge of an eye or eyebrow moves outward for each step of `xSpacing`. */

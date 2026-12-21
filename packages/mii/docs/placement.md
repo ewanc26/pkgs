@@ -127,3 +127,14 @@ One Mii, yPosition 12, yScale 3, scale 4; eye style varied. The eye's visible ce
 - styles 0, 7 and 33 read onto the brow row, so they have no valid reading yet.
 
 So the calibrated eye row is right only for some styles. The offset is per style, about -14 to +7 px across the sampled styles. This explains the Mii-dependent eye offset. The fix is a per-style vertical correction, measured on displayed renders for all valid eye styles. It is not implemented, and the brow and mouth probably need the same.
+
+## Per-style eye correction (table)
+
+Anchor decision: the eye's visible pupil centre, because that is what a viewer sees. The table is `src/data/eye-style-offset.ts`, with one correction per eye style (negated pupil residual from the controlled sweep at yPosition 12, yScale 3, scale 4). `featureOriginY(part, yPosition, eyeStyle)` applies it to eyes only; unlisted styles get 0.
+
+- 38 of 60 eye styles are in the table. 22 failed to measure (0, 7, 8, 13, 14, 15, 17, 19, 21, 23, 26, 29, 30, 33, 34, 35, 38, 39, 43, 45, 47, 56) and fall back to 0.
+- Six of the 38 were checked by eye on the rendered sheet and match the pupils.
+- Corrections are measured at one Mii and one scale. They are assumed to hold across scale, yScale and Miis, which is not tested.
+- Brows and mouths have no per-style table yet.
+
+Not yet met: the 22 unmeasured styles, brows and mouths by style, and a check across more Miis and scales.
