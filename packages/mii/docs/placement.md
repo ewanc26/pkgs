@@ -371,3 +371,37 @@ Fresh check, same 165 designs at rotations 3-5, which were not used for the fit:
 - Faceline lookup, shrunk k=5 (shipped): median 5.87 px, p90 11.17 px.
 
 The gain against the wired term holds on fresh rotations, but it is modest. p90 is still about 11 px against the 3 px target. Shape 9 (+16.9 px) and shape 2 (-5.5 px) carry the largest shifts. Shape 8, 10 and 11 remain thin (3, 4, 2 designs).
+
+## Editor layout (Wii U Mii Maker, observed)
+
+These are observations of the Wii U Mii Maker application's data and control flow, not code. They
+were read from a user-owned console dump, and no machine code is reproduced here.
+
+- **Grid order:** the editor's style-order tables are present in the app's data and match
+  `EDITOR_ORDER_WIIU` exactly for face (12), hair (132), eyebrows (24), eyes (60), nose (18) and
+  mouth (36). Hair starts at cell 36 of the face block (address `0x10950`, not `0x10940`).
+- **Glasses, beard, moustache:** glasses have 9 entries, beard and moustache 6 each, all identity
+  permutations. Which 6-entry table is beard and which is moustache is known only from position.
+- **Part IDs and page sizes** (medium or low confidence where marked):
+
+| Part ID | Part | Confidence | Cells | Pages |
+|---|---|---|---|---|
+| 0 | Face | medium | 36 (12 distinct) | 1 |
+| 1 | Hair | high | 132 | 11 |
+| 2 | Eyebrows | high | 24 | 2 |
+| 3 | Eyes | high | 60 | 5 |
+| 4 | Nose | high | 18 | 2 |
+| 5 | Mouth | high | 36 | 3 |
+| 6 | Unknown (facial hair, glasses or mole) | low | 9 | 1 |
+| 7 | Unknown | low | none | 1 |
+
+  The face count does not match its page count, and the source of the part ID at runtime is not
+  established.
+
+## Not established
+
+- **Mesh mapping:** no table or code path mapping a style to an archive shape was found. Searches
+  covered 132-entry windows in every decompressed section (against the hair widths), the FFL
+  character-model code in `WAGONU.rpx` and `surf.rpx`, and the app's own code. The FFL internals
+  are stripped, so the shape lookup remains unresolved.
+- **Mole:** no separate table was found.
