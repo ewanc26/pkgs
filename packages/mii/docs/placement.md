@@ -356,3 +356,15 @@ Held out by design (5 folds, split by design):
 This reverses the 194-case result (line 304), which was on one base Mii and was not design-held-out. It also agrees with the 29-design batch (line 322). The faceline lookup is the first brow term that beats a constant on held-out designs.
 
 Caveats: shapes 8, 10 and 11 cover only 3, 4 and 2 designs, so their means are noisy. The lookup is not wired into `featureOriginY`. Before wiring, check it on a fresh design set and decide how to handle the thin shapes (pooling or shrinkage).
+
+### Wired: eyebrow faceline correction
+
+Shipped as `EYEBROW_FACELINE_CORRECTION` (`src/data/eyebrow-faceline-correction.ts`), applied on top of the rotation term when `featureOriginY('eyebrows', ...)` is given `faceShape`. Shrunk means (5 pseudo-designs toward the overall mean), chosen by 5-fold design-held-out CV: k=5 gave the lowest median (4.04 px), with k from 0 to 8 all between 4.04 and 4.20 px. Fitted on rotations 0-2 only.
+
+Fresh check, same 165 designs at rotations 3-5, which were not used for the fit:
+- Wired term: median 6.47 px, p90 14.34 px.
+- Constant: median 6.25 px, p90 18.33 px.
+- Faceline lookup, unshrunk: median 5.70 px, p90 10.93 px.
+- Faceline lookup, shrunk k=5 (shipped): median 5.87 px, p90 11.17 px.
+
+The gain against the wired term holds on fresh rotations, but it is modest. p90 is still about 11 px against the 3 px target. Shape 9 (+16.9 px) and shape 2 (-5.5 px) carry the largest shifts. Shape 8, 10 and 11 remain thin (3, 4, 2 designs).

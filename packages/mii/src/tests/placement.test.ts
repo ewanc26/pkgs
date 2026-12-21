@@ -67,9 +67,18 @@ test('featureOriginY: faceline correction applies to eyes only, and to the measu
 	// Unknown shape and absent shape add nothing.
 	close(featureOriginY('eyes', 12, { scale: 4, rotation: 4, faceShape: 99 }) - base, 0, 1e-9);
 	close(featureOriginY('eyes', 12, { scale: 4, rotation: 4 }) - base, 0, 1e-9);
-	// The faceline term does not touch eyebrows or mouths.
-	close(featureOriginY('eyebrows', 12, { scale: 4, rotation: 4, faceShape: 2 }), featureOriginY('eyebrows', 12), 1e-9);
+	// The eye faceline term does not touch eyebrows or mouths.
 	close(featureOriginY('mouth', 12, { scale: 4, rotation: 4, faceShape: 2 }), featureOriginY('mouth', 12), 1e-9);
+});
+
+test('featureOriginY: eyebrow faceline correction adds per shape on top of the rotation term', () => {
+	const base = featureOriginY('eyebrows', 10, undefined, { rotation: 4 });
+	// Shape 9 (+16.9 px shrunk mean) pushes the brow down; shape 2 (-5.51 px) pulls it up.
+	close(featureOriginY('eyebrows', 10, undefined, { rotation: 4, faceShape: 9 }) - base, 16.9, 1e-9);
+	close(featureOriginY('eyebrows', 10, undefined, { rotation: 4, faceShape: 2 }) - base, -5.51, 1e-9);
+	// Unknown shape and absent shape add nothing.
+	close(featureOriginY('eyebrows', 10, undefined, { rotation: 4, faceShape: 99 }) - base, 0, 1e-9);
+	close(featureOriginY('eyebrows', 10, undefined, { rotation: 4 }) - base, 0, 1e-9);
 });
 
 test('featureOriginY: eyebrow rotation term is linear in rotation and applies to eyebrows only', () => {

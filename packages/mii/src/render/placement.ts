@@ -1,5 +1,6 @@
 import { EYE_FACELINE_CORRECTION } from '../data/eye-faceline-correction.js';
 import { EYE_STYLE_CORRECTION } from '../data/eye-style-correction.js';
+import { EYEBROW_FACELINE_CORRECTION } from '../data/eyebrow-faceline-correction.js';
 import { eyeRotationOffset } from './eye-rotation.js';
 import { eyebrowRotationOffset } from './eyebrow-rotation.js';
 /**
@@ -51,7 +52,7 @@ export function featureOriginY(
 	part: PlacedPart,
 	yPosition: number,
 	eye?: { scale: number; rotation: number; style?: number; faceShape?: number },
-	eyebrow?: { rotation: number },
+	eyebrow?: { rotation: number; faceShape?: number },
 ): number {
 	const line = ORIGIN_Y[part];
 	let correction = 0;
@@ -60,7 +61,8 @@ export function featureOriginY(
 			+ (eye.style !== undefined ? (EYE_STYLE_CORRECTION[eye.style] ?? 0) : 0)
 			+ (eye.faceShape !== undefined ? (EYE_FACELINE_CORRECTION[eye.faceShape] ?? 0) : 0);
 	} else if (part === 'eyebrows' && eyebrow) {
-		correction = eyebrowRotationOffset(eyebrow.rotation);
+		correction = eyebrowRotationOffset(eyebrow.rotation)
+			+ (eyebrow.faceShape !== undefined ? (EYEBROW_FACELINE_CORRECTION[eyebrow.faceShape] ?? 0) : 0);
 	}
 	return line.at0 + line.perStep * yPosition + correction;
 }
