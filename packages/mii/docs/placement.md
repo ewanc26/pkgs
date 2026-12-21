@@ -249,3 +249,21 @@ Residuals are measured minus the current model (eyebrows: `featureOriginY('eyebr
 - Mouth: all 1003 read, median 0.9 px, 90th percentile 14.9 px, 280 cases over 6 px. The tail is not trusted: the tracker can match the nose or moustache when the mouth is dark or sits low. The median is consistent with the calibrated mouth row, but the tail is unvalidated.
 
 Rotation 0 (eyes): still unmeasured. Visual reads are too coarse for a per-case correction (earlier reads disagreed by 10 px or more), so rotation 0 stays excluded.
+
+## Correction: the eye figures above do not hold
+
+The figures in the sections above (median 0.0 px, the rotation and scale term validated to 1.5 px, the per-style correction) are withdrawn. They came from a coverage set that was almost entirely one base Mii at rotation 4 and scale 4 (655 of 659 rotation 1-7 cases), so they cannot show the model generalises. The per-style correction was fitted to that set and is unvalidated.
+
+A stratified set (480 cases: every eye style 0-59, rotations 0-7, scales 0-7, yPosition spread, eight base Miis from the corpus) gives a different picture.
+
+Measured with an eye-colour twin, not the pupil tracker. Each case is rendered twice, once as-is and once with only `eyes.colour` changed. The eyes are the pixels that differ, and each eye's centroid is compared with the model. 387 of 480 cases measure (the rest are listed below):
+- Left and right eyes agree: median gap 0.2 px.
+- Residual (measured minus model): median absolute 8.9 px, p90 20.6 px, signed median -7.2 px. The model sits about 7 px low.
+- 249 of 387 over 6 px.
+- The signed bias is negative across rotations (-3 to -12 px) and scales (-4.5 to -12.3 px). The spread is wider than a single offset explains.
+
+The pupil tracker is not used for these figures. A window centred on the model rejects the cases the model gets wrong, and an unconstrained search picks up brows, hair and mouth (median 13.4 px, p90 54 px). The earlier tracker results are withdrawn for the same reason.
+
+Unmeasured: 93 of 480 cases. 56 of these are styles 13, 14, 21, 23, 26, 34 and 47 (eight cases each), which show no change under an eye-colour twin, so the method cannot see them. The other 37 have too few eye pixels in the difference mask. The method is therefore blind to these styles, not wrong about them.
+
+Open: the model is about 7 px low on average, and the spread (p90 about 21 px) is not explained by a constant. The missing term has not been identified. Next: fit the signed residual against style, yPosition, rotation and scale on the stratified set.
