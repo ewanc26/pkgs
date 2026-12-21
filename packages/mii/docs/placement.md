@@ -317,6 +317,8 @@ Held-out check of the wired eyebrow intercept (194 cases, 38 designs, leave-one-
 
 Reference-renderer lead (behaviour only): the eyebrow rotation the renderer uses is the Mii rotation field minus a per-style offset, taken mod 32 steps. Tested on the same 194 cases (38 designs, leave-one-design-out): using the raw rotation gives median 9.5 px and p90 23.8 px; using rotation minus the style offset gives 9.5 and 25.1 px; the wrapped version gives 12.7 and 26.1 px. No gain, so the style offset is not the source of the brow spread on this set. A sine/cosine model of the rotation (raw or style-corrected angle), which is the geometric form, also gives no gain: median 10.2 to 10.3 px, p90 24.3 to 24.8 px, against 9.5 and 23.8 px for the linear term. The rotation form is not the limit; the brow spread is not explained by rotation or style on this set.
 
+Brow scale (reference source: the brow is scaled and rotated about its origin, so scale should modify the rotation effect). Held out by design, 194 cases: linear term 9.5 / 23.8 px; adding brow scale and its interaction with rotation gives 8.2 / 22.5 px (median / p90). The gain is small and rests on 38 designs. Brow yScale is 3 in 182 of 194 cases, so its effect cannot be tested on this set. Not wired into featureOriginY; needs a larger set with yScale variation before it is adopted.
+
 A per-style offset alone helps the tail a little and the median very little. Even with it, the held-out p90 is about 14 px, so the eye model is not adequate. The within-style spread (sd about 8 px) is the larger part of the error, and its cause is not identified. A per-style table should not be wired into `featureOriginY` on this evidence.
 
 ## Mouth: colour twin does not isolate most styles
