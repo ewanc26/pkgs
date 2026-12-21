@@ -315,6 +315,8 @@ Eyebrows, extended set (240 cases, brow rotation spread across 0-11, 194 measure
 
 Held-out check of the wired eyebrow intercept (194 cases, 38 designs, leave-one-design-out): the current term gives median 9.3 px and p90 24.1 px. A linear refit on this set gives 9.5 and 23.8 px, and per-rotation medians give 10.7 and 24.4 px. Refitting the intercept does not generalise, so the wired term is kept. The remaining error is design-to-design spread, not the rotation 0 and 1 offset.
 
+Reference-renderer lead (behaviour only): the eyebrow rotation the renderer uses is the Mii rotation field minus a per-style offset, taken mod 32 steps. Tested on the same 194 cases (38 designs, leave-one-design-out): using the raw rotation gives median 9.5 px and p90 23.8 px; using rotation minus the style offset gives 9.5 and 25.1 px; the wrapped version gives 12.7 and 26.1 px. No gain, so the style offset is not the source of the brow spread on this set.
+
 A per-style offset alone helps the tail a little and the median very little. Even with it, the held-out p90 is about 14 px, so the eye model is not adequate. The within-style spread (sd about 8 px) is the larger part of the error, and its cause is not identified. A per-style table should not be wired into `featureOriginY` on this evidence.
 
 ## Mouth: colour twin does not isolate most styles
