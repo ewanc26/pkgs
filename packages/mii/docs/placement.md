@@ -274,4 +274,10 @@ Split-half check of a per-style offset (fit on one half, test on the other):
 - Fit A, test B: median 6.7 px raw, 6.5 px with the offset; p90 15.7 px raw, 13.3 px with it.
 - Fit B, test A: median 8.1 px raw, 7.2 px with it; p90 17.7 px raw, 14.9 px with it.
 
-A per-style offset helps the tail a little and the median very little. Even with it, the held-out p90 is about 14 px, so the eye model is not adequate. The within-style spread (sd about 8 px) is the larger part of the error, and its cause is not identified. A per-style table should not be wired into `featureOriginY` on this evidence.
+Faceline (`face.shape`) is a candidate term the model does not use. Grouping by faceline cuts the within-group spread from 10.1 px to 6.8 px, and the group means run from about -20 px to +9 px. Split-half (random case split, not split by base Mii):
+- Faceline offset alone: median 4.3-4.5 px, p90 11.9-12.3 px (raw constant: median 7.1-8.1 px, p90 15.9-17.9 px).
+- Faceline and eye-style offsets together: median 3.5-3.9 px, p90 9.6-10.8 px.
+
+This is the largest effect found so far, but the split shares base Miis across halves, so it is not yet a clean test. It needs a split by base Mii before any term is wired into `featureOriginY`.
+
+A per-style offset alone helps the tail a little and the median very little. Even with it, the held-out p90 is about 14 px, so the eye model is not adequate. The within-style spread (sd about 8 px) is the larger part of the error, and its cause is not identified. A per-style table should not be wired into `featureOriginY` on this evidence.
