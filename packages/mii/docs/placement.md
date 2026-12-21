@@ -321,6 +321,23 @@ Brow scale (reference source: the brow is scaled and rotated about its origin, s
 
 Larger brow batch (29 designs, rotations 0-11, yScale 0/3/6; 956 measured cases after dropping 124 with too few brow pixels in the window; left and right averaged). yScale does move the brow: about 3 px per 3 steps at rotation 4. Held out by design: the wired term gives median 7.8 px and p90 18.4 px; a linear refit on rotation gives 6.8 and 15.8 px; adding yScale and scale gives 6.6 and 15.2 px. So the gain from yScale and scale is small. After rotation, yScale and scale, about 79% of the residual variance lies between designs. Faceline lookup of the adjusted residual, held out by design, gives median 5.1 and p90 12.4 px (constant 6.3 and 15.0 px). The per-faceline group means range from about +4.5 px (shape 0) to -10.8 px (shape 7), but most groups hold 1 to 3 designs. This conflicts with the earlier 591-case brow result, where faceline did not beat a constant. Not wired. Needs the 591-case set rechecked with the same lookup before any decision.
 
+## Full brow position grid (fixed base Mii)
+
+Grid: eyebrow style 0-23 x rotation 0-11 x scale 0-8 x yScale 0-6 x yPosition 3-18, 290,304 cases, each with a colour twin, measured with a window centred on the wired prediction (plus or minus 60 px). 265,434 cases have both sides measured; 24,870 were excluded (too few brow pixels). Left and right agree to a median of about 0.2 px. All cases share one base Mii, so the grid cannot test design-level effects.
+
+Results (residual = measured minus wired model; held out by eyebrow style):
+- Wired term: median 8.8 px, p90 21.9 px.
+- Rotation only (linear refit): median 7.1, p90 17.5.
+- Rotation, yPosition, scale and yScale (linear): median 6.5, p90 16.3.
+- Full linear with rotation, scale and yScale interactions: median 4.3, p90 13.5.
+- Constant residual: median 15.9, p90 38.4.
+
+Position bias: the signed median residual falls with yPosition, from +13.8 px at 3 to +2.3 px at 18 (about +11 px at 7-9, +3 px at 15-18). Fitted per-yPosition shifts are +19.9 (3), +9.5 (4), +3.7 (5), +2.2 (6), +1.2 (7), 0 (8), then -1 to -5 (9-18). The wired model is fitted on yPosition 7-15, so the low end is an extrapolation and is wrong. With the per-yPosition shift and a linear rotation term, held out by style: median 6.9, p90 17.4.
+
+Visual check (style 5, scale 4, yScale 3, sampled over yPosition 3/10/18 and rotation 0/6/11, sheet in yb/sheets/yp_rot_sheet.png): at yPosition 10 and 18 the predicted and measured lines sit within a few pixels of the brow. At yPosition 3 the brows sit on the hairline, and at rotation 6 no brow appears in the measurement window, so those measurements are not reliable.
+
+Conclusion: the wired position model is biased at low yPosition and misses rotation, scale and yScale interactions. Even the best held-out fit is about 4 px median and 13 px p90 on one base design, so the design-level spread found earlier still dominates. Nothing is wired in; the next step is a larger set across designs, with the low yPosition range treated separately.
+
 A per-style offset alone helps the tail a little and the median very little. Even with it, the held-out p90 is about 14 px, so the eye model is not adequate. The within-style spread (sd about 8 px) is the larger part of the error, and its cause is not identified. A per-style table should not be wired into `featureOriginY` on this evidence.
 
 ## Mouth: colour twin does not isolate most styles
