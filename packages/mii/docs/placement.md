@@ -147,3 +147,17 @@ Second Mii (picked entry 4):
 - Style 2, scale 2 read -22.8 px, but the frame shows the eyes inside glasses at about the model row. Tracker error; not used.
 
 Still unmeasured: scales 3 and 5 for the second Mii, and any other Mii with glasses or a different eye shape.
+
+## Eye scale, second and third Miis
+
+Same tracker and setup as above (yPosition 12, yScale 3). Residual is measured minus the model row, no style argument.
+
+Second Mii (picked entry 4):
+- Style 2: scale 3 +0.7 px, scale 5 +1.2 px. Matches the base Mii's about-1 px result.
+- Style 12: scale 3 +5.9 px, scale 5 +7.2 px. Matches the base Mii's style-12 trend.
+
+Third Mii (picked entry 9):
+- Style 2: scale 0 +3.1, scale 2 +5.9, scale 4 +8.8 px. The residual grows with scale. The frames agree by eye (pupils about 272 at scale 0, about 280 at scale 4).
+- Style 12: scale 0 +5.3, scale 2 +9.9, scale 4 +14.2 px.
+
+So the scale dependence is not just a function of style: the same style 2 is flat on the base and second Miis and grows with scale on the third. Some other field of the Mii, which this sweep did not vary, changes how the eye's drawn pupil moves with scale. No model is established yet. Next step: vary the face and body fields on the third Mii to find which one drives it.
