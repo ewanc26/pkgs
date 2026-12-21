@@ -194,3 +194,12 @@ Limits: one style (style 2), one yScale (3), xSpacing 2 and colour 0 throughout.
 `src/render/eye-rotation.ts` holds the fitted term. `featureOriginY(part, yPosition, eye?)` adds it to the eye row when `eye = { scale, rotation }` is passed. Brows and mouths are unaffected, and the style is not part of the term. Tests pin the zero at rotation 4, the two measured grid points at scale 4, and the mouth staying put. `pnpm test` in packages/mii passes 77/77.
 
 No production code calls `featureOriginY` yet, so this changes no rendered output so far. Limits as above: one style, one yScale, one fit Mii, and style effects still unmodelled.
+
+## Eyebrows and mouth: provisional (not fitted, not wired in)
+
+Third Mii (picked entry 9). Residual is measured minus the calibrated model row. Trackers: brows are brown bars inside a face box x 215-300, y 205-275, with a pair matched within 30 px of the model; mouth is the dark or red pixels in a band from the model row minus 12 to plus 40.
+
+- Mouth: residual +1.7 to +3.1 px across scales 0-6 and yScale 0-6. It rises about 0.3 px per yScale step and is roughly flat in scale. The mouth model is probably about 2 px low, not 15 px. An earlier visual reading of about +11 px was too high.
+- Eyebrows: only some rotation and scale points give a reading. Between rotations 2 and 7 the residual falls about 2.7 px per rotation step, and it depends on scale at the lower rotations (for example, +9.1 px at scale 0 and rotation 2, +10.5 at scale 2 and rotation 3). The current brow model is only roughly right near rotation 5. Rotations 0, 1 and 8-11 have no reading, so there is no fit yet.
+
+Not validated visually beyond the mouth sheet, and no model is wired in for either part.
