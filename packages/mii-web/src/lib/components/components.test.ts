@@ -133,7 +133,7 @@ describe('Placeholder', () => {
 	it('says plainly that it is a sketch, and shows a mole only when enabled', () => {
 		const mii = defaultMii('wiiu');
 		const el = render(Placeholder, { mii });
-		expect(el.querySelector('figcaption')?.textContent).toContain('Placeholder sketch');
+		expect(el.querySelector('figcaption')?.textContent).toContain('Simplified preview');
 		expect(el.querySelector('svg')?.getAttribute('role')).toBe('img');
 		const without = el.querySelectorAll('circle').length;
 		const withMole = render(Placeholder, { mii: { ...mii, mole: { ...mii.mole, enabled: true } } });
