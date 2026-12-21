@@ -176,3 +176,15 @@ Grid of residuals (rotation : residual px):
 - scale 6: 0:37.2  1:29.5  2:20.8  3:11.1  4:1.2  5:-5.6  6:-11.8  7:-16.2
 
 At rotation 4 the residual is within about 1 px at every scale. The calibrated eye row was therefore fitted on rotation-4 eyes, and it is only correct for them. The per-style offsets seen earlier were the same effect: style fixes the eye art and its default rotation. Next step: a model with rotation and scale together, fitted to this grid and checked on other Miis.
+
+## Eye rotation and scale model (fitted, then validated)
+
+Residual (px, measured minus the model row) for style 2 eyes, as a function of rotation and scale. With d = rotation - 4:
+
+residual = 0.2067 + 0.4161·s - 2.8184·d - 0.7948·s·d + 0.0312·d² + 0.0519·s·d²
+
+Fitted on the third Mii's 31-point grid (rotations 0-7, scales 0-6): RMS 0.81 px, max 1.59 px.
+
+Validation on two other Miis (base, picked entry 0; second, picked entry 4), rotations 2 and 6, scales 1, 3 and 5, not in the fit: 10 of 12 readings usable, RMS error 1.5 px, errors from -2.9 to +1.4 px. Two readings failed the tracker (base, rotation 6, scales 3 and 5).
+
+Limits: one style (style 2), one yScale (3), xSpacing 2 and colour 0 throughout. The model covers the eye's vertical offset only, not the horizontal position or the brows and mouth. The model is not yet wired into `featureOriginY`.
