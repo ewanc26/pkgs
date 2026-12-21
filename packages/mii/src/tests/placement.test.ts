@@ -13,11 +13,12 @@ test('featureScale: 0.5 + 0.2 per step for eyes and mouths, half that for eyebro
 	close(featureScale('eyebrows', 3), 0.55, 1e-9);
 });
 
-test('featureOriginY: about 8.6 frame pixels per yPosition step, with the measured offsets', () => {
-	// Values read from renders (frame is 512 pixels wide): mouth 13 -> 346.1, eyes 13 -> 259.0, eyebrows 10 -> 217.5.
+test('featureOriginY: about 8.6 frame pixels per yPosition step, calibrated to the displayed render', () => {
+	// Displayed-frame values: mouth 13 -> 346.1 (mask-frame value, not yet re-measured), eyes 13 -> 277.9 (+19 px),
+	// eyebrows 10 -> 237.5 (+20 px median). See docs/placement.md.
 	close(featureOriginY('mouth', 13), 346.1, 1);
-	close(featureOriginY('eyes', 13), 259.0, 1);
-	close(featureOriginY('eyebrows', 10), 217.5, 1);
+	close(featureOriginY('eyes', 13), 277.9, 1);
+	close(featureOriginY('eyebrows', 10), 237.5, 1);
 	for (const part of ['eyes', 'eyebrows', 'mouth'] as const) {
 		const step = featureOriginY(part, 11) - featureOriginY(part, 10);
 		assert.ok(step > 8.5 && step < 8.7, `${part}: ${step}`);

@@ -89,3 +89,17 @@ can't lower it, but a big blob would inflate it, so treat it as a sanity check a
 
 Before the correction, eyes were 21 of 50 and eyebrows 26 of 50. Drawing a face from these is therefore
 approximate for about a third of the corpus.
+
+## Displayed-frame calibration (this change)
+
+The mask renders used for the fits above are not the displayed frame. Against displayed renders:
+
+- Eyes: a controlled sweep of one Mii at yPosition 12-18 gives a steady offset of +19 to +20 px below the model, with a slope of 8.4 px per step against the model's 8.6. `at0` moves from 146.92 to 165.92.
+- Eyebrows: the displayed-frame median offset is +20 px (normal-frame template fit, 13-26 rows, spread about 14 px, so this is the weaker of the two). `at0` moves from 131.39 to 151.39.
+- Mouth: not re-measured. Its constant is unchanged (233.67). One displayed Mii (yPosition 13) sits about 16 px below the mouth row, so this is a known gap.
+
+Checks: `pnpm test` in packages/mii passes 76/76, and the package build (tsc) passes. Visual check on two matched Miis: eye rows sit on the eyes, brow rows are close, and the mouth row is still off on one of them.
+
+The horizontal spacing is unchanged. Its residuals against the mask frame are about 1 px.
+
+Not yet done: a controlled measurement of brows and the mouth in the displayed frame, and a recheck of the precision numbers above against displayed renders.

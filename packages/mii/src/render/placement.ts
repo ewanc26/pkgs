@@ -31,8 +31,10 @@ export function featureScale(part: PlacedPart, scale: number): number {
 }
 
 const ORIGIN_Y: Record<PlacedPart, { at0: number; perStep: number }> = {
-	eyes: { at0: 146.92, perStep: 8.618 },
-	eyebrows: { at0: 131.39, perStep: 8.612 },
+	// eyes: displayed-frame offset of +19 px (controlled yPosition 12-18 sweep, slope 8.4 px/step).
+	// eyebrows: displayed-frame median offset of +20 px (normal-frame template fit; wider spread).
+	eyes: { at0: 165.92, perStep: 8.618 },
+	eyebrows: { at0: 151.39, perStep: 8.612 },
 	mouth: { at0: 233.67, perStep: 8.646 }
 };
 
