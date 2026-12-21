@@ -161,3 +161,18 @@ Third Mii (picked entry 9):
 - Style 12: scale 0 +5.3, scale 2 +9.9, scale 4 +14.2 px.
 
 So the scale dependence is not just a function of style: the same style 2 is flat on the base and second Miis and grows with scale on the third. Some other field of the Mii, which this sweep did not vary, changes how the eye's drawn pupil moves with scale. No model is established yet. Next step: vary the face and body fields on the third Mii to find which one drives it.
+
+## Driver of the eye scale drift: eye rotation
+
+Third Mii (picked entry 9), style 2 with yScale 3 and xSpacing 2, colour 0, yPosition 12. Residual is measured minus the model row.
+
+- Swapping any face, hair, eyebrow, nose, mouth, body, facial-hair, glasses, mole, colour or birthday group from the base Mii changes the drift by less than 0.1 px. Swapping the eye's yScale, xSpacing or colour changes nothing.
+- Eye rotation is the driver. Rotation 4 gives drift of about 0.9 px (the base Mii's rotation). Other rotations give drift of up to 14 px per scale step.
+
+Grid of residuals (rotation : residual px):
+- scale 0: 1:8.9  2:6.1  3:3.1  4:0.2  5:-2.7  6:-5.5  7:-7.9 (rotation 0 fails the tracker)
+- scale 2: 0:20.0  1:16.0  2:11.3  3:5.9  4:0.3  5:-3.9  6:-7.8  7:-10.4
+- scale 4: 0:28.6  1:22.8  2:16.1  3:8.8  4:1.1  5:-4.5  6:-9.2  7:-12.7
+- scale 6: 0:37.2  1:29.5  2:20.8  3:11.1  4:1.2  5:-5.6  6:-11.8  7:-16.2
+
+At rotation 4 the residual is within about 1 px at every scale. The calibrated eye row was therefore fitted on rotation-4 eyes, and it is only correct for them. The per-style offsets seen earlier were the same effect: style fixes the eye art and its default rotation. Next step: a model with rotation and scale together, fitted to this grid and checked on other Miis.
