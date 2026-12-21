@@ -1,3 +1,4 @@
+import { EYE_STYLE_CORRECTION } from '../data/eye-style-correction.js';
 import { eyeRotationOffset } from './eye-rotation.js';
 /**
  * Where feature textures land in a frontal render of the face.
@@ -44,9 +45,11 @@ const ORIGIN_Y: Record<PlacedPart, { at0: number; perStep: number }> = {
  * The frame y of a feature texture's own centre for a given `yPosition`. Fitted on
  * yPosition 7-15; values outside that range are extrapolated along the same line.
  */
-export function featureOriginY(part: PlacedPart, yPosition: number, eye?: { scale: number; rotation: number }): number {
+export function featureOriginY(part: PlacedPart, yPosition: number, eye?: { scale: number; rotation: number; style?: number }): number {
 	const line = ORIGIN_Y[part];
-	const correction = part === 'eyes' && eye ? eyeRotationOffset(eye.scale, eye.rotation) : 0;
+	const correction = part === 'eyes' && eye
+		? eyeRotationOffset(eye.scale, eye.rotation) + (eye.style !== undefined ? (EYE_STYLE_CORRECTION[eye.style] ?? 0) : 0)
+		: 0;
 	return line.at0 + line.perStep * yPosition + correction;
 }
 

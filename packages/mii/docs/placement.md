@@ -214,3 +214,13 @@ Eye residual (measured minus `featureOriginY('eyes', yPos, { scale, rotation })`
 - 110 cases over 6 px. Those cluster in eye styles 2, 8, 16, 24, 28, 48 and 52, so style is the main missing factor, as the earlier per-style results suggested.
 
 The model holds for most of the field space but not for a set of eye styles, and the tracker misses about one case in five. Next: a per-style correction measured at a reference rotation, or a larger style sample.
+
+## Per-style eye correction, wired in
+
+`src/data/eye-style-correction.ts` holds a median correction per eye style, from the coverage set, for the 15 styles with at least five tracked cases. `featureOriginY(part, yPos, { scale, rotation, style })` adds it to eyes; unlisted styles get 0.
+
+- Held-out check (fit on half the cases, tested on the other half): median error 0.9 px -> 0.0 px, p90 8.1 px -> 6.7 px. The halves share one base Mii in their sweeps, so this is optimistic.
+- In-sample on all 804 tracked cases: median 0.0 px, p90 6.0 px, max 57 px.
+- The remaining error is in the tail: styles 8, 4, 40, 44 and 24 have large per-style medians, and tracker failures leave about one case in five unmeasured.
+
+Tests: `pnpm test` in packages/mii passes 78/78.

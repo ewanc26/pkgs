@@ -51,3 +51,10 @@ test('featureOriginSpacing reproduces the controlled eyebrow series to a pixel',
 	close(featureOriginSpacing(0, 0.65, 144) - offset, 45.0, 1.5);
 	close(featureOriginSpacing(12, 0.65, 144) - offset, 130.5, 1.5);
 });
+
+test('featureOriginY: per-style eye correction applies only when a style is given', () => {
+	const base = featureOriginY('eyes', 12, { scale: 4, rotation: 4 });
+	close(featureOriginY('eyes', 12, { scale: 4, rotation: 4, style: 8 }) - base, 8.6, 1e-9);
+	close(featureOriginY('eyes', 12, { scale: 4, rotation: 4, style: 999 }) - base, 0, 1e-9);
+	close(featureOriginY('eyes', 12, { scale: 4, rotation: 4 }) - base, 0, 1e-9);
+});
