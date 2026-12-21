@@ -57,6 +57,7 @@
 				role="radio"
 				aria-checked={value === cell.id}
 				aria-label={`${label} ${cell.id}${allowed ? '' : ' (not available in this format)'}`}
+				title={allowed ? `${label} ${cell.id}` : `${label} ${cell.id}: not available in this format`}
 				disabled={!allowed}
 				tabindex={value === cell.id || (!cells.some((c) => c.id === value) && i === 0) ? 0 : -1}
 				class:on={value === cell.id}
@@ -65,6 +66,7 @@
 			>
 		{/each}
 	</div>
+	<small>Numbers are style IDs. Previews need a face library from your own console.</small>
 	{#if !grid.editorOrder}
 		<small>Shown in numeric order: the Wii's in-game order isn't documented.</small>
 	{/if}
