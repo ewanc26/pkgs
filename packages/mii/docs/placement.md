@@ -280,4 +280,8 @@ Faceline (`face.shape`) is a candidate term the model does not use. Grouping by 
 
 This is the largest effect found so far, but the split shares base Miis across halves, so it is not yet a clean test. It needs a split by base Mii before any term is wired into `featureOriginY`.
 
+Reference: a per-style eye rotation group in the public Mii Creator app. Its UI adds the change in a per-eye-style group value to the eye rotation when the style changes, so the apparent eye angle stays the same across styles. The app is unlicensed, so only the numeric table was read and nothing was copied. Across 53 styles, that group correlates with our per-style residual means at 0.70: group -1 styles average -12.9 px, group 0 styles average -4.1 px.
+
+Test: shift each case's rotation by the group value (sign -1, one sign tested) before the rotation term. Median absolute residual 8.9 to 7.2 px, p90 20.6 to 17.7 px, signed median -7.2 to -4.4 px. A partial improvement only, not wired into `featureOriginY`. The group table is external and was not fitted to our data, but only one sign was tried, so this needs a held-out check.
+
 A per-style offset alone helps the tail a little and the median very little. Even with it, the held-out p90 is about 14 px, so the eye model is not adequate. The within-style spread (sd about 8 px) is the larger part of the error, and its cause is not identified. A per-style table should not be wired into `featureOriginY` on this evidence.
