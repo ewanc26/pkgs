@@ -343,3 +343,16 @@ A per-style offset alone helps the tail a little and the median very little. Eve
 ## Mouth: colour twin does not isolate most styles
 
 A mouth-colour twin was tried on 30 random mouth styles from the corpus designs. Only 10 of 30 produced a difference mask of 50 px or more, and the median was 0 px. The colour setting does not change the render for most mouth styles, so this method cannot measure the mouth across styles. The mouth is therefore still unmeasured apart from the earlier tracker results, which are not trusted. A different isolation method is needed before the mouth can be modelled.
+
+## Brow faceline recheck on a design set (165 designs)
+
+Rebuilt because the 591-case set and the 29-design batch are no longer on disk. Every corpus design (166 `.ffsd` files, leak folders excluded; 165 usable after the measurement dropped one) was rendered at brow rotations 0, 1 and 2 with its own other fields. Brow centre from colour-twin differencing, left and right averaged (L-R disagreement median 0.2 px, p90 0.6 px). 495 measured cases.
+
+Held out by design (5 folds, split by design):
+- Wired term: median 8.75 px, p90 16.62 px.
+- Constant offset on the wired residual: median 7.10 px, p90 15.59 px.
+- Faceline lookup on the wired residual (mean residual per `face.shape`): median 4.18 px, p90 9.38 px.
+
+This reverses the 194-case result (line 304), which was on one base Mii and was not design-held-out. It also agrees with the 29-design batch (line 322). The faceline lookup is the first brow term that beats a constant on held-out designs.
+
+Caveats: shapes 8, 10 and 11 cover only 3, 4 and 2 designs, so their means are noisy. The lookup is not wired into `featureOriginY`. Before wiring, check it on a fresh design set and decide how to handle the thin shapes (pooling or shrinkage).
