@@ -1,4 +1,7 @@
 <script lang="ts">
+	// Month names are plain English; the codec stores 1-12, with 0 for not set.
+	const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+	const DAYS = Array.from({ length: 31 }, (_, i) => i + 1);
 	import { resolve } from '$app/paths';
 	import { onMount } from 'svelte';
 	import type { Client } from '@atproto/lex';
@@ -222,7 +225,7 @@
 </script>
 
 <svelte:head>
-	<title>Editor — mii</title>
+	<title>Editor — @mii</title>
 </svelte:head>
 
 <main>
@@ -300,19 +303,25 @@
 
 				<fieldset id="sec-basics">
 				<legend>Basics</legend>
-				<label class="text">Name <input maxlength="10" value={mii.name} oninput={(e) => change('name', e.currentTarget.value)} /></label>
-				<label class="text">Creator <input maxlength="10" value={mii.creatorName} oninput={(e) => change('creatorName', e.currentTarget.value)} /></label>
+				<label class="text">Name <input maxlength="10" value={mii.name} oninput={(e) => change('name', e.currentTarget.value)} /> <span class="count">{mii.name.length}/10</span></label>
+				<label class="text">Creator <input maxlength="10" value={mii.creatorName} oninput={(e) => change('creatorName', e.currentTarget.value)} /> <span class="count">{mii.creatorName.length}/10</span></label>
 				<fieldset class="inline">
 					<legend>Sex</legend>
 					<label><input type="radio" name="sex" checked={mii.sex === 'male'} onchange={() => change('sex', 'male')} /> Male</label>
 					<label><input type="radio" name="sex" checked={mii.sex === 'female'} onchange={() => change('sex', 'female')} /> Female</label>
 				</fieldset>
-				<label class="text">Birth month
-					<input type="number" min="0" max="12" value={mii.birthday.month} oninput={(e) => change('birthday.month', Number(e.currentTarget.value))} />
-				</label>
-				<label class="text">Birth day
-					<input type="number" min="0" max="31" value={mii.birthday.day} oninput={(e) => change('birthday.day', Number(e.currentTarget.value))} />
-				</label>
+					<label class="text">Birth month
+						<select value={String(mii.birthday.month)} onchange={(e) => change('birthday.month', Number(e.currentTarget.value))}>
+							<option value="0">Not set</option>
+							{#each MONTHS as name, i (name)}<option value={String(i + 1)}>{name}</option>{/each}
+						</select>
+					</label>
+					<label class="text">Birth day
+						<select value={String(mii.birthday.day)} onchange={(e) => change('birthday.day', Number(e.currentTarget.value))}>
+							<option value="0">Not set</option>
+							{#each DAYS as d (d)}<option value={String(d)}>{d}</option>{/each}
+						</select>
+					</label>
 				<label><input type="checkbox" checked={mii.favourite} onchange={(e) => change('favourite', e.currentTarget.checked)} /> Favourite</label>
 				{#each BASIC_SLIDERS as s (s.path)}
 					<RangeSlider label={s.label} value={getPath(mii, s.path) as number} min={range(s.path).min} max={range(s.path).max} fallback={range(s.path).default} oninput={(v) => change(s.path, v)} />
@@ -486,7 +495,7 @@
 		color: var(--text-muted);
 	}
 	input:not([type]),
-	input[type='number'] {
+	select {
 		background: var(--surface-2);
 		color: var(--text);
 		border: 1px solid var(--border);
