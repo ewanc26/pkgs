@@ -48,6 +48,13 @@
 	let library = $state<ArchiveSummary | undefined>();
 	// The face library stays in this browser: IndexedDB where there is one, memory otherwise.
 	const libraryStore = typeof indexedDB === 'undefined' ? memoryStore() : indexedDbStore(indexedDB);
+	/** Which way the preview's head faces, in degrees. Only for looking: it isn't part of the Mii. */
+	let yaw = $state(0);
+	const facing = (degrees: number) => ((((Math.round(degrees) + 180) % 360) + 360) % 360) - 180;
+	function dragHead(event: PointerEvent) {
+		const el = event.currentTarget as HTMLElement;
+		if (library && el.hasPointerCapture(event.pointerId)) yaw = facing(yaw + event.movementX * 0.8);
+	}
 	let mii = $state<Mii>(defaultMii('wiiu'));
 	let origin = $state<'editor' | 'file'>('editor');
 	// Which saved record each Mii opened this visit belongs to. Kept apart from the undo steps, so
@@ -308,7 +315,7 @@
 {#snippet picture(of: Mii, view?: string, label?: string)}
 	{#if library}
 		<!-- A style's picture is small, so it can be drawn smaller. -->
-		<MiiHead archive={library.archive} mii={of} {view} {label} sizes={view ? [256, 512] : undefined} />
+		<MiiHead archive={library.archive} mii={of} {view} {label} yaw={view ? 0 : yaw} sizes={view ? [256, 512] : undefined} />
 	{:else}
 		<MiiSketch mii={of} {view} {label} />
 	{/if}
@@ -358,10 +365,24 @@
 	<div class="layout">
 		<aside>
 			<figure class="stage">
-				<div class="portrait">{@render picture(mii, undefined, `${library ? 'Preview' : 'Simplified preview'} of ${mii.name || 'this Mii'}`)}</div>
+				<!-- Dragging is a shortcut for the slider below it. -->
+				<div
+					class="portrait"
+					class:turns={library}
+					role="presentation"
+					onpointerdown={(e) => library && e.currentTarget.setPointerCapture(e.pointerId)}
+					onpointermove={dragHead}
+				>{@render picture(mii, undefined, `${library ? 'Preview' : 'Simplified preview'} of ${mii.name || 'this Mii'}`)}</div>
 				<figcaption>
 					<strong>{mii.name || '(unnamed)'}</strong>
 					<span>{library ? 'Real head, simplified body' : 'Simplified preview'}</span>
+					{#if library}
+						<div class="turn">
+							<label for="turn-head">Turn head</label>
+							<input id="turn-head" type="range" min="-180" max="180" step="5" value={yaw} aria-valuetext={`${yaw} degrees`} oninput={(e) => (yaw = Number(e.currentTarget.value))} />
+							<button type="button" onclick={() => (yaw = 0)} disabled={yaw === 0}>Reset</button>
+						</div>
+					{/if}
 				</figcaption>
 			</figure>
 			<fieldset class="gen">
@@ -593,6 +614,35 @@
 	.portrait {
 		aspect-ratio: 432 / 472;
 		background: linear-gradient(#cfe9f7, #f4fafd);
+	}
+	.turns {
+		cursor: grab;
+		touch-action: pan-y;
+		user-select: none;
+	}
+	.turns:active {
+		cursor: grabbing;
+	}
+	.turn {
+		display: flex;
+		align-items: center;
+		flex-wrap: wrap;
+		gap: 0.25rem 0.6rem;
+		margin-top: 0.4rem;
+	}
+	.turn input {
+		flex: 1 1 5rem;
+		min-width: 0;
+		height: 2rem;
+		accent-color: var(--accent);
+	}
+	.turn button {
+		min-height: 2rem;
+		padding: 0 0.6rem;
+		border: 1px solid var(--border);
+		border-radius: 0.4rem;
+		color: var(--text);
+		cursor: pointer;
 	}
 	.stage figcaption {
 		display: grid;

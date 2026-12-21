@@ -89,6 +89,19 @@ test('face library: load, preview, survive a reload, remove, never uploaded', { 
 		await page.getByRole('radio', { checked: false, disabled: false }).last().click();
 		await page.waitForFunction((was) => document.querySelector('.portrait canvas').toDataURL() !== was, before, { timeout: 30000 });
 
+		// Turning the head, by slider and by dragging, redraws it; it isn't an edit to undo.
+		await sleep(2000);
+		const turn = page.getByLabel('Turn head');
+		const forwards = await pixels();
+		await turn.fill('90');
+		await page.waitForFunction((was) => document.querySelector('.portrait canvas').toDataURL() !== was, forwards, { timeout: 30000 });
+		const box = await page.locator('.portrait').boundingBox();
+		await page.mouse.move(box.x + 50, box.y + 100);
+		await page.mouse.down();
+		await page.mouse.move(box.x + 150, box.y + 100, { steps: 5 });
+		await page.mouse.up();
+		assert.notEqual(await turn.inputValue(), '90');
+
 		if (process.env.MII_E2E_SCREENSHOT) await page.screenshot({ path: process.env.MII_E2E_SCREENSHOT, fullPage: true });
 
 		// It was kept in IndexedDB, so a reload finds it again.
