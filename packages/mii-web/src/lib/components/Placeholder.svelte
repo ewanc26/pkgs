@@ -46,8 +46,9 @@
 		border-radius: 0.75rem;
 	}
 	figcaption {
-		font-size: 0.78rem;
-		color: var(--text-dim);
+		font-size: 0.85rem;
+		line-height: 1.5;
+		color: var(--text-muted);
 		text-align: center;
 		max-width: 18rem;
 	}

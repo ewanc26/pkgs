@@ -494,8 +494,9 @@
 		gap: 0.5rem;
 	}
 	.hint {
-		font-size: 0.78rem;
-		color: var(--text-dim);
+		font-size: 0.85rem;
+		line-height: 1.5;
+		color: var(--text-muted);
 		margin: 0;
 	}
 	.message {
