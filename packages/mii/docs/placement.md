@@ -240,3 +240,12 @@ Rotations 1-7, coverage set, 659 of 703 cases tracked:
 - After the per-style correction (in-sample): median 0.0 px, p90 1.2 px, max 43.8 px, 29 cases over 6 px.
 
 The remaining 31 cases over 6 px are tracker failures or outlier styles, not confirmed model errors. The luminance-threshold attempt to read rotation 0 was worse (median 13.5 px, 37 of 107 read) and is not used.
+
+## Eyebrows and mouth across the coverage set
+
+Residuals are measured minus the current model (eyebrows: `featureOriginY('eyebrows', yPos)`, no rotation term; mouth: `featureOriginY('mouth', yPos)`).
+
+- Eyebrows: only 9 of 1003 cases read, so there are no usable brow statistics. The brow tracker needs a better locator before any brow claim.
+- Mouth: all 1003 read, median 0.9 px, 90th percentile 14.9 px, 280 cases over 6 px. The tail is not trusted: the tracker can match the nose or moustache when the mouth is dark or sits low. The median is consistent with the calibrated mouth row, but the tail is unvalidated.
+
+Rotation 0 (eyes): still unmeasured. Visual reads are too coarse for a per-case correction (earlier reads disagreed by 10 px or more), so rotation 0 stays excluded.
