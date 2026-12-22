@@ -8,6 +8,7 @@
     loadLastFmApi,
     saveListenBrainzToken,
     loadListenBrainzToken,
+    clearListenBrainzToken,
   } from '#lib/core/web-cache.js';
 
   /** A ListenBrainz export is a .zip of per-month .jsonl files. */
@@ -88,10 +89,17 @@
   // Same shape as the Last.fm fetch above; the classes are shared, so the form looks the same.
   let lbShowFetch  = $state(false);
   let lbToken      = $state(loadListenBrainzToken() ?? '');
+  let lbSaved      = $state(loadListenBrainzToken() !== null);
   let lbFetching   = $state(false);
   let lbFetchError = $state<string | null>(null);
   let lbProgress   = $state<{ page: number; fetched: number } | null>(null);
   let lbAbort: AbortController | null = null;
+
+  function handleForgetListenBrainzToken() {
+    clearListenBrainzToken();
+    lbToken = '';
+    lbSaved = false;
+  }
 
   async function handleFetchListenBrainz() {
     if (!lbToken.trim() || lbFetching) return;
@@ -106,6 +114,7 @@
       });
       listenbrainzFiles = [file];
       saveListenBrainzToken(lbToken.trim());
+      lbSaved = true;
       lbShowFetch = false;
     } catch (err: any) {
       if (err?.name !== 'AbortError') {
@@ -292,6 +301,14 @@
                 Fetch listens
               </button>
               <button type="button" class="lastfm-fetch-cancel" onclick={() => (lbShowFetch = false)}>Cancel</button>
+              {#if lbSaved}
+                <button
+                  type="button"
+                  class="lastfm-fetch-cancel"
+                  onclick={handleForgetListenBrainzToken}
+                  title="Remove the saved ListenBrainz token from this browser"
+                >Forget token</button>
+              {/if}
             </div>
           {/if}
           {#if lbFetchError}
