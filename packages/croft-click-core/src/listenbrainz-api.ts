@@ -43,6 +43,8 @@ export interface ListenBrainzFetchResult {
   records: ListenBrainzRecord[];
 }
 
+type Client = ReturnType<typeof createClient>;
+
 function sleep(ms: number, signal?: AbortSignal): Promise<void> {
   return new Promise((resolve, reject) => {
     if (signal?.aborted) return reject(new DOMException('Aborted', 'AbortError'));
@@ -120,11 +122,17 @@ export async function validateListenBrainzToken(
 ): Promise<string> {
   const clean = token.trim();
   if (!clean) throw new Error('ListenBrainz user token is required.');
+  return checkToken(createClient(clean, minIntervalMs), signal);
+}
 
-  const get = createClient(clean, minIntervalMs);
+/** Runs the token check on a client, so callers can share its pacing. */
+async function checkToken(get: Client, signal?: AbortSignal): Promise<string> {
   const { status, body } = await get('/validate-token', signal);
   const data = body as { valid?: boolean; user_name?: string } | null;
 
+  if (status === 429) {
+    throw new Error('ListenBrainz rate limit reached. Wait a few minutes and try again.');
+  }
   if (status === 401 || (status === 200 && data?.valid === false)) {
     throw new Error('ListenBrainz refused the token. Copy it again from https://listenbrainz.org/settings/.');
   }
@@ -149,11 +157,8 @@ export async function fetchListenBrainzListens(
   const clean = token.trim();
   if (!clean) throw new Error('ListenBrainz user token is required.');
 
-  const username = await validateListenBrainzToken(clean, {
-    signal,
-    minIntervalMs,
-  });
   const get = createClient(clean, minIntervalMs);
+  const username = await checkToken(get, signal);
 
   const records: ListenBrainzRecord[] = [];
   const seen = new Set<string>();
@@ -170,10 +175,16 @@ export async function fetchListenBrainzListens(
     if (status === 429) throw new Error('ListenBrainz rate limit reached. Wait a few minutes and try again.');
     if (status !== 200) throw new Error(`ListenBrainz API request failed (HTTP ${status}).`);
 
+    // Anything but a `{ payload: { listens: [...] } }` body (a proxy's HTML page, say) is an error,
+    // not an empty history that would end paging early.
+    const rawListens = (body as { payload?: { listens?: unknown } } | null)?.payload?.listens;
+    if (!Array.isArray(rawListens)) {
+      throw new Error(`ListenBrainz returned an unexpected response (HTTP ${status}). Import stopped so no history is silently dropped.`);
+    }
     // The existing export parser already understands the API's `{ payload: { listens } }` shape.
     const pageRecords = parseListenBrainzJsonContent(JSON.stringify(body));
     // Judge the last page by the raw count: a malformed listen on a full page must not end paging early.
-    const rawCount = (body as { payload?: { listens?: unknown[] } } | null)?.payload?.listens?.length ?? 0;
+    const rawCount = rawListens.length;
     page++;
 
     let added = 0;
@@ -195,8 +206,11 @@ export async function fetchListenBrainzListens(
     if (oldest === undefined) {
       throw new Error('ListenBrainz returned a full page with no readable listens. Import stopped so no history is silently dropped.');
     }
-    // No progress: stop rather than loop on the same page forever.
-    if (added === 0 || (previousOldest !== undefined && oldest >= previousOldest)) break;
+    // No progress on a full page: every listen here was already seen. Stopping quietly would drop
+    // everything older, so fail instead.
+    if (added === 0 || (previousOldest !== undefined && oldest >= previousOldest)) {
+      throw new Error('ListenBrainz returned a full page with no new listens, so paging cannot continue. Import stopped so no history is silently dropped.');
+    }
 
     previousOldest = oldest;
     maxTs = oldest + 1;
