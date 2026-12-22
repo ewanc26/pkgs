@@ -1,6 +1,6 @@
 <script lang="ts">
 	/**
-	 * Palette indices valid for the format. With `swatches`, each shows an approximate colour
+	 * Palette indices valid for the format. With `swatches`, each shows its colour
 	 * and its name; without, or past the end of them, it shows the index.
 	 */
 	import type { Swatch } from '../preview/palette.ts';

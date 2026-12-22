@@ -12,8 +12,8 @@ SvelteKit editor for Wii and Wii U era Miis, built on [`@ewanc26/mii`](../mii). 
   (arrow keys, labelled radios). The Wii's in-game order isn't documented, so Wii grids are
   numeric.
 - Sliders with each field's true range and a reset to its documented default.
-- Colour swatches limited to each format's valid palette indices. The colours are approximate,
-  matched by eye (`src/lib/preview/palette.ts`).
+- Colour swatches limited to each format's valid palette indices. The colours are
+  `@ewanc26/mii`'s palettes, measured from a local reference renderer.
 - A simplified drawing of the Mii being made (`MiiSketch.svelte`), used for the portrait and for
   the style pickers. Its shapes are rough versions of the real parts.
 - Undo, and a randomiser that keeps the Mii's name, creator, birthday and sex.
