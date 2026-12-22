@@ -55,8 +55,8 @@
     "typescript": "^5.9.3"
   },
   "dependencies": {
-    "@atproto/lex": "^0.3.0",
+    "@atproto/lex": "^0.8.0",
     "@ewanc26/tid": "workspace:*",
-    "@bsky/sdk": "1.0.0"
+    "@bsky/sdk": "^2.0.0"
   }
 }

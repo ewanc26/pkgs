@@ -73,9 +73,9 @@
   },
   "dependencies": {
     "@atproto/common-web": "^0.4.12",
-    "@atproto/lex": "^0.3.0",
+    "@atproto/lex": "^0.8.0",
     "@atproto/oauth-client-node": "^0.3.16",
-    "@bsky/sdk": "latest",
+    "@bsky/sdk": "^2.0.0",
     "@ewanc26/croft-click-core": "workspace:*",
     "@ewanc26/self-update": "workspace:^",
     "@ewanc26/tid": "workspace:*",
