@@ -379,22 +379,27 @@
 					onpointermove={dragHead}
 				>{@render picture(mii, undefined, `${library ? 'Preview' : 'Simplified preview'} of ${mii.name || 'this Mii'}`)}</div>
 				<figcaption>
-					<strong>{mii.name || '(unnamed)'}</strong>
-					<span>{library ? 'Real head, simplified body' : 'Simplified preview'}</span>
+					<div class="who">
+						<strong>{mii.name || '(unnamed)'}</strong>
+						<span>{library ? 'Real head, simplified body' : 'Simplified preview'}</span>
+					</div>
+					<div class="views" role="radiogroup" aria-label="Show">
+						<label class:on={!wholeBody}><input type="radio" name="view" checked={!wholeBody} onchange={() => (wholeBody = false)} /> Head</label>
+						<label class:on={wholeBody}><input type="radio" name="view" checked={wholeBody} onchange={() => (wholeBody = true)} /> Whole body</label>
+					</div>
 					{#if library}
-						<div class="turn">
-							<label for="turn-head">Turn head</label>
-							<input id="turn-head" type="range" min="-180" max="180" step="5" value={yaw} aria-valuetext={`${yaw} degrees`} oninput={(e) => (yaw = Number(e.currentTarget.value))} />
-							<button type="button" onclick={() => (yaw = 0)} disabled={yaw === 0}>Reset</button>
-						</div>
-						<div class="turn">
+						<div class="look">
 							<label for="expression">Expression</label>
 							<select id="expression" bind:value={expression}>
 								{#each EXPRESSIONS as look, i (i)}<option value={i}>{look.name}</option>{/each}
 							</select>
 						</div>
+						<div class="look turn">
+							<label for="turn-head">Turn head</label>
+							<input id="turn-head" type="range" min="-180" max="180" step="5" value={yaw} aria-valuetext={`${yaw} degrees`} oninput={(e) => (yaw = Number(e.currentTarget.value))} />
+							<button type="button" onclick={() => (yaw = 0)} disabled={yaw === 0} aria-label="Face forward">Reset</button>
+						</div>
 					{/if}
-					<label class="whole"><input type="checkbox" bind:checked={wholeBody} /> Whole body</label>
 				</figcaption>
 			</figure>
 			<fieldset class="gen">
@@ -606,7 +611,7 @@
 	}
 	.layout {
 		display: grid;
-		grid-template-columns: 19rem minmax(0, 1fr);
+		grid-template-columns: clamp(19rem, 32vw, 27rem) minmax(0, 1fr);
 		gap: 1rem;
 		align-items: start;
 	}
@@ -625,6 +630,9 @@
 	}
 	.portrait {
 		aspect-ratio: 432 / 472;
+		/* Short windows keep the whole preview column, controls included, in view. */
+		max-height: calc(100dvh - var(--below-header, 5rem) - 16.5rem);
+		width: 100%;
 		background: linear-gradient(#cfe9f7, #f4fafd);
 	}
 	.turns {
@@ -635,20 +643,75 @@
 	.turns:active {
 		cursor: grabbing;
 	}
-	.turn {
-		display: flex;
-		align-items: center;
-		flex-wrap: wrap;
-		gap: 0.25rem 0.6rem;
-		margin-top: 0.4rem;
+	.stage figcaption {
+		display: grid;
+		gap: 0.6rem;
+		padding: 0.75rem 0.9rem 0.9rem;
+		font-size: 0.8rem;
+		color: var(--text-muted);
 	}
-	.turn input {
-		flex: 1 1 5rem;
+	.who {
+		display: flex;
+		align-items: baseline;
+		justify-content: space-between;
+		gap: 0.5rem;
+		flex-wrap: wrap;
+	}
+	.stage strong {
+		font-size: 1.1rem;
+		color: var(--text);
+		overflow-wrap: anywhere;
+	}
+	.views {
+		display: grid;
+		grid-template-columns: 1fr 1fr;
+		gap: 0.25rem;
+		padding: 0.2rem;
+		border: 1px solid var(--border);
+		border-radius: 0.6rem;
+		background: var(--bg, transparent);
+	}
+	.views label {
+		position: relative;
+		padding: 0.35rem;
+		text-align: center;
+		border-radius: 0.45rem;
+		cursor: pointer;
+		color: var(--text-muted);
+	}
+	.views label.on {
+		background: var(--surface-2);
+		color: var(--accent-bright);
+	}
+	.views input {
+		position: absolute;
+		inset: 0;
+		opacity: 0;
+		cursor: pointer;
+	}
+	.views label:has(input:focus-visible) {
+		outline: 2px solid var(--accent-bright);
+	}
+	.look {
+		display: grid;
+		grid-template-columns: 5.5rem minmax(0, 1fr);
+		align-items: center;
+		gap: 0.6rem;
+	}
+	.look.turn {
+		grid-template-columns: 5.5rem minmax(0, 1fr) auto;
+	}
+	.look select {
+		min-height: 2.1rem;
+		padding: 0 0.5rem;
+		font-size: 0.85rem;
+	}
+	.look input[type='range'] {
 		min-width: 0;
 		height: 2rem;
 		accent-color: var(--accent);
 	}
-	.turn button {
+	.look button {
 		min-height: 2rem;
 		padding: 0 0.6rem;
 		border: 1px solid var(--border);
@@ -656,16 +719,15 @@
 		color: var(--text);
 		cursor: pointer;
 	}
-	.stage figcaption {
-		display: grid;
-		padding: 0.6rem 0.9rem;
-		font-size: 0.8rem;
-		color: var(--text-muted);
+	.look button:disabled {
+		opacity: 0.45;
+		cursor: default;
 	}
-	.stage strong {
-		font-size: 1.1rem;
-		color: var(--text);
-		overflow-wrap: anywhere;
+	.edit input[type='checkbox'],
+	.edit input[type='radio'] {
+		width: 1.05rem;
+		height: 1.05rem;
+		accent-color: var(--accent);
 	}
 	.gen {
 		display: grid;
@@ -726,7 +788,9 @@
 	.tabs button {
 		flex: 1 0 auto;
 		min-height: 2.9rem;
-		padding: 0 0.85rem;
+		/* Tight enough that every section fits beside the preview on a laptop; narrower screens scroll. */
+		padding: 0 clamp(0.4rem, 0.75vw, 0.85rem);
+		font-size: 0.92rem;
 		color: var(--text-muted);
 		border-bottom: 3px solid transparent;
 		cursor: pointer;
@@ -958,7 +1022,21 @@
 		}
 		.portrait {
 			flex: none;
-			height: 8.5rem;
+			height: 9.5rem;
+		}
+		/* Kept short so the sticky preview leaves room: dragging the picture still turns the head. */
+		.stage figcaption {
+			flex: 1;
+			gap: 0.45rem;
+			padding: 0.6rem;
+		}
+		.look.turn,
+		.who span {
+			display: none;
+		}
+		.look {
+			grid-template-columns: minmax(0, 1fr);
+			gap: 0.2rem;
 		}
 	}
 	@media (max-width: 30rem) {
