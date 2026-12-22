@@ -48,7 +48,22 @@ export const TARGET_CONFIGS: Record<Target, TargetConfig> = {
     supportsVideo: true,
     storyCollection: "so.sprk.story.post",
   },
+  bluesky: {
+    target: "bluesky",
+    maxImageSize: 2_000_000,
+    maxImagesPerPost: 4,
+    collection: "app.bsky.feed.post",
+    supportsGalleries: false,
+    altRequired: false,
+    supportsStories: false,
+    supportsVideo: false,
+    storyCollection: "",
+  },
 };
+
+/** Bluesky lexicon NSIDs */
+export const BLUESKY_POST_COLLECTION = "app.bsky.feed.post" as const;
+export const BLUESKY_EMBED_IMAGES = "app.bsky.embed.images" as const;
 
 /** Spark lexicon NSIDs */
 export const SPARK_POST_COLLECTION = "so.sprk.feed.post" as const;

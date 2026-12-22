@@ -31,6 +31,7 @@ Not imported: Reels. Videos and stories are not supported by Grain.
 
 Grain: `atproto blob:*/* repo:social.grain.photo repo:social.grain.gallery repo:social.grain.gallery.item`
 Spark: `atproto blob:*/* repo:so.sprk.feed.post repo:so.sprk.story.post`
+Bluesky: `atproto blob:*/* repo:app.bsky.feed.post`
 
 ## Privacy
 

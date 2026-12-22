@@ -4,7 +4,7 @@
 
 ## Summary
 
-Jasper processes your Instagram export data **entirely on your local machine**. No data is sent to any third-party server except your chosen Grain account.
+Jasper processes your Instagram export data **entirely on your local machine**. No data is sent to any third-party server except your chosen Grain, Spark or Bluesky account.
 
 ---
 
@@ -14,7 +14,7 @@ Jasper processes your Instagram export data **entirely on your local machine**. 
 
 1. **Reads** your Instagram export ZIP file or directory
 2. **Extracts** photo files and metadata (captions, timestamps)
-3. **Uploads** photos to your Grain account
+3. **Uploads** photos to your Grain, Spark or Bluesky account
 4. **Creates** photo records with your original timestamps
 5. **Logs** tool usage to your repository (if using OAuth)
 

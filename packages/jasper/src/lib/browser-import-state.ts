@@ -195,7 +195,7 @@ export function formatBrowserImportStateSummary(
 
   return [
     `File: ${state.fileName}`,
-    `Target: ${state.target === "spark" ? "Spark" : "Grain"}`,
+    `Target: ${({ grain: "Grain", spark: "Spark", bluesky: "Bluesky" })[state.target]}`,
     state.target === "grain"
       ? state.galleryTitle
         ? `Gallery: ${state.galleryTitle}`

@@ -429,7 +429,7 @@
 	<title>Import — Jasper</title>
 	<meta
 		name="description"
-		content="Import Instagram photos to Grain or Spark from your browser. No data leaves your machine except to your own PDS."
+		content="Import Instagram photos to Grain, Spark or Bluesky from your browser. No data leaves your machine except to your own PDS."
 	/>
 	<meta name="robots" content="noindex" />
 </svelte:head>
@@ -438,7 +438,7 @@
 	<header>
 		<img src={logo} alt="Jasper" width={48} height={48} class="logo-img" />
 		<p class="tagline">
-			Import Instagram posts, stories, and videos to Grain or Spark without giving your data to a
+			Import Instagram posts, stories, and videos to Grain, Spark or Bluesky without giving your data to a
 			middleman
 		</p>
 	</header>

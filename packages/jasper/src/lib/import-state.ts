@@ -265,7 +265,7 @@ export function formatImportStateSummary(state: ImportState): string {
 
   return [
     `Export: ${path.basename(state.exportPath)}`,
-    `Target: ${state.target === "spark" ? "Spark" : "Grain"}`,
+    `Target: ${({ grain: "Grain", spark: "Spark", bluesky: "Bluesky" })[state.target]}`,
     state.target === "grain" && state.galleryTitle
       ? `Gallery: ${state.galleryTitle}`
       : null,

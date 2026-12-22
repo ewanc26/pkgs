@@ -139,6 +139,8 @@
 	>
 	<p><strong>Spark:</strong></p>
 	<code>atproto blob:*/* repo:so.sprk.feed.post repo:so.sprk.story.post repo:click.croft.toolkit.use</code>
+	<p><strong>Bluesky:</strong></p>
+	<code>atproto blob:*/* repo:app.bsky.feed.post repo:click.croft.toolkit.use</code>
 	<p>
 		This allows uploading photos as blobs, writing to the relevant collections, and logging tool
 		usage. Your Bluesky profile is read directly from your PDS.

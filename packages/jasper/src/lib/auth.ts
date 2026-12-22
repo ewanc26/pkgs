@@ -15,7 +15,7 @@ export { resolveIdentity };
 // The port and scope are part of the OAuth client id; changing either signs
 // every existing session out.
 export const OAUTH_SCOPE =
-  "atproto blob:*/* repo:social.grain.photo repo:social.grain.gallery repo:social.grain.gallery.item repo:so.sprk.feed.post repo:so.sprk.story.post repo:app.bsky.actor.profile repo:click.croft.toolkit.use";
+  "atproto blob:*/* repo:social.grain.photo repo:social.grain.gallery repo:social.grain.gallery.item repo:so.sprk.feed.post repo:so.sprk.story.post repo:app.bsky.actor.profile repo:app.bsky.feed.post repo:click.croft.toolkit.use";
 
 export const oauth = createCliOAuth({
   clientName: "Jasper CLI",

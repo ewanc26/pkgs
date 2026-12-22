@@ -16,7 +16,7 @@ export const coreProjects: Project[] = [
 		slug: 'jasper',
 		url: 'https://croft.click/jasper',
 		legacyUrls: ['https://jasper.croft.click'],
-		heading: 'Instagram → Grain & Spark',
+		heading: 'Instagram → Grain, Spark & Bluesky',
 		description:
 			'Import your photos, stories, and videos from an Instagram data export. Original timestamps preserved, duplicates skipped.',
 		accent: '#e65733',

@@ -6,17 +6,22 @@ import { CliUsageError, standardOptions, type CliSpec, type CliValues } from "@e
 import { TARGETS } from "../core/offerings.js";
 import type { Target } from "../core/types.js";
 
+/** "a, b or c" for a list of names. */
+function listOr(names: string[]): string {
+  return names.length <= 1 ? names.join("") : `${names.slice(0, -1).join(", ")} or ${names[names.length - 1]}`;
+}
+
 const DAILY = "Daily limit";
 
 export const spec: CliSpec = {
   name: "jasper",
-  summary: `Import Instagram photos to ${TARGETS.map((t) => t.label).join(" or ")}`,
+  summary: `Import Instagram photos to ${listOr(TARGETS.map((t) => t.label))}`,
   usage: ["-i <export.zip|dir> [--target <platform>] [options]", "--resume [--session <n>]"],
   options: [
     standardOptions.input("Instagram export, a ZIP or extracted folder"),
     {
       name: "target", short: "t", type: "string", value: "platform",
-      description: `Where to import to: ${TARGETS.map((t) => t.value).join(" or ")} (default grain)`,
+      description: `Where to import to: ${listOr(TARGETS.map((t) => t.value))} (default grain)`,
     },
     standardOptions.dryRun("Show what would be imported without posting"),
     standardOptions.yes("Import without asking first"),
@@ -34,6 +39,7 @@ export const spec: CliSpec = {
   examples: [
     { note: "Import a ZIP to Grain", command: "jasper -i instagram-export.zip" },
     { note: "Import to Spark", command: "jasper -i instagram-export.zip --target spark" },
+    { note: "Import to Bluesky (supported, not recommended)", command: "jasper -i instagram-export.zip --target bluesky" },
     { note: "Preview the first 50 posts", command: "jasper -i instagram-export.zip --limit 50 --dry-run" },
     { note: "Sign in once (opens your browser)", command: "jasper --login --handle you.bsky.social" },
     { note: "Add captions older versions left off Spark posts", command: "jasper -i instagram-export.zip --fix-captions" },
@@ -58,7 +64,7 @@ export function countFlag(values: CliValues, name: string): number | undefined {
 export function targetFlag(values: CliValues): Target {
   const given = typeof values.target === "string" ? values.target : "grain";
   if (!TARGETS.some((t) => t.value === given)) {
-    throw new CliUsageError(`Unknown target "${given}". Choose ${TARGETS.map((t) => t.value).join(" or ")}.`);
+    throw new CliUsageError(`Unknown target "${given}". Choose ${listOr(TARGETS.map((t) => t.value))}.`);
   }
   return given as Target;
 }

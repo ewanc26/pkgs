@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Jasper CLI: import an Instagram export to Grain or Spark. Flags, help,
+ * Jasper CLI: import an Instagram export to Grain, Spark or Bluesky. Flags, help,
  * prompts, sign-in and progress are the same as every croft.click CLI
  * (`@ewanc26/tui`); only the options differ.
  */
@@ -24,6 +24,13 @@ import {
 import { validateImage } from "./lib/image-utils.js";
 import { oauth } from "./lib/auth.js";
 import { getExistingPhotos } from "./lib/publisher.js";
+import {
+  blueskyDroppedMedia,
+  getExistingBlueskyPosts,
+  isBlueskyPostComplete,
+  publishBlueskyPost,
+  type BlueskyRecordRef,
+} from "./lib/bluesky-publisher.js";
 import {
   getExistingSparkPosts,
   publishSparkPost,
@@ -255,8 +262,10 @@ async function runImport(options: {
     // Show first few posts
     const preview = posts.slice(0, 5);
     for (const post of preview) {
+      const dropped =
+        options.target === "bluesky" && !post.isStory ? blueskyDroppedMedia(post.media) : [];
       log.raw(
-        `  ${post.createdAt.toLocaleDateString()}: ${post.caption?.substring(0, 50) || "(no caption)"}${post.media.length > 1 ? ` (${post.media.length} photos)` : ""}`,
+        `  ${post.createdAt.toLocaleDateString()}: ${post.caption?.substring(0, 50) || "(no caption)"}${post.media.length > 1 ? ` (${post.media.length} photos)` : ""}${dropped.length > 0 ? ` [${dropped.join("; ")}]` : ""}`,
       );
     }
     if (posts.length > 5) {
@@ -269,19 +278,25 @@ async function runImport(options: {
   let agent = account.client;
 
   // Get existing posts for deduplication
-  log.progress(
-    `Checking for existing ${options.target === "spark" ? "Spark posts" : "photos"}...`,
-  );
+  const existingLabel = { grain: "photos", spark: "Spark posts", bluesky: "Bluesky posts" }[options.target];
+  const existingCountLabel = { grain: "photos", spark: "posts", bluesky: "posts" }[options.target];
+  log.progress(`Checking for existing ${existingLabel}...`);
+  const existingBluesky =
+    options.target === "bluesky"
+      ? await getExistingBlueskyPosts(agent)
+      : new Map<string, BlueskyRecordRef[]>();
   const existing =
     options.target === "spark"
       ? await getExistingSparkPosts(agent)
-      : await getExistingPhotos(agent);
+      : options.target === "bluesky"
+        ? new Set(existingBluesky.keys())
+        : await getExistingPhotos(agent);
   const existingStories =
     options.target === "spark"
       ? await getExistingSparkStories(agent)
       : new Set<string>();
   log.success(
-    `Found ${existing.size} existing ${options.target === "spark" ? "posts" : "photos"}${existingStories.size > 0 ? `, ${existingStories.size} stories` : ""}`,
+    `Found ${existing.size} existing ${existingCountLabel}${existingStories.size > 0 ? `, ${existingStories.size} stories` : ""}`,
   );
   log.blank();
 
@@ -357,8 +372,12 @@ async function runImport(options: {
     const post = posts[i];
     const timestamp = post.createdAt.toISOString();
 
-    // Skip if already exists
-    if (existing.has(timestamp)) {
+    // Skip if already exists. A Bluesky thread counts only once all its parts are there.
+    const alreadyDone =
+      options.target === "bluesky"
+        ? isBlueskyPostComplete(existingBluesky.get(timestamp), post.media)
+        : existing.has(timestamp);
+    if (alreadyDone) {
       skipped++;
       await trackProgress(post, "skipped");
       log.debug(`Skipping duplicate: ${timestamp}`);
@@ -560,6 +579,76 @@ async function runImport(options: {
         // No usable media
         failed++;
         await trackProgress(post, "failed");
+      }
+    } else if (options.target === "bluesky") {
+      // Bluesky: one post per Instagram post, split into a thread past four images. Stories and
+      // videos have no Bluesky equivalent here, so they are skipped.
+      if (post.isStory) {
+        skipped++;
+        await trackProgress(post, "skipped");
+        log.debug(`Skipping story (Bluesky does not support stories): ${timestamp}`);
+        continue;
+      }
+
+      for (const note of blueskyDroppedMedia(post.media)) {
+        log.warn(`${timestamp}: ${note}`);
+      }
+      const imageItems: Array<{ data: Uint8Array; alt: string }> = [];
+      const hasVideo = post.media.some((media) => media.type === "video");
+      for (const media of post.media) {
+        if (media.type === "video") continue;
+
+        try {
+          const imageData = isZip
+            ? await loadMediaFromZip(absolutePath, media.originalUri)
+            : await loadMediaFromPath(media.path);
+
+          const validation = await validateImage(imageData);
+          if (!validation.valid) {
+            log.warn(`Invalid image: ${validation.error}`);
+            continue;
+          }
+
+          imageItems.push({ data: imageData, alt: getAltText(post) });
+        } catch (error) {
+          log.warn(`Error loading image: ${(error as Error).message}`);
+        }
+      }
+
+      if (imageItems.length === 0) {
+        if (hasVideo) {
+          skipped++;
+          await trackProgress(post, "skipped");
+          log.debug(`Skipping video post (Bluesky does not support videos): ${timestamp}`);
+        } else {
+          failed++;
+          await trackProgress(post, "failed");
+        }
+        continue;
+      }
+
+      try {
+        const result = await publishBlueskyPost(
+          agent,
+          imageItems,
+          timestamp,
+          post.caption,
+          options.dryRun,
+          existingBluesky.get(timestamp) ?? [],
+        );
+
+        if (result.success) {
+          imported++;
+          await trackProgress(post, "imported");
+        } else {
+          failed++;
+          await trackProgress(post, "failed");
+          log.warn(`Failed to publish: ${result.error}`);
+        }
+      } catch (error) {
+        failed++;
+        await trackProgress(post, "failed");
+        log.error(`Error publishing Bluesky post: ${(error as Error).message}`);
       }
     } else {
       // Grain: one photo per record, gallery items

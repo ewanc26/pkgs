@@ -212,7 +212,7 @@ export interface ImportState {
 // ============================================
 
 /** Supported import target platforms */
-export type Target = "grain" | "spark";
+export type Target = "grain" | "spark" | "bluesky";
 
 /** Target-specific configuration */
 export interface TargetConfig {

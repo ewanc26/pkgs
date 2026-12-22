@@ -276,6 +276,7 @@ export const edges: GEdge[] = [
   { a: "clyde", b: "colibri", variant: "service" },
   { a: "jasper", b: "grain", variant: "service" },
   { a: "jasper", b: "spark", variant: "service" },
+  { a: "jasper", b: "bluesky", variant: "service" },
   { a: "opal", b: "bluesky", variant: "service" },
   { a: "malachite", b: "tealfm", variant: "shared" },
   { a: "tourmaline", b: "tealfm", variant: "shared" },

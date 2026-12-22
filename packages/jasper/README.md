@@ -4,7 +4,7 @@
 
 # Jasper
 
-Import Instagram photos to AT Protocol platforms — [Grain.social](https://grain.social) or [Spark](https://sprk.so) — while preserving original timestamps. Web interface at [croft.click/jasper](https://croft.click/jasper).
+Import Instagram photos to AT Protocol platforms — [Grain.social](https://grain.social) or [Spark](https://sprk.so) — while preserving original timestamps. Bluesky is also supported (`--target bluesky`, photo posts with up to four images), though Grain or Spark are recommended. Web interface at [croft.click/jasper](https://croft.click/jasper).
 
 Full documentation at **[docs.ewancroft.uk](https://docs.ewancroft.uk/projects/jasper)**.
 

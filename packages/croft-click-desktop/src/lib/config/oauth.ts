@@ -18,7 +18,7 @@ export const TOOL_SCOPES = {
 		'atproto repo:fm.teal.feed.play repo:fm.teal.alpha.feed.play repo:click.croft.toolkit.use repo:app.rocksky.scrobble',
 	opal: 'atproto repo:app.bsky.feed.post repo:click.croft.toolkit.use',
 	jasper:
-		'atproto blob:*/* repo:social.grain.photo repo:social.grain.gallery repo:social.grain.gallery.item repo:so.sprk.feed.post repo:so.sprk.story.post repo:app.bsky.actor.profile repo:click.croft.toolkit.use',
+		'atproto blob:*/* repo:social.grain.photo repo:social.grain.gallery repo:social.grain.gallery.item repo:so.sprk.feed.post repo:so.sprk.story.post repo:app.bsky.actor.profile repo:app.bsky.feed.post repo:click.croft.toolkit.use',
 	geode:
 		'atproto repo:blue.moji.collection.item repo:blue.moji.packs.pack repo:blue.moji.packs.packitem blob:image/* repo:click.croft.toolkit.use',
 	rockTumbl:

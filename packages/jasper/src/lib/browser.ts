@@ -42,6 +42,13 @@ import {
 } from "../core/gallery.js";
 import { getExistingSparkPosts, publishSparkPost } from "./spark-publisher.js";
 import {
+  blueskyDroppedMedia,
+  getExistingBlueskyPosts,
+  isBlueskyPostComplete,
+  publishBlueskyPost,
+  type BlueskyRecordRef,
+} from "./bluesky-publisher.js";
+import {
   publishSparkStory,
   getExistingSparkStories,
 } from "./spark-story-publisher.js";
@@ -626,19 +633,25 @@ export async function runImport(
     logger.info(`Found ${validPosts.length} posts to import`);
 
     // Check for existing photos/posts to skip duplicates
-    logger.info(
-      `Checking for existing ${target === "spark" ? "Spark posts" : "photos"}...`,
-    );
+    const existingLabel = { grain: "photos", spark: "Spark posts", bluesky: "Bluesky posts" }[target];
+    const existingCountLabel = { grain: "photos", spark: "posts", bluesky: "posts" }[target];
+    logger.info(`Checking for existing ${existingLabel}...`);
+    const existingBlueskyPosts =
+      target === "bluesky"
+        ? await getExistingBlueskyPosts(client)
+        : new Map<string, BlueskyRecordRef[]>();
     const existingPhotos =
       target === "spark"
         ? await getExistingSparkPosts(client)
-        : await getExistingPhotos(client);
+        : target === "bluesky"
+          ? new Set(existingBlueskyPosts.keys())
+          : await getExistingPhotos(client);
     const existingStories =
       target === "spark"
         ? await getExistingSparkStories(client)
         : new Set<string>();
     logger.info(
-      `Found ${existingPhotos.size} existing ${target === "spark" ? "posts" : "photos"}${existingStories.size > 0 ? `, ${existingStories.size} stories` : ""}`,
+      `Found ${existingPhotos.size} existing ${existingCountLabel}${existingStories.size > 0 ? `, ${existingStories.size} stories` : ""}`,
     );
 
     // Initialize or resume state
@@ -802,7 +815,12 @@ export async function runImport(
       const isStory = post.isStory ?? false;
       const dedupSet =
         target === "spark" && isStory ? existingStories : existingPhotos;
-      if (dedupSet.has(timestamp)) {
+      // A Bluesky thread counts as done only once all its parts are there.
+      const alreadyDone =
+        target === "bluesky"
+          ? isBlueskyPostComplete(existingBlueskyPosts.get(timestamp), post.media)
+          : dedupSet.has(timestamp);
+      if (alreadyDone) {
         trackProgress(timestamp, "skipped");
         logger.info(
           `Skipping duplicate ${isStory ? "story" : "post"}: ${timestamp}`,
@@ -895,6 +913,70 @@ export async function runImport(
       await rateLimiter.waitForPermit(1, hooks.isCancelled, hooks.onWait, hooks.retryNow);
       hooks.onResume?.();
       if (hooks.isCancelled?.()) break;
+
+      if (target === "bluesky") {
+        // Bluesky: one post per Instagram post, split into a thread past four images. Stories and
+        // videos have no Bluesky equivalent here, so they are skipped.
+        if (isStory) {
+          trackProgress(timestamp, "skipped");
+          logger.info(`Skipping story (Bluesky does not support stories): ${timestamp}`);
+          continue;
+        }
+
+        for (const note of blueskyDroppedMedia(post.media)) {
+          logger.warn(`${timestamp}: ${note}`);
+        }
+        const hasVideo = post.media.some((m) => m.type === "video");
+        const imageItems: Array<{ data: Uint8Array; alt: string }> = [];
+        for (const media of post.media) {
+          if (media.type !== "image" || !media.data) continue;
+          try {
+            imageItems.push({
+              data: new Uint8Array(await media.data.arrayBuffer()),
+              alt: getAltText(post.caption),
+            });
+          } catch (error) {
+            logger.error(`Error loading image: ${error}`);
+          }
+        }
+
+        if (imageItems.length === 0) {
+          if (hasVideo) {
+            trackProgress(timestamp, "skipped");
+            logger.info(`Skipping video post (Bluesky does not support videos): ${timestamp}`);
+          } else {
+            errors++;
+            trackProgress(timestamp, "failed");
+          }
+          continue;
+        }
+
+        try {
+          const result = await publishBlueskyPost(
+            client,
+            imageItems,
+            timestamp,
+            post.caption,
+            dryRun,
+            existingBlueskyPosts.get(timestamp) ?? [],
+          );
+
+          if (result.success) {
+            photosImported++;
+            batchCount++;
+            trackProgress(timestamp, "imported");
+          } else {
+            errors++;
+            trackProgress(timestamp, "failed");
+            logger.error(`Failed to publish: ${result.error}`);
+          }
+        } catch (error) {
+          errors++;
+          trackProgress(timestamp, "failed");
+          logger.error(`Error publishing Bluesky post: ${error}`);
+        }
+        continue;
+      }
 
       // Photos for this post only, so a gallery can be created before they
       // enter the shared applyWrites batch.
