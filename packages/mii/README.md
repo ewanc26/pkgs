@@ -74,7 +74,7 @@ Not done:
   `inflateRecord` and `textureTrailer` read the container of a face library the user supplies
   (tables, zlib entries, texture dimensions), from empirical notes in [docs/ffra.md](docs/ffra.md).
   `decodeTexture` returns the first mip level of any texture (1, 2 or 4 bytes per pixel, checked
-  against all four of the maintainer's archives and by eye on several). `parseShape` reads a mesh record (positions, normals, uvs, colours, triangle indices), and `textureIndex` maps an eye, eyebrow, nose, mouth, wrinkle, makeup, glasses or mustache style to its texture. `colourLayers` and `tintMask` colour a feature texture with colours the caller supplies (the palette is not known). Remaining: later mip levels, the mesh half of the part mapping, placing features on a face,
+  against all four of the maintainer's archives and by eye on several). `parseShape` reads a mesh record (positions, normals, uvs, colours, triangle indices), and `textureIndex` maps an eye, eyebrow, nose, mouth, wrinkle, makeup, glasses or mustache style to its texture. `colourLayers` and `tintMask` colour a feature texture with colours the caller supplies (the palette is not known). `featureScale` and `featureOriginY` give where an eye, eyebrow or mouth texture lands in a frontal 512 px render (fitted to reference renders; see [docs/placement.md](docs/placement.md), which also says what is not established). Remaining: later mip levels, the mesh half of the part mapping, eye and eyebrow spacing,
   GLB export and the three.js layer are not done. Nintendo textures and meshes are never
   bundled; the renderer works only on an archive from the user's own console.
 - Wii RCD style-ID <-> editor-grid mapping (only the Wii U table is documented).

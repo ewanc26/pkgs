@@ -1,0 +1,91 @@
+# Where feature textures land on the face (fitted, partly established)
+
+`src/render/placement.ts` holds a small model of where an eye, eyebrow or mouth texture is
+drawn. It is **fitted to reference renders**, not taken from any documentation or code.
+
+## Method
+
+- **Corpus.** 50 Miis from the community archive [MiiDataFiles](https://github.com/HEYimHeroic/MiiDataFiles)
+  (Wii U / 3DS `.ffsd` and `.cfsd` files, excluding its folder of leaked data), chosen to cover many eye,
+  eyebrow, nose and mouth styles and, for the second batch, default eye and eyebrow rotation. The files and the
+  renders below were kept in a temporary folder and are **not committed**. The maintainer's own Mii was never
+  sent anywhere.
+- **Reference renders.** One `GET /miis/image.png` request per Mii to the public
+  [Mii Renderer (REAL)](https://mii-unsecure.ariankordi.net/) service, which publishes its API as a Swagger
+  document, with `type=face`, `drawStageMode=mask_only` (only the face-feature layer), `expression=normal`,
+  `width=512` and `shaderType=wiiu`. Only that render endpoint was used: none of the lookups of other people's
+  Miis (by NNID, Cemu code or Miitomo player ID). 50 requests, one at a time, two seconds apart, with a
+  descriptive User-Agent, stopping on any error. The service states no rate limit or terms; the maintainer
+  authorised the pull.
+- **Measurement.** For each feature, the box of visible ink in the render was compared with the box of the
+  decoded texture, to get a size ratio and the frame position of the texture's own centre.
+
+## Results (frame is the 512-pixel render)
+
+Size, texture pixels to frame pixels, for `scale` 1-8 (eyes and mouths; eyebrows are half):
+about 0.70, 0.90, 1.09, 1.29, 1.49, 1.69, 1.91, 2.07, that is `0.5 + 0.2 * scale`.
+
+Vertical position of a texture's centre, as a line in `yPosition`:
+
+| Feature | y = a + b * yPosition | Largest residual | Miis |
+|---|---|---|---|
+| mouth | 233.67 + 8.646 | 1.13 px | 32 |
+| eyes | 146.92 + 8.618 | 0.58 px | 12 |
+| eyebrows | 131.39 + 8.612 | 0.40 px | 13 |
+
+The three slopes agree (about 8.6 pixels per step). Mouths are centred on x = 256, and the two eyes and the
+two eyebrows are symmetric about it (the measured centre of each pair was 256.0 in every case).
+
+## Not established
+
+- **Vertical errors that remain.** Where the model misses, the horizontal fit is already right (best shift dx
+  is 0) and the leftover is vertical or a tilt. It is not explained by `scale` (many scale 2 Miis fit
+  exactly), and a tilt fit against `rotation` was not monotonic, so rotation and `yScale` are still unmodelled.
+- **`yScale`.** Only a handful of rows had a non-default value; they suggest about +13% height per step above
+  3, not enough to fit.
+- **Rotation**, which changes a feature's box; only default-rotation Miis were used.
+- **Range.** `yPosition` was fitted on 7-15 only (a couple of points at 16 were bad isolations, not used);
+  other values are extrapolated.
+- That the frame here is a projection of the face mask onto a curved head, not texture space.
+
+The fits are therefore good for building a frontal 2D preview at 512 px, and nothing more.
+
+## Horizontal spacing (controlled experiment)
+
+The corpus could not separate `xSpacing` from other differences between Miis, so one corpus Mii (eyes style 16,
+eyebrows style 1, both scale 4) was rebuilt with our own builder, identity stripped, changing only `xSpacing`
+(0, 1, 2, 3, 4, 5, 6, 8, 10, 12 for the eyes, and the same for the eyebrows) and rendered mask-only: 20
+requests, one at a time, 2 s apart. The feature that moves was isolated by removing pixels that are inked in
+every render of a series.
+
+- Eyebrows: the distance between the two boxes' centres, halved, is 45.0, 52.0, 59.5, 66.5, 74.0, 81.0, 88.0,
+  102.0, 116.5, 130.5 px, a line of 45.15 + 7.127 * xSpacing (largest residual 0.34 px).
+- Eyes: 31.98 + 7.122 * xSpacing (largest residual 0.48 px).
+- The right-hand copy is the **mirrored** texture for both (overlap with the mirrored texture 0.895 for
+  eyebrows and 0.908 for eyes, against 0.093 and 0.283 unmirrored). The copies are therefore placed at
+  `FACE_CENTRE_X -/+ featureOriginSpacing(...)`.
+- A box centre is offset from the texture's own centre by `scale factor * texture offset` (eyebrow style 1:
+  2.5 texture px, eyes style 16: 13.5). Removing that gives origin spacings of 46.78 and 49.53 px at
+  `xSpacing` 0, and both equal `scale factor * texture width / 2`: the texture's inner edge sits on the centre
+  line at `xSpacing` 0 and moves out by 7.125 px per step.
+
+The first version of this model used those two constants directly. Checking against all 50 Miis showed it only
+held at scale 4: fitting a symmetric spacing correction per Mii gave 0 at scale 4, about -7.7 per step below it
+for eyes, and about -7.2 for eyebrows, which is exactly half a texture width per 0.2 (0.1) scale step. So the
+anchor is the inner edge, not the centre, and `featureOriginSpacing(xSpacing, scaleFactor, textureWidth)` uses it.
+
+## Checked against the whole corpus
+
+For each of the 50 Miis, eyes, eyebrows and mouth were drawn from the stored textures with this model and
+compared with the mask-only render. The score is precision: the share of drawn pixels that land on inked
+pixels of the render. Features this module doesn't place (nose, glasses, mole, wrinkles, makeup, facial hair)
+can't lower it, but a big blob would inflate it, so treat it as a sanity check and not a similarity score.
+
+| Feature | Mean precision | Miis at 0.8 or more |
+|---|---|---|
+| Eyes | 0.81 | 34 of 50 |
+| Eyebrows | 0.76 (style 23 skipped, it has no texture) | 33 of 49 |
+| Mouth | 0.92 | 42 of 50 |
+
+Before the correction, eyes were 21 of 50 and eyebrows 26 of 50. Drawing a face from these is therefore
+approximate for about a third of the corpus.
