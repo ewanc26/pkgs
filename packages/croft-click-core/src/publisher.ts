@@ -322,6 +322,8 @@ export async function publishRecords(
               if (estimate.isLongImport) {
                 onLog('warn', `⏳ This import is estimated to take ${formatImportEstimate(estimate)} — hourly write limits are advertised, but daily budgets are not.`);
                 onLog('warn', `   Rate limits vary per PDS, so the real duration may land anywhere in that range.`);
+                onLog('warn', `   If the PDS returns a rate limit (429), the import waits for the time it reports (or a short backoff if it reports none), then retries.`);
+                onLog('warn', `   The PDS's write quota is shared by every app writing to this account, so other apps may hit the limit too.`);
                 onLog('warn', `   You can stop at any time and resume later; already-published records are skipped on the next run.`);
               }
 
