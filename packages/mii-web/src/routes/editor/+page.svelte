@@ -29,6 +29,7 @@
 	import ColourPicker from '../../lib/components/ColourPicker.svelte';
 	import RangeSlider from '../../lib/components/RangeSlider.svelte';
 	import MiiHead from '../../lib/components/MiiHead.svelte';
+	import { EXPRESSIONS } from '@ewanc26/mii/render';
 	import MiiSketch from '../../lib/components/MiiSketch.svelte';
 	import FeatureTexture from '../../lib/components/FeatureTexture.svelte';
 	import FaceLibrary from '../../lib/components/FaceLibrary.svelte';
@@ -52,6 +53,8 @@
 	let yaw = $state(0);
 	/** Whether the preview shows the whole figure or just head and shoulders. Only for looking. */
 	let wholeBody = $state(false);
+	/** Which expression the real head wears. Only for looking: it isn't part of the Mii. */
+	let expression = $state(0);
 	const facing = (degrees: number) => ((((Math.round(degrees) + 180) % 360) + 360) % 360) - 180;
 	function dragHead(event: PointerEvent) {
 		const el = event.currentTarget as HTMLElement;
@@ -317,7 +320,7 @@
 {#snippet picture(of: Mii, view?: string, label?: string)}
 	{#if library}
 		<!-- A style's picture is small, so it can be drawn smaller. -->
-		<MiiHead archive={library.archive} mii={of} {view} {label} whole={wholeBody} yaw={view ? 0 : yaw} sizes={view ? [256, 512] : undefined} />
+		<MiiHead archive={library.archive} mii={of} {view} {label} whole={wholeBody} yaw={view ? 0 : yaw} expression={view ? 0 : expression} sizes={view ? [256, 512] : undefined} />
 	{:else}
 		<MiiSketch mii={of} {view} {label} whole={wholeBody} />
 	{/if}
@@ -383,6 +386,12 @@
 							<label for="turn-head">Turn head</label>
 							<input id="turn-head" type="range" min="-180" max="180" step="5" value={yaw} aria-valuetext={`${yaw} degrees`} oninput={(e) => (yaw = Number(e.currentTarget.value))} />
 							<button type="button" onclick={() => (yaw = 0)} disabled={yaw === 0}>Reset</button>
+						</div>
+						<div class="turn">
+							<label for="expression">Expression</label>
+							<select id="expression" bind:value={expression}>
+								{#each EXPRESSIONS as look, i (i)}<option value={i}>{look.name}</option>{/each}
+							</select>
 						</div>
 					{/if}
 					<label class="whole"><input type="checkbox" bind:checked={wholeBody} /> Whole body</label>

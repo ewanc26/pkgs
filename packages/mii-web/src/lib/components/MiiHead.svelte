@@ -11,6 +11,7 @@
 		view,
 		label,
 		yaw = 0,
+		expression = 0,
 		whole = false,
 		sizes = [512, 1024]
 	}: {
@@ -21,6 +22,8 @@
 		label?: string;
 		/** How far the head is turned, in degrees. The sketched body stays put. */
 		yaw?: number;
+		/** Index into the package's `EXPRESSIONS`. Only the real head shows it. */
+		expression?: number;
 		/** Show the whole figure, as for the sketch. */
 		whole?: boolean;
 		/** Pixels across the head's frame: a quick drawing first, then any finer ones. */
@@ -32,11 +35,12 @@
 	$effect(() => {
 		const wanted = $state.snapshot(mii) as Mii;
 		const angle = yaw;
+		const look = expression;
 		let stale = false;
 		(async () => {
 			try {
 				for (const size of sizes) {
-					const drawn = await queueHead(archive, wanted, size, angle, () => !stale);
+					const drawn = await queueHead(archive, wanted, size, angle, () => !stale, look);
 					if (stale) return;
 					head = drawn;
 				}

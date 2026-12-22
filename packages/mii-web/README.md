@@ -23,7 +23,8 @@ SvelteKit editor for Wii and Wii U era Miis, built on [`@ewanc26/mii`](../mii). 
 - Undo, and a randomiser that keeps the Mii's name, creator, birthday and sex.
 - Optional face library: load `FFLResHigh.dat` from your own console and the preview shows the
   Mii's real head, lit, on the simplified body (`MiiHead.svelte`, drawn by `@ewanc26/mii`'s
-  `drawHead`), which can be dragged or slid round to any side. The pickers show real parts too. A Wii Mii is shown as it would look on a Wii U. The file is read in your browser and kept in its
+  `drawHead`), which can be dragged or slid round to any side and given any of 19 expressions (only for
+  looking; expressions aren't saved). The pickers show real parts too. A Wii Mii is shown as it would look on a Wii U. The file is read in your browser and kept in its
   IndexedDB (or in memory where that is refused); it never goes to a server or a PDS, and
   "Remove from this browser" deletes it. Nintendo textures and models are never bundled.
 - List, create, edit, duplicate and delete Miis; mark one as "my Mii".
@@ -33,8 +34,8 @@ SvelteKit editor for Wii and Wii U era Miis, built on [`@ewanc26/mii`](../mii). 
 ## What it does not do yet
 
 - **No real body.** Nintendo's body model isn't in the face library, so the body is our own drawing and doesn't turn with the head. The Wii facial feature is saved but never drawn;
-  without a face library the portrait is a sketch, and wrinkles and makeup aren't drawn either. PNG/GLB export, expressions
-  and camera presets are not built.
+  without a face library the portrait is a sketch, and wrinkles and makeup aren't drawn either. PNG/GLB export and camera presets are not built; the sketch shown without a face library has no
+  expressions.
 - **No PNID import.** Pretendo's terms grant no third-party API access; see
   [`../mii/docs/pnid.md`](../mii/docs/pnid.md). Import a `.ffsd` instead.
 - The Playwright flow against Atmosphere in a Box (sign in, create, reload, edit, delete). Component tests exist: `pnpm test`. `pnpm test:e2e` drives the editor in your installed Google Chrome (a throwaway profile, no browser download) to check the face-library picker end to end; it skips without Chrome or your `FFLResHigh.dat`.
