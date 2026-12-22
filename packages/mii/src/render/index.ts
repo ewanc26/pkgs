@@ -20,3 +20,4 @@ export {
 	type TextureLayout
 } from './texture.js';
 export { parseShape, type Shape, type ShapeResult } from './shape.js';
+export { MOLE_TEXTURE, textureIndex, type TexturePart } from './parts.js';
