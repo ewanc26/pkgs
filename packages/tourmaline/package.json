@@ -30,7 +30,7 @@
     "svelte-check": "^4.4.6",
     "tailwindcss": "^4.1.18",
     "typescript": "^6.0.2",
-    "vite": "^8.1.6"
+    "vite": "^8.1.7"
   },
   "dependencies": {
     "@atproto/lex": "^0.3.0",
