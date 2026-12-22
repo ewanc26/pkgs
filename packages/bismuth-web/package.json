@@ -38,10 +38,10 @@
   },
   "dependencies": {
     "@atproto/api": "^0.20.5",
-    "@atproto/lex": "^0.3.0",
-    "@atproto/lex-password-session": "^0.2.0",
+    "@atproto/lex": "^0.8.0",
+    "@atproto/lex-password-session": "^0.4.1",
     "@atproto/oauth-client-browser": "0.4.0",
-    "@bsky/sdk": "latest",
+    "@bsky/sdk": "^2.0.0",
     "@ewanc26/bismuth": "workspace:*",
     "@ewanc26/landing-ui": "workspace:*",
     "@lucide/svelte": "1.17.0",

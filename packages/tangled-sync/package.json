@@ -47,9 +47,9 @@
     "type-check": "tsc --noEmit"
   },
   "dependencies": {
-    "@atproto/lex": "^0.3.0",
-    "@atproto/lex-password-session": "^0.2.0",
-    "@bsky/sdk": "latest",
+    "@atproto/lex": "^0.8.0",
+    "@atproto/lex-password-session": "^0.4.1",
+    "@bsky/sdk": "^2.0.0",
     "@ewanc26/self-update": "workspace:^",
     "@ewanc26/tui": "workspace:^",
     "dotenv": "^16.0.0"

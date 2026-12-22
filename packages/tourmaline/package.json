@@ -33,10 +33,10 @@
     "vite": "^8.1.6"
   },
   "dependencies": {
-    "@atproto/lex": "^0.3.0",
-    "@atproto/lex-password-session": "^0.2.0",
+    "@atproto/lex": "^0.8.0",
+    "@atproto/lex-password-session": "^0.4.1",
     "@atproto/oauth-client-browser": "^0.3.42",
-    "@bsky/sdk": "latest",
+    "@bsky/sdk": "^2.0.0",
     "@ewanc26/croft-click-core": "workspace:*",
     "@ewanc26/landing-ui": "workspace:*",
     "@ewanc26/noise-avatar": "workspace:*",

@@ -19,9 +19,9 @@
 	},
 	"dependencies": {
 		"@atproto/jwk-jose": "^0.2.0",
-		"@atproto/lex": "^0.3.0",
+		"@atproto/lex": "^0.8.0",
 		"@atproto/oauth-client": "^0.7.0",
-		"@bsky/sdk": "^1.7.0",
+		"@bsky/sdk": "^2.0.0",
 		"@ewanc26/croft-click-core": "workspace:*",
 		"@ewanc26/landing-ui": "workspace:*",
 		"@lucide/svelte": "^0.575.0",

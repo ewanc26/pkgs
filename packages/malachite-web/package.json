@@ -38,10 +38,10 @@
   },
   "dependencies": {
     "@atproto/common-web": "^0.4.12",
-    "@atproto/lex": "^0.3.0",
-    "@atproto/lex-password-session": "^0.2.0",
+    "@atproto/lex": "^0.8.0",
+    "@atproto/lex-password-session": "^0.4.1",
     "@atproto/oauth-client-browser": "^0.3.41",
-    "@bsky/sdk": "latest",
+    "@bsky/sdk": "^2.0.0",
     "@ewanc26/croft-click-core": "workspace:*",
     "@ewanc26/landing-ui": "workspace:*",
     "@lucide/svelte": "^0.575.0",

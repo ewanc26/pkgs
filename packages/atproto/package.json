@@ -48,12 +48,12 @@
   },
   "peerDependencies": {
     "@atproto/oauth-client-browser": ">=0.3.0",
-    "@bsky/sdk": ">=0.1.0"
+    "@bsky/sdk": "^2.0.0"
   },
   "devDependencies": {
-    "@atproto/lex": "^0.3.0",
+    "@atproto/lex": "^0.8.0",
     "@atproto/oauth-client-browser": "^0.3.41",
-    "@bsky/sdk": "latest",
+    "@bsky/sdk": "^2.0.0",
     "@types/node": "^25.9.1",
     "typescript": "^5.9.3"
   },

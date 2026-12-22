@@ -61,9 +61,9 @@
     "test": "tsc && node --test dist/tests/*.test.js"
   },
   "dependencies": {
-    "@atproto/lex": "^0.3.0",
-    "@atproto/lex-password-session": "^0.2.0",
-    "@bsky/sdk": "latest",
+    "@atproto/lex": "^0.8.0",
+    "@atproto/lex-password-session": "^0.4.1",
+    "@bsky/sdk": "^2.0.0",
     "@ewanc26/tid": "workspace:*",
     "@ipld/car": "^5.3.2",
     "@ipld/dag-cbor": "^9.2.2",
