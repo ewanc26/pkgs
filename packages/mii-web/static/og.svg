@@ -11,23 +11,49 @@
   <rect width="1600" height="900" fill="url(#bgGlowMii)"/>
 
   <!-- Logo centred -->
-  <svg x="610" y="200" width="380" height="380" viewBox="0 0 64 64">
+  <svg x="660" y="120" width="280" height="280" viewBox="0 0 64 64">
+  <defs>
+    <radialGradient id="mii-skin" cx="42%" cy="38%" r="70%">
+      <stop offset="0%" stop-color="#ffe0c2"/>
+      <stop offset="100%" stop-color="#eab78f"/>
+    </radialGradient>
+  </defs>
   <rect width="64" height="64" rx="14" fill="#0c1c28"/>
-  <path d="M32 10c-9 0-15 7-15 17 0 9 5 17 15 17s15-8 15-17c0-10-6-17-15-17Z" fill="#f2c9a0"/>
-  <path d="M16 28c0-12 7-19 16-19s16 7 16 19c-3-6-8-9-16-9s-13 3-16 9Z" fill="#5eb8e6"/>
-  <circle cx="26" cy="31" r="2.2" fill="#1c2b36"/><circle cx="38" cy="31" r="2.2" fill="#1c2b36"/>
-  <path d="M26 38c3 3 9 3 12 0" fill="none" stroke="#1c2b36" stroke-width="2" stroke-linecap="round"/>
-  <path d="M16 58c2-8 8-10 16-10s14 2 16 10Z" fill="#3a98cc"/>
+  <path d="M14 64c1-10 8-15 18-15s17 5 18 15Z" fill="#3a98cc"/>
+  <path d="M27 46h10v5c-3 2-7 2-10 0Z" fill="#d9a47c"/>
+  <path d="M32 9c-10 0-16 7.5-16 17.5C16 37 23 47 32 47s16-10 16-20.5C48 16.5 42 9 32 9Z" fill="url(#mii-skin)"/>
+  <path d="M15.5 27C15 14 22.5 7.5 32 7.5S49 14 48.5 27l-2.5-6-3 4-3-5.5-3.5 4.5L32 18.5 28 24l-3.5-4.5-3 5.5-3-4Z" fill="#4a2e1f"/>
+  <ellipse cx="25.5" cy="30" rx="2.1" ry="2.8" fill="#1c1a1a"/>
+  <ellipse cx="38.5" cy="30" rx="2.1" ry="2.8" fill="#1c1a1a"/>
+  <path d="M23 25.5q2.5-1.6 5 0M36 25.5q2.5-1.6 5 0" fill="none" stroke="#4a2e1f" stroke-width="1.6" stroke-linecap="round"/>
+  <path d="M32 31.5q-1.6 3.2 0 4.3" fill="none" stroke="#c48a62" stroke-width="1.5" stroke-linecap="round"/>
+  <path d="M26.5 39.5q5.5 4.5 11 0" fill="none" stroke="#1c1a1a" stroke-width="1.8" stroke-linecap="round"/>
 </svg>
 
-  <!-- Name -->
-  <text x="800" y="648" text-anchor="middle" font-family="'SF Pro Display', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Inter, 'Segoe UI', Roboto, 'Noto Sans', Ubuntu, Cantarell, 'Liberation Sans', 'DejaVu Sans', Helvetica, Arial, system-ui, sans-serif"
-        font-size="72" font-weight="700" letter-spacing="6" fill="#c6e8fa">mii</text>
+  <!-- Wordmark -->
+  <svg x="590" y="430" width="420" height="200" viewBox="0 0 176 84">
+  <defs>
+    <g id="mii-dot">
+      <circle r="10" fill="#f2c9a0"/>
+      <path d="M-10.5 -1C-11-8-6-11.5 0-11.5S11-8 10.5-1l-2-3.5-2 2.5-2-3.5-2.5 3-2-3.5-2 3.5-2.5-3-2 3.5-2-2.5Z" fill="#4a2e1f"/>
+      <circle cx="-3.6" cy="1.8" r="1.4" fill="#1c1a1a"/><circle cx="3.6" cy="1.8" r="1.4" fill="#1c1a1a"/>
+      <path d="M-3 5.5q3 2.4 6 0" fill="none" stroke="#1c1a1a" stroke-width="1.2" stroke-linecap="round"/>
+    </g>
+  </defs>
+  <g fill="none" stroke="#c6e8fa" stroke-width="9" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="34" cy="50" r="9"/>
+    <path d="M43 41v13q0 7 6.5 7t7.5-13a23 23 0 1 0-9 18"/>
+    <path d="M74 36v36M74 46q0-10 9-10t9 10v26M92 46q0-10 9-10t9 10v26"/>
+    <path d="M130 40v32M156 40v32"/>
+  </g>
+  <use href="#mii-dot" x="130" y="18"/>
+  <use href="#mii-dot" x="156" y="18"/>
+</svg>
 
   <!-- Tagline -->
-  <text x="800" y="706" text-anchor="middle" font-family="'SF Pro Text', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Inter, 'Segoe UI', Roboto, 'Noto Sans', Ubuntu, Cantarell, 'Liberation Sans', 'DejaVu Sans', Helvetica, Arial, system-ui, sans-serif"
+  <text x="800" y="700" text-anchor="middle" font-family="'SF Pro Text', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Inter, 'Segoe UI', Roboto, 'Noto Sans', Ubuntu, Cantarell, 'Liberation Sans', 'DejaVu Sans', Helvetica, Arial, system-ui, sans-serif"
         font-size="28" font-weight="400" letter-spacing="2" fill="#5eb8e6">Wii &amp; Wii U Miis on your PDS</text>
 
   <!-- Subtle rule -->
-  <line x1="680" y1="722" x2="920" y2="722" stroke="#17394f" stroke-width="1"/>
+  <line x1="680" y1="724" x2="920" y2="724" stroke="#17394f" stroke-width="1"/>
 </svg>

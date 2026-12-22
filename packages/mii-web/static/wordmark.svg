@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 176 84" role="img" aria-label="@mii">
+  <defs>
+    <g id="mii-dot">
+      <circle r="10" fill="#f2c9a0"/>
+      <path d="M-10.5 -1C-11-8-6-11.5 0-11.5S11-8 10.5-1l-2-3.5-2 2.5-2-3.5-2.5 3-2-3.5-2 3.5-2.5-3-2 3.5-2-2.5Z" fill="#4a2e1f"/>
+      <circle cx="-3.6" cy="1.8" r="1.4" fill="#1c1a1a"/><circle cx="3.6" cy="1.8" r="1.4" fill="#1c1a1a"/>
+      <path d="M-3 5.5q3 2.4 6 0" fill="none" stroke="#1c1a1a" stroke-width="1.2" stroke-linecap="round"/>
+    </g>
+  </defs>
+  <g fill="none" stroke="#c6e8fa" stroke-width="9" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="34" cy="50" r="9"/>
+    <path d="M43 41v13q0 7 6.5 7t7.5-13a23 23 0 1 0-9 18"/>
+    <path d="M74 36v36M74 46q0-10 9-10t9 10v26M92 46q0-10 9-10t9 10v26"/>
+    <path d="M130 40v32M156 40v32"/>
+  </g>
+  <use href="#mii-dot" x="130" y="18"/>
+  <use href="#mii-dot" x="156" y="18"/>
+</svg>
