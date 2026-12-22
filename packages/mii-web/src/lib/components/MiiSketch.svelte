@@ -45,7 +45,8 @@
 		view,
 		label,
 		headless = false,
-		whole = false
+		whole = false,
+		yaw = 0
 	}: {
 		mii: Mii;
 		/** Crop, in the placement model's 512-pixel frame; without one, the whole portrait. */
@@ -56,6 +57,8 @@
 		headless?: boolean;
 		/** Show the whole figure, head to feet, unless a crop is given. */
 		whole?: boolean;
+		/** How far the head is turned, in degrees. The body leans a little the same way and its shoulders foreshorten. */
+		yaw?: number;
 	} = $props();
 
 	// Drawn in the same frame as the package's placement model, so parts land where it puts them.
@@ -179,6 +182,16 @@
 	const BEARD = ['', 'M226 408 Q256 396 286 408 L272 450 L256 436 L240 450 Z', 'M196 386 Q256 420 316 386 L304 440 L284 430 L268 456 L256 440 L244 456 L228 430 L208 440 Z', 'M132 290 Q150 384 256 400 Q362 384 380 290 Q392 400 330 442 L300 436 L276 462 L256 446 L236 462 L212 436 L182 442 Q120 400 132 290 Z', 'M130 260 L142 262 Q150 350 206 396 Q256 408 306 396 Q362 350 370 262 L382 260 Q384 372 296 432 Q256 442 216 432 Q128 372 130 260 Z', 'M130 268 Q160 334 200 330 Q256 318 312 330 Q352 334 382 268 Q388 400 296 440 Q256 450 216 440 Q124 400 130 268 Z M212 350 Q256 334 300 350 Q296 386 256 388 Q216 386 212 350 Z'];
 
 	const fig = $derived(bodyOf(mii));
+	/**
+	 * A flat body cannot really turn, so this is a sketch of one: the neck moves a little toward the turn and
+	 * the shoulders and arms narrow as they face away. Zero turn leaves the body as it was.
+	 */
+	const bodyTurn = $derived.by(() => {
+		const r = (yaw * Math.PI) / 180;
+		const squash = 0.82 + 0.18 * Math.cos(r);
+		const lean = Math.sin(r) * 14;
+		return `translate(${CX + lean} 0) scale(${squash} 1) translate(${-CX} 0)`;
+	});
 	/** Grey trousers, red for a favourite (as the Mii Channel dressed them). */
 	const trousers = $derived(mii.favourite ? '#a0302c' : '#5b5d66');
 	const SHOES = '#3a2f2a';
@@ -251,7 +264,7 @@
 	</g>
 	{/if}
 
-	<g data-part="body" stroke-linecap="round" stroke-linejoin="round">
+	<g data-part="body" stroke-linecap="round" stroke-linejoin="round" transform={bodyTurn}>
 		{#each [-1, 1] as side (side)}
 			{@const hx = CX + side * (fig.reach - fig.armWidth * 0.8)}
 			<path d={`M${CX + side * fig.shoulder * 0.8} ${fig.neck + 14} L${hx} ${fig.hand}`} stroke={shade(shirt, 0.8)} stroke-width={fig.armWidth + 6} />

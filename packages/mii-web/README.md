@@ -33,7 +33,7 @@ SvelteKit editor for Wii and Wii U era Miis, built on [`@ewanc26/mii`](../mii). 
 
 ## What it does not do yet
 
-- **No real body.** Nintendo's body model isn't in the face library, so the body is our own drawing and doesn't turn with the head. The Wii facial feature is saved but never drawn;
+- **No real body.** Nintendo's body model isn't in the face library, so the body is our own drawing. When the head is turned it leans and narrows a little, but it doesn't turn in 3D. The Wii facial feature is saved but never drawn;
   without a face library the portrait is a sketch, and wrinkles and makeup aren't drawn either. PNG/GLB export and camera presets are not built; the sketch shown without a face library has no
   expressions.
 - **Birthday "Not set" is an assumption.** The editor treats a birthday of 0 as not set, which is our

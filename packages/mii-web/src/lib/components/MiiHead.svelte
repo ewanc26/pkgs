@@ -73,7 +73,7 @@
 </script>
 
 <div class="head">
-	<MiiSketch {mii} {view} {label} {whole} headless={head !== undefined} />
+	<MiiSketch {mii} {view} {label} {whole} {yaw} headless={head !== undefined} />
 	{#if head}<canvas aria-hidden="true" {@attach draw(head, box, rise)}></canvas>{/if}
 </div>
 
