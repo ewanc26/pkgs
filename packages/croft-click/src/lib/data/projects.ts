@@ -112,6 +112,16 @@ export const extraProjects: Project[] = [
 		logo: '/tourmaline.svg'
 	},
 	{
+		name: '@mii',
+		slug: 'mii',
+		url: 'https://croft.click/mii',
+		heading: 'Wii & Wii U Miis → your PDS',
+		description:
+			'Build a Wii or Wii U era Mii in your browser and keep it as a record on your own account. Import and export .rcd and .ffsd files.',
+		accent: '#3a98cc',
+		logo: '/mii.svg'
+	},
+	{
 		name: 'Devlog',
 		slug: 'devlog',
 		url: 'https://devlog.croft.click',
