@@ -105,6 +105,15 @@ list the records of the pane malachite runs in, from another pane:
 rex block call -b BLOCK program_resume_records
 ```
 
+## Fetching directly from Last.fm or ListenBrainz
+
+You don't need an export file for either service:
+
+- **Last.fm:** `malachite --lastfm-user <name> --lastfm-api-key <key>` (or `LASTFM_API_KEY`). Free key: <https://www.last.fm/api/account/create>.
+- **ListenBrainz:** `malachite -m listenbrainz --listenbrainz-token <token>` (or `LISTENBRAINZ_TOKEN`). The free user token is on <https://listenbrainz.org/settings/>. The token is sent only to `api.listenbrainz.org`, and it isn't written to disk. The fetched listens are saved to the state directory as a `.jsonl` file, which is deleted when the run ends.
+
+In the web app, both fetches are offered under the file drop zones. The Last.fm key and the ListenBrainz token are kept in this browser's local storage only.
+
 ## Enrichment, Apple Music and artist names
 
 The CLI caches `--enrich` lookups in the Malachite cache directory: MusicBrainz

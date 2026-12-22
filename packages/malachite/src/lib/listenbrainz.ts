@@ -6,15 +6,17 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import type { PlayRecord } from '../types.js';
-import type { ListenBrainzRecord } from '@ewanc26/croft-click-core';
+import type { ListenBrainzRecord, ListenBrainzFetchOptions } from '@ewanc26/croft-click-core';
 import {
   parseListenBrainzJsonContent,
   parseListenBrainzJsonContents,
   parseListenBrainzArchive,
   isListenBrainzDataFile,
   convertListenBrainzToPlayRecord as coreConvert,
+  fetchListenBrainzListens,
 } from '@ewanc26/croft-click-core';
 import { VERSION } from '../config.js';
+import { getMalachiteStateDir } from '../utils/platform.js';
 
 export { parseListenBrainzJsonContent };
 export type { ListenBrainzRecord };
@@ -69,6 +71,26 @@ export function parseListenBrainzJson(inputPath: string): ListenBrainzRecord[] {
 
   console.log(`✓ Parsed ${records.length} valid listen record(s)\n`);
   return records;
+}
+
+/**
+ * Fetch a user's listens from the ListenBrainz API and write them to a file in
+ * the same newline-delimited JSON layout as a ListenBrainz export. That lets
+ * the fetch flow through the exact `--input` path a downloaded export uses, and
+ * keeps import state keyed on a stable path per user (see #193).
+ *
+ * The token is used for the request only; it is never written to this file.
+ */
+export async function fetchListenBrainzToFile(
+  token: string,
+  options?: ListenBrainzFetchOptions,
+): Promise<string> {
+  const { username, records } = await fetchListenBrainzListens(token, options);
+  const dir = path.join(getMalachiteStateDir(), 'listenbrainz');
+  fs.mkdirSync(dir, { recursive: true });
+  const filePath = path.join(dir, `${username.replace(/[^a-z0-9_-]/gi, '_')}.jsonl`);
+  fs.writeFileSync(filePath, records.map((r) => JSON.stringify(r)).join('\n') + '\n', 'utf-8');
+  return filePath;
 }
 
 /**
