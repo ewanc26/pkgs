@@ -29,7 +29,7 @@ SvelteKit editor for Wii and Wii U era Miis, built on [`@ewanc26/mii`](../mii). 
   PNG/GLB export, expressions and camera presets are not built.
 - **No PNID import.** Pretendo's terms grant no third-party API access; see
   [`../mii/docs/pnid.md`](../mii/docs/pnid.md). Import a `.ffsd` instead.
-- The Playwright flow against Atmosphere in a Box. (Component tests exist: `pnpm test`.)
+- The Playwright flow against Atmosphere in a Box (sign in, create, reload, edit, delete). Component tests exist: `pnpm test`. `pnpm test:e2e` drives the editor in your installed Google Chrome (a throwaway profile, no browser download) to check the face-library picker end to end; it skips without Chrome or your `FFLResHigh.dat`.
 
 ## Develop
 
