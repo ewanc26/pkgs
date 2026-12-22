@@ -2,7 +2,7 @@
 	import type { Mii } from '@ewanc26/mii';
 	import type { Archive, HeadPicture } from '@ewanc26/mii/render';
 	import { queueHead } from '../library/head.ts';
-	import MiiSketch, { FRAME, PORTRAIT, riseOf } from './MiiSketch.svelte';
+	import MiiSketch, { FRAME, PORTRAIT, WHOLE, liftOf } from './MiiSketch.svelte';
 
 	/** The Mii's real head from the user's face library, over the sketch's body. The whole sketch shows until, or unless, it is drawn. */
 	let {
@@ -11,6 +11,8 @@
 		view,
 		label,
 		yaw = 0,
+		expression = 0,
+		whole = false,
 		sizes = [512, 1024]
 	}: {
 		archive: Archive;
@@ -20,6 +22,10 @@
 		label?: string;
 		/** How far the head is turned, in degrees. The sketched body stays put. */
 		yaw?: number;
+		/** Index into the package's `EXPRESSIONS`. Only the real head shows it. */
+		expression?: number;
+		/** Show the whole figure, as for the sketch. */
+		whole?: boolean;
 		/** Pixels across the head's frame: a quick drawing first, then any finer ones. */
 		sizes?: number[];
 	} = $props();
@@ -29,11 +35,12 @@
 	$effect(() => {
 		const wanted = $state.snapshot(mii) as Mii;
 		const angle = yaw;
+		const look = expression;
 		let stale = false;
 		(async () => {
 			try {
 				for (const size of sizes) {
-					const drawn = await queueHead(archive, wanted, size, angle, () => !stale);
+					const drawn = await queueHead(archive, wanted, size, angle, () => !stale, look);
 					if (stale) return;
 					head = drawn;
 				}
@@ -46,8 +53,8 @@
 		};
 	});
 
-	const box = $derived((view ?? PORTRAIT).split(' ').map(Number));
-	const rise = $derived(view ? 0 : riseOf(mii));
+	const box = $derived((view ?? (whole ? WHOLE : PORTRAIT)).split(' ').map(Number));
+	const rise = $derived(view ? 0 : liftOf(mii, whole));
 
 	const draw = (picture: HeadPicture, [x, y, width, height]: number[], up: number) => (canvas: HTMLCanvasElement) => {
 		const source = document.createElement('canvas');
@@ -66,7 +73,7 @@
 </script>
 
 <div class="head">
-	<MiiSketch {mii} {view} {label} headless={head !== undefined} />
+	<MiiSketch {mii} {view} {label} {whole} {yaw} headless={head !== undefined} />
 	{#if head}<canvas aria-hidden="true" {@attach draw(head, box, rise)}></canvas>{/if}
 </div>
 

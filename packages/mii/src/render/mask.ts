@@ -21,6 +21,7 @@ import {
 	Y_STEP
 } from '../data/mask-layout.js';
 import { EYE_COLOURS, HAIR_COLOURS, MOLE_COLOUR, MOUTH_COLOURS, UPPER_LIP_COLOURS } from '../data/palette.js';
+import { EXPRESSIONS } from '../data/expressions.js';
 import type { Mii } from '../model/types.js';
 import { inflateRecord, type Archive } from './archive.js';
 import type { Rgb } from './layers.js';
@@ -41,6 +42,9 @@ export interface MaskQuad {
 	/** From its top edge to its bottom edge. */
 	down: readonly [number, number];
 }
+
+/** An expression's turn never takes a rotation past the setting's own range. */
+const clampTurn = (part: 'eyes' | 'eyebrows', rotation: number): number => Math.min(Math.max(rotation, 0), part === 'eyes' ? 7 : 11);
 
 /** How much a part grows with its size setting. */
 const sizeFactor = (scale: number): number => 0.5 + 0.2 * scale;
@@ -63,7 +67,8 @@ function pair(part: MaskPart, texture: number, spacing: number, y: number, width
 }
 
 /** The mask's features in drawing order, bottom first. Styles with no texture are left out. */
-export function maskQuads(mii: Mii): MaskQuad[] {
+export function maskQuads(mii: Mii, expression = 0): MaskQuad[] {
+	const look = EXPRESSIONS[expression] ?? EXPRESSIONS[0];
 	const quads: MaskQuad[] = [];
 	const { eyes, eyebrows, mouth, facialHair, mole } = mii;
 
@@ -85,20 +90,23 @@ export function maskQuads(mii: Mii): MaskQuad[] {
 		const texture = textureIndex(part, face.style);
 		if (texture === undefined) continue;
 		const size = sizeFactor(face.scale);
-		quads.push(
-			...pair(
-				part,
-				texture,
-				face.xSpacing,
-				layout.y + Y_STEP * face.yPosition,
-				layout.width * size,
-				layout.height * size * heightFactor(face.yScale),
-				(face.rotation - layout.neutral + (rest[face.style] ?? 0)) * ROTATION_STEP
-			)
+		const own = rest[face.style] ?? 0;
+		// A swapped-in eye's extra tilt is a change to the rotation setting itself, so it is clamped with it.
+		const extra = part === 'eyes' ? { own: 0, open: own, shut: own - 1 }[look.tilt] : 0;
+		const quadsOf = pair(
+			part,
+			texture,
+			face.xSpacing,
+			layout.y + Y_STEP * (face.yPosition + (part === 'eyebrows' ? look.browRise : 0)),
+			layout.width * size,
+			layout.height * size * heightFactor(face.yScale),
+			(clampTurn(part, face.rotation + look.turn + extra) - layout.neutral + own) * ROTATION_STEP
 		);
+		if (part === 'eyes') quadsOf.forEach((quad, i) => (quad.texture = look.eyes[i] ?? quad.texture));
+		quads.push(...quadsOf);
 	}
 
-	const mouthTexture = textureIndex('mouth', mouth.style);
+	const mouthTexture = look.mouth ?? textureIndex('mouth', mouth.style);
 	if (mouthTexture !== undefined) {
 		const size = sizeFactor(mouth.scale);
 		quads.push({
@@ -181,10 +189,16 @@ function tintFor(part: MaskPart, mii: Mii): Tint {
  * top feature down, each one filling in only where those above are not opaque. Opacity is
  * the sum of the squares of every feature's own, so soft edges come out thinner.
  */
-export async function composeMask(archive: Archive, mii: Mii, size = 512): Promise<MaskImage> {
+/** `expression` indexes `EXPRESSIONS`. */
+export async function composeMask(archive: Archive, mii: Mii, size = 512, expression = 0): Promise<MaskImage> {
+	return composeQuads(archive, mii, maskQuads(mii, expression), size);
+}
+
+/** Draws the given features, bottom first, tinted with the Mii's colours. */
+export async function composeQuads(archive: Archive, mii: Mii, quads: readonly MaskQuad[], size = 512): Promise<MaskImage> {
 	const canvas: Canvas = { size, colour: new Float32Array(size * size * 3), cover: new Float32Array(size * size), alpha: new Float32Array(size * size) };
 	const images = new Map<number, Image[] | undefined>();
-	for (const quad of maskQuads(mii).reverse()) {
+	for (const quad of [...quads].reverse()) {
 		if (!images.has(quad.texture)) {
 			const record = archive.textures[quad.texture];
 			const bytes = record && record.compressedSize > 0 ? await inflateRecord(archive, record) : undefined;

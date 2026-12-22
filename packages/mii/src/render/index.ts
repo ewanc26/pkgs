@@ -24,7 +24,7 @@ export { MOLE_TEXTURE, textureIndex, type TexturePart } from './parts.js';
 export { colourLayers, tintMask, type LayerColours, type Rgb } from './layers.js';
 export { FACE_CENTRE_X, FRAME_SIZE, SPACING_STEP, featureOriginSpacing, featureOriginY, featureScale, type PlacedPart } from './placement.js';
 export { eyeRotationOffset } from './eye-rotation.js';
-export { composeMask, maskQuads, type MaskImage, type MaskPart, type MaskQuad } from './mask.js';
+export { composeMask, composeQuads, maskQuads, type MaskImage, type MaskPart, type MaskQuad } from './mask.js';
 export {
 	EYE_COLOURS,
 	FAVOURITE_COLOURS,
@@ -36,4 +36,5 @@ export {
 } from '../data/palette.js';
 export { buildHead, headParts, type HeadMesh, type HeadPart, type HeadPartName } from './head.js';
 export { composeFace, type FaceImage } from './face.js';
+export { EXPRESSIONS, type ExpressionLook } from '../data/expressions.js';
 export { CAMERAS, drawHead, type Camera, type HeadPicture, type HeadPictureOptions } from './picture.js';
