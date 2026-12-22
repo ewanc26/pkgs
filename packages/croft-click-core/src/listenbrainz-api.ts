@@ -93,13 +93,17 @@ function createClient(token: string, minIntervalMs: number) {
       }
 
       if (res.status === 429 && attempt < MAX_RATE_LIMIT_RETRIES) {
-        const reported = Number(res.headers.get('X-RateLimit-Reset-In'));
+        // A missing header must use the default, not Number(null), which is 0 and would retry at once.
+        const raw = res.headers.get('X-RateLimit-Reset-In');
+        const reported = raw === null ? NaN : Number(raw);
         const seconds = Number.isFinite(reported) && reported >= 0 ? Math.min(reported, MAX_RATE_LIMIT_WAIT_S) : 5;
         await sleep(seconds * 1000, signal);
         continue;
       }
 
       const body = await res.json().catch(() => null);
+      // A cancel during the body read must not look like an empty page.
+      signal?.throwIfAborted();
       return { status: res.status, body };
     }
   };
@@ -186,7 +190,11 @@ export async function fetchListenBrainzListens(
     onProgress?.({ page, fetched: records.length, oldestListenedAt: oldest });
 
     // A short page means the history is exhausted.
-    if (rawCount < PAGE_LIMIT || oldest === undefined) break;
+    if (rawCount < PAGE_LIMIT) break;
+    // A full page with nothing readable: stopping here would silently drop everything older.
+    if (oldest === undefined) {
+      throw new Error('ListenBrainz returned a full page with no readable listens. Import stopped so no history is silently dropped.');
+    }
     // No progress: stop rather than loop on the same page forever.
     if (added === 0 || (previousOldest !== undefined && oldest >= previousOldest)) break;
 
