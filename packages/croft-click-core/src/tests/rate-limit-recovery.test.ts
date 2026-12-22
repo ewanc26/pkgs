@@ -159,3 +159,60 @@ describe('publishRecords through a 429', () => {
     assert.ok(waits[0]!.waiting!.resumeAt > (nowSeconds() + 3000) * 1000);
   });
 });
+
+describe('publishRecords gives up after 20 consecutive 429s', () => {
+  const plays: PlayRecord[] = Array.from({ length: 3 }, (_, n) => ({
+    $type: 'fm.teal.feed.play',
+    trackName: `Track ${n}`,
+    artists: [{ artistName: 'Artist' }],
+    playedTime: new Date(Date.UTC(2025, 0, 1, 0, n)).toISOString(),
+    submissionClientAgent: 'test',
+    musicServiceUri: 'https://example.com',
+  }));
+
+  const rateLimited = () => Object.assign(new Error('Rate Limit Exceeded'), {
+    status: 429,
+    headers: new Headers({ 'retry-after': '3600' }),
+  });
+
+  const quiet = {
+    onProgress: () => {},
+    onLog: () => {},
+    isCancelled: () => false,
+    retryNow: () => true,
+  };
+
+  it('keeps going through 20 refusals in a row', async () => {
+    let attempts = 0;
+    const client = {
+      assertDid: 'did:plc:test',
+      xrpc: async (_m: unknown, { body }: { body: { writes: unknown[] } }) => {
+        attempts++;
+        if (attempts <= 20) throw rateLimited();
+        return { headers: new Headers(), body: { results: body.writes.map(() => ({})) } };
+      },
+    } as unknown as Client;
+
+    const result = await publishRecords(client, plays, false, quiet);
+
+    assert.deepEqual(result, { successCount: 3, errorCount: 0, cancelled: false });
+    assert.equal(attempts, 21);
+  });
+
+  it('stops on the 21st refusal and says progress is saved', async () => {
+    let attempts = 0;
+    const client = {
+      assertDid: 'did:plc:test',
+      xrpc: async () => {
+        attempts++;
+        throw rateLimited();
+      },
+    } as unknown as Client;
+
+    await assert.rejects(
+      publishRecords(client, plays, false, quiet),
+      /Gave up after 20 consecutive rate-limit responses.*re-run the import later to resume/s,
+    );
+    assert.equal(attempts, 21);
+  });
+});

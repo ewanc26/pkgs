@@ -48,6 +48,13 @@ export interface PublishTarget {
   toValue: (record: PlayRecord) => unknown;
 }
 
+/**
+ * Give up after this many 429s without a successful batch in between, matching
+ * the malachite CLI. Progress is saved per batch, so a re-run resumes where the
+ * import stopped.
+ */
+const MAX_CONSECUTIVE_RATE_LIMITS = 20;
+
 export const TEAL_PUBLISH_TARGET: PublishTarget = {
   collection: RECORD_TYPE,
   toValue: (record) => record,
@@ -143,6 +150,7 @@ export async function publishRecords(
   let errorCount = 0;
   let batchCounter = 0;
   let i = 0;
+  let consecutiveRateLimits = 0;
   const startTime = Date.now();
 
   onLog('info', `Publishing ${total.toLocaleString()} records to ATProto...`);
@@ -285,6 +293,7 @@ export async function publishRecords(
 
         // Learn / update rate limits from response headers (continuous adaptation)
         rl.noteSuccess();
+        consecutiveRateLimits = 0;
         if (Object.keys(response.headers).length > 0) {
           rl.updateFromHeaders(response.headers, batch.length);
 
@@ -367,6 +376,14 @@ export async function publishRecords(
           rl.refund(batchPoints); // this reservation was never actually sent
           rl.handleRateLimitHit(errorHeaders(e));
           batchCounter--; // the retry is the same batch, not a new one
+          consecutiveRateLimits++;
+          if (consecutiveRateLimits > MAX_CONSECUTIVE_RATE_LIMITS) {
+            // Progress is saved after every successful batch, so a later run resumes here.
+            throw new Error(
+              `Gave up after ${MAX_CONSECUTIVE_RATE_LIMITS} consecutive rate-limit responses from the PDS. ` +
+              `Progress is saved; re-run the import later to resume.`
+            );
+          }
           continue; // the top of the loop sits out the block, then retries
         }
         // Only real failures shrink the batch; a 429 says nothing about its size.
