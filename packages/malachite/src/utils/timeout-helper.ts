@@ -22,7 +22,7 @@
  * @module timeout-helper
  */
 
-import { log } from '../logger.js';
+import { log } from './logger.js';
 
 /**
  * Timeout error class for distinguishing timeout errors from other errors
