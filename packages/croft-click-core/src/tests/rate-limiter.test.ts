@@ -135,7 +135,7 @@ describe('RateLimiter waitForPermit feedback and phantom-ledger cap (issue #90)'
     assert.equal(events[0].totalWaitSeconds, 1, 'ledger-only wait capped, not a full window');
     assert.match(
       events[0].reason,
-      /hourly write quota has reached the 15% kept free for other apps \(0 of 100 pts left\)/,
+      /hourly write quota is down to its 15% safety margin \(0 of 100 pts left\)/,
       `reason says what is being kept free: "${events[0].reason}"`,
     );
     assert.ok(elapsed >= 900 && elapsed < 5000, `waited ~${elapsed}ms, not a full window`);
@@ -151,7 +151,21 @@ describe('RateLimiter waitForPermit feedback and phantom-ledger cap (issue #90)'
     });
     const events: any[] = [];
     await rl.waitForPermit(10, undefined, (x) => events.push(x));
-    assert.match(events[0].reason, /^Waiting for the hourly write quota to reset \(0 of 100 pts left\)\. Waiting 1s, then sending the next batch, which re-reads the quota from the server\.$/);
+    assert.match(events[0].reason, /^Waiting for the hourly write quota to reset \(0 of 100 pts left\)\. Waiting 1s, then sending the next batch\.$/);
+  });
+
+  it('says it is pausing to keep a margin when the batch does not fit above it', async () => {
+    const rl = new RateLimiter();
+    rl.updateFromHeaders({
+      'ratelimit-limit': '100',
+      'ratelimit-remaining': '50',
+      'ratelimit-reset': '30',
+      'ratelimit-policy': '100;w=3600',
+    });
+    let info: any = null;
+    let cancel = false;
+    await rl.waitForPermit(40, () => cancel, (x) => { info = x; cancel = true; });
+    assert.match(info.reason, /^Pausing to keep a 15% safety margin on the hourly write quota \(50 of 100 pts left\)\. Resuming when the window resets\.$/);
   });
 
   it('says it resumes at the reset when the wait is not capped', async () => {
@@ -182,7 +196,7 @@ describe('RateLimiter waitForPermit feedback and phantom-ledger cap (issue #90)'
     let cancel = false;
     await rl.waitForPermit(10, () => cancel, (x) => { info = x; cancel = true; });
     assert.equal(info.totalWaitSeconds, 60);
-    assert.match(info.reason, /Waiting 60s, then sending the next batch, which re-reads the quota from the server\.$/);
+    assert.match(info.reason, /Waiting 60s, then sending the next batch\.$/);
   });
 
   it('does not cap or mislabel a 429-confirmed wait', async () => {
