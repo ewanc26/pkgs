@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" width="1600" height="900">
+  <defs>
+    <radialGradient id="bgGlowMii" cx="50%" cy="48%" r="42%">
+      <stop offset="0%" stop-color="#0f3550" stop-opacity="0.8"/>
+      <stop offset="100%" stop-color="#050e14" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <!-- Background -->
+  <rect width="1600" height="900" fill="#050e14"/>
+  <rect width="1600" height="900" fill="url(#bgGlowMii)"/>
+
+  <!-- Logo centred -->
+  <svg x="610" y="200" width="380" height="380" viewBox="0 0 64 64">
+  <rect width="64" height="64" rx="14" fill="#0c1c28"/>
+  <path d="M32 10c-9 0-15 7-15 17 0 9 5 17 15 17s15-8 15-17c0-10-6-17-15-17Z" fill="#f2c9a0"/>
+  <path d="M16 28c0-12 7-19 16-19s16 7 16 19c-3-6-8-9-16-9s-13 3-16 9Z" fill="#5eb8e6"/>
+  <circle cx="26" cy="31" r="2.2" fill="#1c2b36"/><circle cx="38" cy="31" r="2.2" fill="#1c2b36"/>
+  <path d="M26 38c3 3 9 3 12 0" fill="none" stroke="#1c2b36" stroke-width="2" stroke-linecap="round"/>
+  <path d="M16 58c2-8 8-10 16-10s14 2 16 10Z" fill="#3a98cc"/>
+</svg>
+
+  <!-- Name -->
+  <text x="800" y="648" text-anchor="middle" font-family="'SF Pro Display', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Inter, 'Segoe UI', Roboto, 'Noto Sans', Ubuntu, Cantarell, 'Liberation Sans', 'DejaVu Sans', Helvetica, Arial, system-ui, sans-serif"
+        font-size="72" font-weight="700" letter-spacing="6" fill="#c6e8fa">mii</text>
+
+  <!-- Tagline -->
+  <text x="800" y="706" text-anchor="middle" font-family="'SF Pro Text', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Inter, 'Segoe UI', Roboto, 'Noto Sans', Ubuntu, Cantarell, 'Liberation Sans', 'DejaVu Sans', Helvetica, Arial, system-ui, sans-serif"
+        font-size="28" font-weight="400" letter-spacing="2" fill="#5eb8e6">Wii &amp; Wii U Miis on your PDS</text>
+
+  <!-- Subtle rule -->
+  <line x1="680" y1="722" x2="920" y2="722" stroke="#17394f" stroke-width="1"/>
+</svg>

@@ -1,0 +1,18 @@
+{
+  "lexicon": 1,
+  "id": "click.croft.mii.current",
+  "defs": {
+    "main": {
+      "type": "record",
+      "description": "Points at the account's chosen Mii character, so clients can find it without scanning the collection.",
+      "key": "literal:self",
+      "record": {
+        "type": "object",
+        "required": ["character"],
+        "properties": {
+          "character": { "type": "ref", "ref": "com.atproto.repo.strongRef" }
+        }
+      }
+    }
+  }
+}

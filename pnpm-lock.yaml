@@ -744,6 +744,98 @@ importers:
         specifier: ^8.1.6
         version: 8.1.6(@types/node@25.9.1)(esbuild@0.28.2)(jiti@2.6.1)(tsx@4.21.0)
 
+  packages/mii:
+    dependencies:
+      '@atproto/lex':
+        specifier: ^0.3.0
+        version: 0.3.6
+      '@bsky/sdk':
+        specifier: 1.0.0
+        version: 1.0.0(@atproto/lex@0.3.6)
+      '@ewanc26/tid':
+        specifier: workspace:*
+        version: link:../tid
+    devDependencies:
+      '@types/node':
+        specifier: ^25.5.0
+        version: 25.9.1
+      typescript:
+        specifier: ^5.9.3
+        version: 5.9.3
+
+  packages/mii-web:
+    dependencies:
+      '@atproto/lex':
+        specifier: ^0.3.0
+        version: 0.3.6
+      '@atproto/oauth-client-browser':
+        specifier: ^0.3.41
+        version: 0.3.42
+      '@bsky/sdk':
+        specifier: latest
+        version: 1.7.0(@atproto/lex@0.3.6)
+      '@ewanc26/atproto':
+        specifier: workspace:*
+        version: link:../atproto
+      '@ewanc26/landing-ui':
+        specifier: workspace:*
+        version: link:../landing-ui
+      '@ewanc26/mii':
+        specifier: workspace:*
+        version: link:../mii
+      '@lucide/svelte':
+        specifier: ^0.575.0
+        version: 0.575.0(svelte@5.57.1)
+    devDependencies:
+      '@sveltejs/adapter-vercel':
+        specifier: ^7.0.5
+        version: 7.0.5(@sveltejs/kit@3.4.0(@sveltejs/vite-plugin-svelte@7.1.2(svelte@5.57.1)(vite@8.1.6(@types/node@25.9.1)(esbuild@0.28.2)(jiti@2.6.1)(tsx@4.21.0)))(svelte@5.57.1)(typescript@6.0.3)(vite@8.1.6(@types/node@25.9.1)(esbuild@0.28.2)(jiti@2.6.1)(tsx@4.21.0)))(rollup@4.60.1)
+      '@sveltejs/kit':
+        specifier: ^3.4.0
+        version: 3.4.0(@sveltejs/vite-plugin-svelte@7.1.2(svelte@5.57.1)(vite@8.1.6(@types/node@25.9.1)(esbuild@0.28.2)(jiti@2.6.1)(tsx@4.21.0)))(svelte@5.57.1)(typescript@6.0.3)(vite@8.1.6(@types/node@25.9.1)(esbuild@0.28.2)(jiti@2.6.1)(tsx@4.21.0))
+      '@sveltejs/vite-plugin-svelte':
+        specifier: ^7.0.0
+        version: 7.1.2(svelte@5.57.1)(vite@8.1.6(@types/node@25.9.1)(esbuild@0.28.2)(jiti@2.6.1)(tsx@4.21.0))
+      '@tailwindcss/vite':
+        specifier: ^4.1.18
+        version: 4.3.0(vite@8.1.6(@types/node@25.9.1)(esbuild@0.28.2)(jiti@2.6.1)(tsx@4.21.0))
+      '@types/node':
+        specifier: ^25.5.0
+        version: 25.9.1
+      jsdom:
+        specifier: ^27.0.0
+        version: 27.4.0(@noble/hashes@1.8.0)
+      prettier:
+        specifier: ^3.8.1
+        version: 3.9.6
+      prettier-plugin-svelte:
+        specifier: ^3.4.1
+        version: 3.5.1(prettier@3.9.6)(svelte@5.57.1)
+      prettier-plugin-tailwindcss:
+        specifier: ^0.7.2
+        version: 0.7.2(prettier-plugin-svelte@3.5.1(prettier@3.9.6)(svelte@5.57.1))(prettier@3.9.6)
+      svelte:
+        specifier: ^5.57.1
+        version: 5.57.1
+      svelte-check:
+        specifier: ^4.3.6
+        version: 4.4.6(picomatch@4.0.7)(svelte@5.57.1)(typescript@6.0.3)
+      tailwindcss:
+        specifier: ^4.1.18
+        version: 4.3.0
+      typescript:
+        specifier: ^6.0.2
+        version: 6.0.3
+      vercel:
+        specifier: ^54.17.1
+        version: 54.17.1(@emnapi/core@1.11.1)(@emnapi/runtime@1.11.3)(rollup@4.60.1)
+      vite:
+        specifier: ^8.1.6
+        version: 8.1.6(@types/node@25.9.1)(esbuild@0.28.2)(jiti@2.6.1)(tsx@4.21.0)
+      vitest:
+        specifier: ^4.0.0
+        version: 4.1.12(@edge-runtime/vm@3.2.0)(@types/node@25.9.1)(jsdom@27.4.0(@noble/hashes@1.8.0))(vite@8.1.6(@types/node@25.9.1)(esbuild@0.28.2)(jiti@2.6.1)(tsx@4.21.0))
+
   packages/noise:
     devDependencies:
       tsup:
@@ -1721,6 +1813,10 @@ packages:
 
   '@atproto/syntax@0.7.4':
     resolution: {integrity: sha512-EHsEHtasH/DGPljBYecVDjweGMQ5eTu6Ns0GZ5z0qdqpOI8ipBvldWnMIxWkA+5HfZ9Dsu4V1MX0WP7wgL8cuA==}
+    engines: {node: '>=22'}
+
+  '@atproto/syntax@0.8.0':
+    resolution: {integrity: sha512-CSpz8dMBY3dRiIPHtsrT6252dfn4AAHFynqhQqQoqKwht++ZD7PbGgrwfbxB5TgkkfeTz0IEOLmNh/gEgkSWDA==}
     engines: {node: '>=22'}
 
   '@atproto/xrpc@0.7.7':
@@ -6935,6 +7031,11 @@ snapshots:
       tslib: 2.8.1
 
   '@atproto/syntax@0.7.4':
+    dependencies:
+      iso-datestring-validator: 2.2.2
+      tslib: 2.8.1
+
+  '@atproto/syntax@0.8.0':
     dependencies:
       iso-datestring-validator: 2.2.2
       tslib: 2.8.1

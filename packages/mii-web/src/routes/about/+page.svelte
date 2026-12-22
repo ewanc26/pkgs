@@ -1,0 +1,86 @@
+<script lang="ts">
+	import { resolve } from '$app/paths';
+	import { ArrowLeft } from '@lucide/svelte';
+</script>
+
+<svelte:head>
+	<title>About — mii</title>
+	<meta name="description" content="How the mii editor works, what it stores in your account, what is not supported, and privacy details." />
+	<link rel="canonical" href="https://croft.click/mii/about" />
+	<meta property="og:url" content="https://croft.click/mii/about" />
+	<meta property="og:title" content="About — mii" />
+</svelte:head>
+
+<main>
+	<a href={resolve('/')} class="back inline-flex items-center gap-1"><ArrowLeft size={13} /> Back</a>
+	<h1>About mii</h1>
+
+	<section>
+		<h2>Privacy &amp; data</h2>
+		<p>There is no mii server. The editor runs in your browser. The only network requests are:</p>
+		<ul>
+			<li><strong>Your PDS</strong>: sign-in (OAuth, so the editor never sees your password) and reading and writing your <code>click.croft.mii.character</code> records.</li>
+			<li><strong>Google Fonts</strong>: the layout loads Inter and JetBrains Mono.</li>
+		</ul>
+		<p>
+			Console files carry a Mii ID, a system ID and a creator MAC address. They identify your
+			console and who made the Mii. They are dropped when you import a file and are never put in a
+			record. Exported files get a fresh, ordinary Mii ID.
+		</p>
+		<p>
+			Nothing from Pretendo or Nintendo is contacted. Importing a Mii from a Pretendo Network ID
+			isn't offered: Pretendo's terms don't permit third-party API clients and its documented
+			routes need a Nintendo console certificate. Import a <code>.ffsd</code> file instead.
+		</p>
+	</section>
+
+	<section>
+		<h2>What is not supported yet</h2>
+		<ul>
+			<li><strong>A rendered preview.</strong> The picture is a placeholder sketch. A real render needs the face library file (<code>FFLResHigh.dat</code>) from your own console. Nintendo's textures and models are never bundled or uploaded, and the reader for that file is not built yet. PNG and GLB export, expressions and camera presets wait for it.</li>
+			<li><strong>Palette colours.</strong> Colour choices are palette numbers, because the actual colours aren't in any documentation we may use.</li>
+			<li><strong>Wii part order.</strong> The Wii's in-game ordering of parts isn't documented, so Wii grids are in numeric order. Wii U grids use the in-game order.</li>
+			<li><strong>Wii → Wii U conversion isn't lossless for every Mii.</strong> A Wii facial feature has no known Wii U equivalent and is dropped; the editor tells you when that happens.</li>
+		</ul>
+	</section>
+
+	<section>
+		<h2>Licence</h2>
+		<p>AGPL-3.0-only. The Mii format notes are from public documentation (WiiBrew, 3dbrew and the Pretendo Nintendo Wiki). No Nintendo code or assets are included.</p>
+	</section>
+</main>
+
+<style>
+	main {
+		max-width: 42rem;
+		margin: 0 auto;
+		padding: 1.5rem 1rem 3rem;
+		display: grid;
+		gap: 1.25rem;
+	}
+	.back {
+		color: var(--text-muted);
+		text-decoration: none;
+	}
+	h1 {
+		font-size: 1.8rem;
+	}
+	h2 {
+		font-size: 1.15rem;
+		margin-bottom: 0.4rem;
+	}
+	p,
+	li {
+		line-height: 1.55;
+		color: var(--text-muted);
+	}
+	ul {
+		padding-left: 1.2rem;
+		display: grid;
+		gap: 0.5rem;
+	}
+	code {
+		font-family: var(--font-mono);
+		font-size: 0.85em;
+	}
+</style>

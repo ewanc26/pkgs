@@ -1,0 +1,67 @@
+{
+  "name": "@ewanc26/mii-web",
+  "version": "0.1.0",
+  "description": "Web editor for Wii and Wii U era Miis, saved as records on your AT Protocol account",
+  "author": "Ewan Croft",
+  "license": "AGPL-3.0-only",
+  "private": true,
+  "type": "module",
+  "keywords": [
+    "mii",
+    "wii",
+    "wiiu",
+    "atproto",
+    "svelte",
+    "sveltekit"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ewanc26/pkgs.git",
+    "directory": "packages/mii-web"
+  },
+  "homepage": "https://github.com/ewanc26/pkgs/tree/main/packages/mii-web",
+  "bugs": {
+    "url": "https://github.com/ewanc26/pkgs/issues"
+  },
+  "scripts": {
+    "dev": "vite dev",
+    "build": "vite build",
+    "preview": "vite preview",
+    "prepare": "svelte-kit sync || echo ''",
+    "check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
+    "lint": "prettier --check .",
+    "format": "prettier --write .",
+    "test": "node --test src/lib/editor/*.test.ts && vitest run",
+    "type-check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json"
+  },
+  "imports": {
+    "#lib/*": "./src/lib/*"
+  },
+  "dependencies": {
+    "@atproto/lex": "^0.3.0",
+    "@atproto/oauth-client-browser": "^0.3.41",
+    "@bsky/sdk": "latest",
+    "@ewanc26/atproto": "workspace:*",
+    "@ewanc26/landing-ui": "workspace:*",
+    "@lucide/svelte": "^0.575.0",
+    "@ewanc26/mii": "workspace:*"
+  },
+  "devDependencies": {
+    "@sveltejs/adapter-vercel": "^7.0.5",
+    "@sveltejs/kit": "^3.4.0",
+    "@sveltejs/vite-plugin-svelte": "^7.0.0",
+    "@tailwindcss/vite": "^4.1.18",
+    "prettier": "^3.8.1",
+    "prettier-plugin-svelte": "^3.4.1",
+    "prettier-plugin-tailwindcss": "^0.7.2",
+    "svelte": "^5.57.1",
+    "svelte-check": "^4.3.6",
+    "tailwindcss": "^4.1.18",
+    "typescript": "^6.0.2",
+    "vercel": "^54.17.1",
+    "vite": "^8.1.6",
+    "@types/node": "^25.5.0",
+    "vitest": "^4.0.0",
+    "jsdom": "^27.0.0"
+  }
+}
