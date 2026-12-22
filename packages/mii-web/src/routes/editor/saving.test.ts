@@ -33,13 +33,28 @@ vi.mock('#lib/core/oauth.js', () => ({ initOAuth: async () => ({}), signInWithOA
 vi.mock('#lib/core/records.js', () => ({ transportOf: () => transport }));
 const { default: Editor } = await import('./+page.svelte');
 
+// jsdom has no modal dialogs; these stand in so the save step can open and close.
+HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {
+	this.open = true;
+};
+HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) {
+	this.open = false;
+};
+
 let page: ReturnType<typeof mount>;
-const buttons = () => [...document.querySelectorAll<HTMLButtonElement>('button')];
+const buttons = () => [...document.querySelectorAll<HTMLButtonElement>('button')].filter((b) => !b.closest('dialog'));
 const button = (text: string) => buttons().find((b) => b.textContent?.trim() === text);
 async function press(text: string) {
 	await vi.waitFor(() => expect(button(text)?.disabled, `“${text}” to be ready`).toBe(false));
 	button(text)!.click();
 	flushSync();
+	// Saving asks first: confirm in the save step.
+	if (text === 'Save' || text === 'Save changes') {
+		const dialog = document.querySelector<HTMLDialogElement>('dialog.save-step');
+		expect(dialog?.open, 'the save step to open').toBe(true);
+		dialog!.querySelector<HTMLButtonElement>('.btn.primary')!.click();
+		flushSync();
+	}
 }
 const settled = (message: string) => vi.waitFor(() => expect(document.querySelector('.message')?.textContent).toBe(message));
 function rename(name: string) {
@@ -104,4 +119,23 @@ it('saves a new record when the one being edited has been deleted', async () => 
 	await press('Save');
 	await settled('Saved as a new Mii.');
 	expect(names()).toEqual(['Back']);
+});
+
+it('asks before saving, and names what changed since the last save', async () => {
+	rename('First');
+	await press('Save');
+	await settled('Saved as a new Mii.');
+	rename('Renamed');
+	await vi.waitFor(() => expect(button('Save changes')?.disabled).toBe(false));
+	button('Save changes')!.click();
+	flushSync();
+	const dialog = document.querySelector<HTMLDialogElement>('dialog.save-step')!;
+	expect(dialog.open).toBe(true);
+	await vi.waitFor(() => expect(dialog.querySelector('.what')?.textContent).toContain('Changed: Basics.'));
+	expect(dialog.textContent).toContain('Before');
+	// Keeping on editing saves nothing.
+	[...dialog.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Keep editing')!.click();
+	flushSync();
+	expect(dialog.open).toBe(false);
+	expect(names()).toEqual(['First']);
 });
