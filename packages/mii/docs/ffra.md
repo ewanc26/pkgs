@@ -149,6 +149,26 @@ the mustache's other half and the face-layer composition look like, why eyebrow 
 texture, and the use of the two spare eye slots and one spare mouth slot. Colours are not in
 the textures; the masks carry colour channels that the renderer will have to tint.
 
+## Channels are layers (eyes verified, others partly)
+
+Four-byte feature textures are not finished colours. Over all of FFLResHigh:
+
+- **Eyes (135-196):** 40 textures use green, blue and alpha, 13 use blue and alpha, 8 use alpha only, one also uses red. Red is zero in nearly all of them.
+- **Mouths (256-292):** alpha is always used; red and green appear in 7, blue and alpha in 6, alpha alone in 21, and a few mix all four.
+- **Makeup (234-244):** red, green, blue and alpha are all used in different combinations.
+
+For eyes the roles were read off the channels and checked against the maintainer's reference
+render: **alpha** is the whole almond including its thick outline, **green** is the white of the
+eye, and **blue** is the iris with the pupil cut out. Blend the iris colour through blue and white
+through green over a dark base, with alpha as coverage, and the result has the reference's black
+outline, white sclera, green iris and black pupil. `colourLayers` in `src/render/layers.ts` does
+exactly that and takes the colours from the caller. Eyebrows, noses and mustaches are one-byte
+masks and mouth 275 (and 21 others) is alpha only, so `tintMask` draws them in one colour.
+
+Not established: what the red and green channels of the two-tone mouths and the makeup mean (red
+and green look like lip and teeth or tongue, but that is a guess), and the palette colours, which
+are not in these files. The compositor therefore never picks a palette colour.
+
 ## What FFLResMiddleLG.dat is (verified difference, purpose inferred)
 
 `FFLResMiddleLG.dat` (1,489,600 bytes) is 768 bytes **smaller** than `FFLResMiddle.dat`
