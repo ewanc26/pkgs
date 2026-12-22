@@ -1,9 +1,14 @@
 <script lang="ts">
   import { ArrowRight, Music2, Disc3, Apple, Youtube, Waves } from '@lucide/svelte';
   import { FileDrop, StepCard } from '@ewanc26/landing-ui';
-  import { LISTENBRAINZ_ACCEPT } from '#lib/core/listenbrainz.js';
+  import { LISTENBRAINZ_ACCEPT, fetchListenBrainzAsFile } from '#lib/core/listenbrainz.js';
   import { fetchLastFmAsFile, type LastFmFetchProgress } from '#lib/core/csv.js';
-  import { saveLastFmApi, loadLastFmApi } from '#lib/core/web-cache.js';
+  import {
+    saveLastFmApi,
+    loadLastFmApi,
+    saveListenBrainzToken,
+    loadListenBrainzToken,
+  } from '#lib/core/web-cache.js';
 
   /** A ListenBrainz export is a .zip of per-month .jsonl files. */
   const LB_EXTENSIONS = ['.zip', '.json', '.jsonl'];
@@ -77,6 +82,43 @@
 
   function handleCancelFetch() {
     lfAbort?.abort();
+  }
+
+  // ─── ListenBrainz live fetch ───────────────────────────────────────────────
+  // Same shape as the Last.fm fetch above; the classes are shared, so the form looks the same.
+  let lbShowFetch  = $state(false);
+  let lbToken      = $state(loadListenBrainzToken() ?? '');
+  let lbFetching   = $state(false);
+  let lbFetchError = $state<string | null>(null);
+  let lbProgress   = $state<{ page: number; fetched: number } | null>(null);
+  let lbAbort: AbortController | null = null;
+
+  async function handleFetchListenBrainz() {
+    if (!lbToken.trim() || lbFetching) return;
+    lbFetching = true;
+    lbFetchError = null;
+    lbProgress = null;
+    lbAbort = new AbortController();
+    try {
+      const file = await fetchListenBrainzAsFile(lbToken, {
+        signal: lbAbort.signal,
+        onProgress: (p) => { lbProgress = p; },
+      });
+      listenbrainzFiles = [file];
+      saveListenBrainzToken(lbToken.trim());
+      lbShowFetch = false;
+    } catch (err: any) {
+      if (err?.name !== 'AbortError') {
+        lbFetchError = err?.message ?? 'Failed to fetch listens from ListenBrainz.';
+      }
+    } finally {
+      lbFetching = false;
+      lbAbort = null;
+    }
+  }
+
+  function handleCancelListenBrainzFetch() {
+    lbAbort?.abort();
   }
 
   let canContinue = $derived(
@@ -198,6 +240,62 @@
           {/if}
           {#if lfFetchError}
             <p class="lastfm-fetch-error">{lfFetchError}</p>
+          {/if}
+        </div>
+      {/if}
+    </div>
+  {/if}
+
+  {#if needs.listenbrainz && listenbrainzFiles.length === 0}
+    <div class="lastfm-fetch">
+      {#if !lbShowFetch}
+        <button type="button" class="lastfm-fetch-toggle" onclick={() => (lbShowFetch = true)}>
+          Or fetch listens directly from ListenBrainz →
+        </button>
+      {:else}
+        <div class="lastfm-fetch-form">
+          <p class="lastfm-fetch-title">Fetch directly from ListenBrainz</p>
+          <p class="lastfm-fetch-hint">
+            Paste your free user token from
+            <a href="https://listenbrainz.org/settings/" target="_blank" rel="noopener">listenbrainz.org/settings</a>.
+            It's stored only in this browser and sent directly to ListenBrainz — never to a Malachite server.
+          </p>
+          <div class="lastfm-fetch-fields">
+            <input
+              type="password"
+              placeholder="ListenBrainz user token"
+              autocomplete="off"
+              bind:value={lbToken}
+              disabled={lbFetching}
+            />
+          </div>
+          {#if lbFetching}
+            <div class="lastfm-fetch-progress">
+              <span class="spinner"></span>
+              <span>
+                {#if lbProgress}
+                  Fetching page {lbProgress.page} — {lbProgress.fetched.toLocaleString()} listen(s) so far…
+                {:else}
+                  Fetching…
+                {/if}
+              </span>
+              <button type="button" class="lastfm-fetch-cancel" onclick={handleCancelListenBrainzFetch}>Cancel</button>
+            </div>
+          {:else}
+            <div class="lastfm-fetch-actions">
+              <button
+                type="button"
+                class="btn-secondary"
+                onclick={handleFetchListenBrainz}
+                disabled={!lbToken.trim()}
+              >
+                Fetch listens
+              </button>
+              <button type="button" class="lastfm-fetch-cancel" onclick={() => (lbShowFetch = false)}>Cancel</button>
+            </div>
+          {/if}
+          {#if lbFetchError}
+            <p class="lastfm-fetch-error">{lbFetchError}</p>
           {/if}
         </div>
       {/if}

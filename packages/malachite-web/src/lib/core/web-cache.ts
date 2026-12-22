@@ -224,3 +224,27 @@ export function loadLastFmApi(): SavedLastFmApi | null {
 export function clearLastFmApi(): void {
   try { localStorage.removeItem(KEY_LASTFM_API); } catch { /* ignore */ }
 }
+
+// ─── ListenBrainz user token (localStorage) ────────────────────────────────
+// The free ListenBrainz user token, kept so "fetch directly" doesn't ask for
+// it on every visit. Like the Last.fm key, it is never sent anywhere but
+// api.listenbrainz.org, and there is no Malachite server to leak it to.
+
+const KEY_LISTENBRAINZ_TOKEN = 'malachite:listenbrainz-token';
+
+export function saveListenBrainzToken(token: string): void {
+  try {
+    localStorage.setItem(KEY_LISTENBRAINZ_TOKEN, JSON.stringify({ token }));
+  } catch { /* ignore */ }
+}
+
+export function loadListenBrainzToken(): string | null {
+  try {
+    const raw = localStorage.getItem(KEY_LISTENBRAINZ_TOKEN);
+    return raw ? ((JSON.parse(raw) as { token?: string }).token ?? null) : null;
+  } catch { return null; }
+}
+
+export function clearListenBrainzToken(): void {
+  try { localStorage.removeItem(KEY_LISTENBRAINZ_TOKEN); } catch { /* ignore */ }
+}

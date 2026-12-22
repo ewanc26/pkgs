@@ -20,7 +20,7 @@ import {
   applyAppleLibrary,
 } from '../lib/apple-music.js';
 import { parseYouTubeMusicJson, convertYouTubeMusicToPlayRecord } from '../lib/youtube-music.js';
-import { parseListenBrainzJson, convertListenBrainzToPlayRecord } from '../lib/listenbrainz.js';
+import { parseListenBrainzJson, convertListenBrainzToPlayRecord, fetchListenBrainzToFile } from '../lib/listenbrainz.js';
 import { parseCombinedExports } from '../lib/merge.js';
 import { applyAppleArtistOverrides, readAppleArtistOverrides } from './apple-overrides.js';
 import { readArtistOverrides } from './artist-overrides.js';
@@ -130,7 +130,7 @@ export const spec: CliSpec = {
     { name: 'fill-artists', type: 'boolean', group: DELETE, description: 'With tidy, look up artists for records that have none (MusicBrainz, one request a second, as --enrich does on import)' },
     { name: 'musicbrainz-batch-size', type: 'string', value: 'n', group: APPLE, description: 'Tracks per batched MusicBrainz recording search for tidy and --enrich (default 5, max 25); bigger is faster unless many of your tracks have lots of versions' },
     { name: 'recording-lookup', type: 'string', value: 'service', group: APPLE, description: 'Where tidy and --enrich look up recordings: musicbrainz (default) or listenbrainz, the ListenBrainz MBID mapper (50 tracks a request; plays with no artist still go to MusicBrainz)' },
-    { name: 'listenbrainz-token', type: 'string', value: 'token', group: APPLE, description: 'ListenBrainz user token for --recording-lookup listenbrainz (or LISTENBRAINZ_TOKEN); free at https://listenbrainz.org/settings/' },
+    { name: 'listenbrainz-token', type: 'string', value: 'token', group: APPLE, description: 'ListenBrainz user token (or LISTENBRAINZ_TOKEN). With -m listenbrainz and no --input, fetches your listens; also used by --recording-lookup listenbrainz. Free at https://listenbrainz.org/settings/' },
     { name: 'unresolved-apple', type: 'string', value: 'action', group: APPLE, description: 'Apple plays still missing an artist: stop (default: import nothing), skip (leave them out, saved to a file in the logs directory) or allow (publish them without an artist)' },
     { name: 'allow-unresolved-apple', type: 'boolean', group: APPLE, description: 'Same as --unresolved-apple allow' },
     { name: 'canonical-artists', type: 'boolean', group: ARTISTS, description: 'Rewrite artists to their MusicBrainz names (the artist\'s own spelling, e.g. "Чайковский" for "Tchaikovsky") and add artist MBIDs, for the import and the comparison with existing records; with combined, sources are matched by these names; with deduplicate, copies that differ only in how the artist is written count as duplicates (records are not renamed). Exact single-artist matches only; results are cached' },
@@ -161,6 +161,7 @@ export const spec: CliSpec = {
     { note: 'Sign in once (opens your browser)', command: 'malachite --login --handle you.bsky.social' },
     { note: 'Import a Last.fm export', command: 'malachite -i lastfm-export.csv' },
     { note: 'Fetch from Last.fm instead of a file', command: 'malachite --lastfm-user alice --lastfm-api-key <key>' },
+    { note: 'Fetch from ListenBrainz with your user token', command: 'malachite -m listenbrainz --listenbrainz-token <token>' },
     { note: 'Import a Spotify export', command: 'malachite -m spotify -i spotify-export/' },
     { note: 'Merge sources', command: 'malachite -m combined -i lastfm.csv --spotify-input spotify/' },
     { note: 'Remove duplicates (shows the plan first)', command: 'malachite -m deduplicate' },
@@ -661,6 +662,7 @@ async function canonicalizeWithLog(
 async function main({ values }: { values: CliValues }): Promise<void> {
   if (await runAccountCommand(oauth, spec.name, values)) return;
   let lastfmTempFile: string | null = null;
+  let listenbrainzTempFile: string | null = null;
   try {
     registerKillswitch();
     let args = toArgs(values);
@@ -752,6 +754,21 @@ async function main({ values }: { values: CliValues }): Promise<void> {
       });
       args.input = lastfmTempFile;
       log.success('Fetched scrobbles from Last.fm');
+    }
+
+    // Fetch directly from ListenBrainz with the user token, if no export was given.
+    // The token is the same one --recording-lookup listenbrainz uses.
+    if (!args.input && mode === 'listenbrainz' && args['listenbrainz-token']) {
+      log.section('Fetching from ListenBrainz');
+      log.progress('Fetching listens with your ListenBrainz token…');
+      listenbrainzTempFile = await fetchListenBrainzToFile(args['listenbrainz-token'], {
+        onProgress: (p) => {
+          log.progress(`  Page ${p.page} — ${formatLocaleNumber(p.fetched)} listen(s) so far…`);
+          reportWorking(`ListenBrainz: page ${p.page}`);
+        },
+      });
+      args.input = listenbrainzTempFile;
+      log.success('Fetched listens from ListenBrainz');
     }
 
     if (mode === 'combined') {
@@ -1665,6 +1682,9 @@ async function main({ values }: { values: CliValues }): Promise<void> {
     await stopTui();
     if (lastfmTempFile) {
       try { fs.unlinkSync(lastfmTempFile); } catch { /* best-effort cleanup */ }
+    }
+    if (listenbrainzTempFile) {
+      try { fs.unlinkSync(listenbrainzTempFile); } catch { /* best-effort cleanup */ }
     }
   }
 }
