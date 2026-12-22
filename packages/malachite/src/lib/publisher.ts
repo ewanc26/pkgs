@@ -154,8 +154,8 @@ export async function publishRecordsWithApplyWrites(
     log.warn(`⏳  Heads up: this import is estimated to take ${formatImportEstimate(estimate)}.`);
     log.warn(`   The hourly write limit comes from your PDS's headers, but daily write budgets`);
     log.warn(`   aren't advertised, so the real duration can land anywhere in that range.`);
-    log.warn(`   If the PDS returns a rate limit (429), the import waits for the time it reports (or a short backoff if it reports none), then retries.`);
-    log.warn(`   After 20 rate-limit responses in a row it stops; re-running resumes from saved progress.`);
+    log.warn(`   If the PDS returns a rate limit (429), the import waits for the time it reports (if it reports none, a minute at first, growing to 15 minutes if it keeps refusing), then retries.`);
+    log.warn(`   After 20 rate-limit responses in a row, the next one stops the import; re-running resumes from saved progress.`);
     log.warn(`   The PDS's write quota is shared by every app writing to this account, so other apps may hit the limit too.`);
     log.info(`   Ctrl+C stops gracefully at any time; resuming skips already-published records.`);
 
