@@ -371,3 +371,66 @@ Fresh check, same 165 designs at rotations 3-5, which were not used for the fit:
 - Faceline lookup, shrunk k=5 (shipped): median 5.87 px, p90 11.17 px.
 
 The gain against the wired term holds on fresh rotations, but it is modest. p90 is still about 11 px against the 3 px target. Shape 9 (+16.9 px) and shape 2 (-5.5 px) carry the largest shifts. Shape 8, 10 and 11 remain thin (3, 4, 2 designs).
+
+## Editor layout (Wii U Mii Maker, observed)
+
+These are observations of the Wii U Mii Maker application's data and control flow, not code. They
+were read from a user-owned console dump, and no machine code is reproduced here.
+
+- **Grid order:** the editor's style-order tables are present in the app's data and match
+  `EDITOR_ORDER_WIIU` exactly for face (12), hair (132), eyebrows (24), eyes (60), nose (18) and
+  mouth (36). Hair starts at cell 36 of the face block (address `0x10950`, not `0x10940`).
+- **Glasses, beard, moustache:** glasses have 9 entries, beard and moustache 6 each, all identity
+  permutations. Which 6-entry table is beard and which is moustache is known only from position.
+- **Part IDs and page sizes** (medium or low confidence where marked):
+
+| Part ID | Part | Confidence | Cells | Pages |
+|---|---|---|---|---|
+| 0 | Face | medium | 36 (12 distinct) | 1 |
+| 1 | Hair | high | 132 | 11 |
+| 2 | Eyebrows | high | 24 | 2 |
+| 3 | Eyes | high | 60 | 5 |
+| 4 | Nose | high | 18 | 2 |
+| 5 | Mouth | high | 36 | 3 |
+| 6 | Unknown (facial hair, glasses or mole) | low | 9 | 1 |
+| 7 | Unknown | low | none | 1 |
+
+  The face count does not match its page count, and the source of the part ID at runtime is not
+  established.
+
+## Not established
+
+- **Mesh mapping:** no table or code path mapping a style to an archive shape was found. Searches
+  covered 132-entry windows in every decompressed section (against the hair widths), the FFL
+  character-model code in `WAGONU.rpx` and `surf.rpx`, and the app's own code. The FFL internals
+  are stripped, so the shape lookup remains unresolved.
+- **Mole:** no separate table was found.
+
+## Vertical check against the reference renderer (visual)
+
+Four corpus Miis were rendered by the local FFL-Testing renderer (user-allowed, local only) and
+the vertical rows from `featureOriginY` were drawn over each render. The check is visual, not a
+pixel measurement.
+
+- c04 (eyes Y 11, brows Y 10, mouth Y 14): the brow and mouth rows sit on their features; the eye row is a few px high.
+- c03 (eyes Y 12, brows Y 10, mouth Y 11): the eye row is about 15-20 px above the eyes, and the mouth row about 15-20 px above the mouth.
+
+Conclusion: the vertical model is not yet reliable. It ignores `yScale` and the face's own vertical
+placement, which matches the residuals recorded above. The reference renders contain Nintendo
+textures and are not committed.
+
+## Correction: template-matched residuals (supersedes the visual check above)
+
+Re-fitting against the mask renders with the current placement code gives:
+
+- Horizontal (`dfit`, 67 matched rows with precision >= 0.8): eyes mean offset 0.3 px, sd 1.1 px; eyebrows mean 0.3 px, sd 0.9 px; slope on `xSpacing` about -0.3 px per step (flat).
+- Vertical (`vfit`, same rows): eyes mean -0.2 px, sd 3.0 px; eyebrows mean 0.6 px, sd 1.9 px.
+- `yScale` and rotation do not explain the vertical scatter. The eyebrow `yScale` term fails leave-one-out (2.47 px against 1.91 px for a constant), and the corpus has only two `yScale` values (3 and 4).
+
+Two errors were found and fixed along the way. `dfit.mjs` called `featureOriginSpacing` with the old
+argument list, so its earlier output (sd 8 px) was stale and is not used here. The regression's large
+constant for eyes was a rotation/scale artefact, not a real offset.
+
+The visual vertical check above (eye rows about 15-20 px high on c03) is not reproduced by template
+matching. The overlay used Miis outside the matched set and the normal-mode frame, so it is not evidence
+of a model error. The model needs no change on these numbers.
