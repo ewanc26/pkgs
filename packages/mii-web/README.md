@@ -18,7 +18,8 @@ SvelteKit editor for Wii and Wii U era Miis, built on [`@ewanc26/mii`](../mii). 
   the style pickers. Its shapes are rough versions of the real parts.
 - A "Whole body" view: our own drawn body, head to feet, in the favourite colour with grey
   trousers. Height lengthens the torso, arms and legs; weight widens them. It is an original design
-  sized by eye, not Nintendo's body model or scaling.
+  with proportions measured from rendered pictures, not Nintendo's body model or scaling. A
+  favourite Mii wears red trousers.
 - Undo, and a randomiser that keeps the Mii's name, creator, birthday and sex.
 - Optional face library: load `FFLResHigh.dat` from your own console and the preview shows the
   Mii's real head, lit, on the simplified body (`MiiHead.svelte`, drawn by `@ewanc26/mii`'s
