@@ -23,6 +23,7 @@ overrides:
   tinypool@<2.1.2: ^2.1.2
   undici@<6.28.1: ^6.28.1
   undici@>=4.0.0 <6.29.1: ^6.29.1
+  vite: 8.1.7
   zod@<4.6.6: ^4.6.6
 
 allowBuilds:
