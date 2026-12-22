@@ -133,8 +133,56 @@ describe('RateLimiter waitForPermit feedback and phantom-ledger cap (issue #90)'
     const elapsed = Date.now() - start;
     assert.ok(events.length >= 1, 'onWait reported');
     assert.equal(events[0].totalWaitSeconds, 1, 'ledger-only wait capped, not a full window');
-    assert.ok(/ledger|headroom/i.test(events[0].reason), `reason mentions the ledger: "${events[0].reason}"`);
+    assert.match(
+      events[0].reason,
+      /hourly write quota has reached the 15% kept free for other apps \(0 of 100 pts left\)/,
+      `reason says what is being kept free: "${events[0].reason}"`,
+    );
     assert.ok(elapsed >= 900 && elapsed < 5000, `waited ~${elapsed}ms, not a full window`);
+  });
+
+  it('says it is waiting for the reset when no reserve is configured', async () => {
+    const rl = new RateLimiter({ headroom: 0, maxLedgerWaitSeconds: 1 });
+    rl.updateFromHeaders({
+      'ratelimit-limit': '100',
+      'ratelimit-remaining': '0',
+      'ratelimit-reset': '3600',
+      'ratelimit-policy': '100;w=3600',
+    });
+    const events: any[] = [];
+    await rl.waitForPermit(10, undefined, (x) => events.push(x));
+    assert.match(events[0].reason, /^Waiting for the hourly write quota to reset \(0 of 100 pts left\)\. Waiting 1s, then sending the next batch, which re-reads the quota from the server\.$/);
+  });
+
+  it('says it resumes at the reset when the wait is not capped', async () => {
+    const rl = new RateLimiter();
+    rl.updateFromHeaders({
+      'ratelimit-limit': '100',
+      'ratelimit-remaining': '0',
+      'ratelimit-reset': '30', // under the 60s default cap
+      'ratelimit-policy': '100;w=3600',
+    });
+    let info: any = null;
+    let cancel = false;
+    await rl.waitForPermit(10, () => cancel, (x) => { info = x; cancel = true; });
+    assert.match(info.reason, /Resuming when the window resets\.$/);
+    // The wait is the reset time (30s) plus the one-second margin, not the 60s cap.
+    assert.ok(info.totalWaitSeconds >= 30 && info.totalWaitSeconds <= 31, `waited ${info.totalWaitSeconds}s`);
+  });
+
+  it('says the wait is capped when the reset is further away than the cap', async () => {
+    const rl = new RateLimiter();
+    rl.updateFromHeaders({
+      'ratelimit-limit': '100',
+      'ratelimit-remaining': '0',
+      'ratelimit-reset': '3600',
+      'ratelimit-policy': '100;w=3600',
+    });
+    let info: any = null;
+    let cancel = false;
+    await rl.waitForPermit(10, () => cancel, (x) => { info = x; cancel = true; });
+    assert.equal(info.totalWaitSeconds, 60);
+    assert.match(info.reason, /Waiting 60s, then sending the next batch, which re-reads the quota from the server\.$/);
   });
 
   it('does not cap or mislabel a 429-confirmed wait', async () => {
