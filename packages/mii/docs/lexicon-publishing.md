@@ -1,6 +1,6 @@
 # Publishing the `click.croft.mii.*` lexicons
 
-The schemas are ready (see [Readiness](#readiness)); publishing them has not been done. DNS and
+The schemas are published (see [Published](#published)). DNS and
 the repository holding the schemas belong to the maintainer; this file lists what to do. Reference: the AT Protocol lexicon resolution
 guidance, <https://atproto.com/specs/lexicon#lexicon-publication-and-resolution>.
 
@@ -38,5 +38,24 @@ Checked on 2026-12-22:
   `setCurrent`/`getCurrent` and `remove` (which also clears the current pointer) all worked on
   a Wii and a Wii U Mii.
 
-Left for the maintainer: steps 1, 2 and 4 above, and step 3 on the real publishing account.
-Until the `_lexicon` record exists, writes use `validate: false`, as the helpers already do.
+## Published
+
+Done on 2026-12-22, with the account that publishes the other croft.click lexicons
+(`did:plc:ofrbh253gwicbkc5nktqepol`):
+
+- **DNS:** `_lexicon.mii.croft.click` TXT `did=did:plc:ofrbh253gwicbkc5nktqepol`, created with
+  the Cloudflare CLI. `goat lex check-dns` resolves all three NSIDs.
+- **Schema records:** published with `goat lex publish lexicons/click`; `goat lex lint` is clean
+  and `goat lex status` shows all three in sync.
+- **Resolution:** `lex install` from an empty directory fetched all three, and they are identical
+  to the files here:
+
+| NSID | CID |
+|---|---|
+| `click.croft.mii.character` | `bafyreiclszwexpmhvnkuxs5yf2w26bl6p63juksbwpeibeevrkgwupxexa` |
+| `click.croft.mii.current` | `bafyreiee5yjvfde55pbap2lly3pcfqbjlfxbs3r6wrqeyppuv2yunmc43q` |
+| `click.croft.mii.defs` | `bafyreieiy5cjfxarqwliiahxo7htcmnykshljjea6n2bcd7wmc3y465qxi` |
+
+They are not added to `lexicons.json`, which lists schemas this package installs from the
+network; ours are its source. After changing a schema, run `goat lex breaking lexicons/click`
+before publishing again, then repeat the checks above.
