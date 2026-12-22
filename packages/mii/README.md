@@ -74,7 +74,7 @@ Not done:
   `inflateRecord` and `textureTrailer` read the container of a face library the user supplies
   (tables, zlib entries, texture dimensions), from empirical notes in [docs/ffra.md](docs/ffra.md).
   `decodeTexture` returns the first mip level of any texture (1, 2 or 4 bytes per pixel, checked
-  against all four of the maintainer's archives and by eye on several). Remaining: later mip levels, shape geometry, part-ID mapping, composition,
+  against all four of the maintainer's archives and by eye on several). `parseShape` reads a mesh record (positions, normals, uvs, colours, triangle indices). Remaining: later mip levels, part-ID mapping, composition,
   GLB export and the three.js layer are not done. Nintendo textures and meshes are never
   bundled; the renderer works only on an archive from the user's own console.
 - Wii RCD style-ID <-> editor-grid mapping (only the Wii U table is documented).
