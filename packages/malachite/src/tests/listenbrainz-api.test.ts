@@ -293,3 +293,45 @@ describe('fetchListenBrainzListens failure handling', () => {
     );
   });
 });
+
+describe('fetchListenBrainzListens guards against silent truncation', () => {
+  it('fails when a full page adds nothing new, instead of ending the history early', async () => {
+    // Every listen shares one timestamp, so the second page (max_ts just above it) repeats the first.
+    const samePage = Array.from({ length: 1000 }, (_, i) => fixtureListen(1700000000, `Same ${i}`));
+    await withMockFetch(
+      routeFixture([() => json(listensResponse(samePage)), () => json(listensResponse(samePage))]),
+      async () => {
+        await assert.rejects(
+          () => fetchListenBrainzListens(FIXTURE_TOKEN, NO_PACING),
+          /full page with no new listens/,
+        );
+      },
+    );
+  });
+
+  it('treats a 200 without a listens payload (a proxy page, say) as an error, not an empty history', async () => {
+    await withMockFetch(
+      routeFixture([() => new Response('<html>captive portal</html>', { status: 200 })]),
+      async () => {
+        await assert.rejects(
+          () => fetchListenBrainzListens(FIXTURE_TOKEN, NO_PACING),
+          /unexpected response/,
+        );
+      },
+    );
+  });
+
+  it('reports a 429 on the token check as rate limiting, not as a bad token', async () => {
+    await withMockFetch(
+      (req) => (req.url.pathname === '/1/validate-token'
+        ? new Response('{"code":429}', { status: 429, headers: { 'X-RateLimit-Reset-In': '0' } })
+        : json(listensResponse([]))),
+      async () => {
+        await assert.rejects(
+          () => fetchListenBrainzListens(FIXTURE_TOKEN, NO_PACING),
+          /rate limit reached/,
+        );
+      },
+    );
+  });
+});
