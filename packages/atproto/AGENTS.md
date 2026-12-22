@@ -19,7 +19,7 @@ The `@ewanc26/atproto` package provides a service layer for AT Protocol, specifi
 ## Instructions for Agents
 - When adding new functionality, try to follow the established pattern of creating specific domain files (e.g., `src/foo.ts`).
 - Ensure all new public methods are exported from `src/index.ts`.
-- This package depends on `@bsky/sdk` (2.x, with `@atproto/lex` 0.8.x as its peer); ensure changes remain compatible with the peer dependency version requirements.
+- This package depends on `@bsky/sdk` (2.x, with `@atproto/lex` 0.8.x as a devDependency); ensure changes remain compatible with the peer dependency version requirements.
 - Always check `src/types.ts` for existing interfaces before introducing new types.
 
 <!-- allowed-agents -->
