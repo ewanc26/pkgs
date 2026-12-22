@@ -10,6 +10,7 @@
 		mii,
 		view,
 		label,
+		yaw = 0,
 		sizes = [512, 1024]
 	}: {
 		archive: Archive;
@@ -17,6 +18,8 @@
 		/** Crop, as for the sketch. */
 		view?: string;
 		label?: string;
+		/** How far the head is turned, in degrees. The sketched body stays put. */
+		yaw?: number;
 		/** Pixels across the head's frame: a quick drawing first, then any finer ones. */
 		sizes?: number[];
 	} = $props();
@@ -25,11 +28,12 @@
 
 	$effect(() => {
 		const wanted = $state.snapshot(mii) as Mii;
+		const angle = yaw;
 		let stale = false;
 		(async () => {
 			try {
 				for (const size of sizes) {
-					const drawn = await queueHead(archive, wanted, size, () => !stale);
+					const drawn = await queueHead(archive, wanted, size, angle, () => !stale);
 					if (stale) return;
 					head = drawn;
 				}

@@ -6,7 +6,7 @@ import { composeFace } from './face.js';
 import { buildHead, type HeadMesh, type HeadPartName } from './head.js';
 import { composeMask } from './mask.js';
 import { rasterise, type Camera } from './raster.js';
-import { normalise, shade, type Vector } from './shade.js';
+import { dot, normalise, shade, type Vector } from './shade.js';
 import { halvings, sample, type Image } from './sample.js';
 import { decodeTexture } from './texture.js';
 
@@ -26,6 +26,8 @@ export interface HeadPictureOptions {
 	/** Pixels across the face mask. */
 	maskSize?: number;
 	camera?: Camera;
+	/** Where the camera stands, in degrees round the head: `yaw` shows more of its own right side, `pitch` more of its top. */
+	turn?: { yaw?: number; pitch?: number };
 	/** Off gives every part its flat colour. */
 	light?: boolean;
 	/** RGBA, 0-255. See-through edges blend with its colour even where it is clear. Clear black unless given. */
@@ -42,9 +44,9 @@ export interface HeadPicture {
 /** Drawn after everything solid, blended on and never hiding what follows. */
 const SEE_THROUGH: ReadonlySet<HeadPartName> = new Set(['mask', 'noseLine', 'glasses']);
 
-/** Draws the head without its body, facing the camera. */
+/** Draws the head without its body. */
 export async function drawHead(archive: Archive, mii: Mii, options: HeadPictureOptions = {}): Promise<HeadPicture> {
-	const { size = 512, maskSize = 512, camera = CAMERAS.face, light = true, background = [0, 0, 0, 0] } = options;
+	const { size = 512, maskSize = 512, camera = CAMERAS.face, light = true, turn = {}, background = [0, 0, 0, 0] } = options;
 	const [meshes, mask, face] = await Promise.all([buildHead(archive, mii), composeMask(archive, mii, maskSize), composeFace(archive, mii)]);
 
 	const colour = new Float32Array(size * size * 3).map((_, i) => background[i % 3] / 255);
@@ -55,13 +57,18 @@ export async function drawHead(archive: Archive, mii: Mii, options: HeadPictureO
 	const surface = [0, 0, 0, 0];
 	const [normal, toEye, strand]: Vector[] = [[0, 0, 0], [0, 0, 0], [0, 0, 0]];
 
+	const axes = viewAxes(turn.yaw ?? 0, turn.pitch ?? 0);
+
 	for (const mesh of meshes) {
 		const levels = await imageFor(archive, mesh, mask, face);
 		const blended = SEE_THROUGH.has(mesh.name);
 		if (blended && !levels) continue;
 		const base = [1, 3, 5].map((at) => parseInt(mesh.colour.slice(at, at + 2), 16) / 255);
-		const { uvs, positions, normals } = mesh;
-		const strands = mesh.strands && new Int8Array(mesh.strands.buffer, mesh.strands.byteOffset, mesh.strands.length);
+		const { uvs } = mesh;
+		// Everything is seen from the camera, light included, so turning the parts is all it takes.
+		const positions = turned(mesh.positions, 3, axes, camera.height);
+		const normals = turned(mesh.normals, 3, axes);
+		const strands = mesh.strands && turned(new Int8Array(mesh.strands.buffer, mesh.strands.byteOffset, mesh.strands.length), 4, axes).map((v) => v / 127);
 
 		const steps = levels && levels.length > 1 ? new Float64Array(6) : undefined;
 		rasterise(positions, mesh.indices, camera, size, { bothSides: mesh.name === 'glasses', steps }, (pixel, a, b, c, depth, wa, wb, wc) => {
@@ -92,7 +99,6 @@ export async function drawHead(archive: Archive, mii: Mii, options: HeadPictureO
 				for (let k = 0; k < 4; k++) surface[k] = (mesh.surface[a * 4 + k] * wa + mesh.surface[b * 4 + k] * wb + mesh.surface[c * 4 + k] * wc) / 255;
 				normalise(normal);
 				normalise(toEye);
-				if (strands) normalise(strand);
 				shade(texel, MATERIALS[mesh.name], normal, toEye, surface, strands && strand);
 			}
 			const cover = blended ? texel[3] : 1;
@@ -108,6 +114,30 @@ export async function drawHead(archive: Archive, mii: Mii, options: HeadPictureO
 		rgba[i * 4 + 3] = Math.round(alpha[i] * 255);
 	}
 	return { width: size, height: size, rgba };
+}
+
+/** The camera's right, up and backward directions once it has moved round the head. */
+function viewAxes(yaw: number, pitch: number): Vector[] {
+	const [y, p] = [(yaw * Math.PI) / 180, (pitch * Math.PI) / 180];
+	return [
+		[Math.cos(y), 0, Math.sin(y)],
+		[Math.sin(y) * Math.sin(p), Math.cos(p), -Math.cos(y) * Math.sin(p)],
+		[-Math.sin(y) * Math.cos(p), Math.sin(p), Math.cos(y) * Math.cos(p)]
+	];
+}
+
+/** Turns vectors about a point `height` up from the origin. `stride` is how many numbers each takes. */
+function turned(from: Float32Array | Int8Array, stride: number, axes: readonly Vector[], height = 0): Float32Array {
+	const out = new Float32Array(from.length);
+	const v = [0, 0, 0];
+	for (let i = 0; i < from.length; i += stride) {
+		v[0] = from[i];
+		v[1] = from[i + 1] - height;
+		v[2] = from[i + 2];
+		for (let k = 0; k < 3; k++) out[i + k] = dot(axes[k], v);
+		out[i + 1] += height;
+	}
+	return out;
 }
 
 type Rgba = Pick<HeadPicture, 'width' | 'height' | 'rgba'>;

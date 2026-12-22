@@ -78,3 +78,22 @@ test('drawHead: flat skin has the palette colour, and the light changes it', { s
 	assert.notDeepEqual(await at(true, 128, 60), skin);
 	assert.deepEqual(await at(true, 2, 2), [0, 0, 0, 0]);
 });
+
+test('drawHead: turning shows the back of the head, and a full turn comes back round', { skip }, async () => {
+	const read = readArchive(new Uint8Array(readFileSync(archivePath)));
+	assert.ok(read.ok);
+	const mii = randomMii('wiiu', rng(3));
+	Object.assign(mii.hair, { style: 33, flip: false });
+	Object.assign(mii.face, { skin: 0, wrinkles: 0, makeup: 0 });
+	const skin = parseInt(SKIN_COLOURS[0].slice(1), 16);
+	const skinPixels = async (yaw: number) => {
+		const { rgba } = await drawHead(read.archive, mii, { size: 128, light: false, turn: { yaw } });
+		let n = 0;
+		for (let i = 0; i < rgba.length; i += 4) if (((rgba[i] << 16) | (rgba[i + 1] << 8) | rgba[i + 2]) === skin && rgba[i + 3] === 255) n++;
+		return n;
+	};
+	const front = await skinPixels(0);
+	assert.ok(front > 500, `${front}`);
+	assert.ok((await skinPixels(180)) < front / 2);
+	assert.ok(Math.abs((await skinPixels(360)) - front) <= 2);
+});

@@ -46,7 +46,7 @@
 	<section>
 		<h2>What is not supported yet</h2>
 		<ul>
-			<li><strong>A full 3D preview.</strong> Without a face library the portrait is a simplified drawing, and wrinkles and makeup aren't drawn. With one, your Mii's head is real but its body is still simplified, it only faces forwards, and a Wii Mii's facial feature isn't drawn. PNG and GLB export, expressions and camera presets are not built yet.</li>
+			<li><strong>A full 3D preview.</strong> Without a face library the portrait is a simplified drawing, and wrinkles and makeup aren't drawn. With one, your Mii's head is real and you can turn it round, but the body is still simplified and a Wii Mii's facial feature isn't drawn. PNG and GLB export, expressions and camera presets are not built yet.</li>
 			<li><strong>Wii part order.</strong> The Wii's in-game ordering of parts isn't documented, so Wii grids are in numeric order. Wii U grids use the in-game order.</li>
 			<li><strong>Wii → Wii U conversion isn't lossless for every Mii.</strong> A Wii facial feature has no known Wii U equivalent and is dropped; the editor tells you when that happens.</li>
 		</ul>
