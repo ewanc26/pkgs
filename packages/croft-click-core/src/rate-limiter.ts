@@ -541,9 +541,23 @@ export class RateLimiter {
     }
 
     const resetWaitSeconds = Math.max(0, this.state.resetAt - Math.floor(Date.now() / 1000)) + 1;
+    const waitSeconds = Math.min(resetWaitSeconds, this.maxLedgerWaitSeconds);
+    const capped = waitSeconds < resetWaitSeconds;
+    const left = `${this.state.remaining.toLocaleString()} of ${this.state.limit.toLocaleString()} pts left`;
+    const after = capped
+      ? `, then sending the next batch, which re-reads the quota from the server`
+      : '';
+    const reason = headroomPts <= 0
+      ? `Waiting for the hourly write quota to reset (${left})` +
+        (capped ? `. Waiting ${waitSeconds}s${after}.` : '.')
+      : this.state.remaining <= headroomPts
+        ? `The hourly write quota has reached the ${Math.round(this.headroom * 100)}% kept free for other apps (${left}). ` +
+          (capped ? `Waiting ${waitSeconds}s${after}.` : 'Resuming when the window resets.')
+        : `Pausing to keep ${Math.round(this.headroom * 100)}% of the hourly write quota free for other apps (${left}). ` +
+          (capped ? `Waiting ${waitSeconds}s${after}.` : 'Resuming when the window resets.');
     await this.sleepReporting(
-      Math.min(resetWaitSeconds, this.maxLedgerWaitSeconds),
-      `Local quota ledger below headroom (${this.state.remaining}/${this.state.limit} pts, ${headroomPts} reserved) — re-probing server`,
+      waitSeconds,
+      reason,
       false,
       isCancelled,
       onWait,
