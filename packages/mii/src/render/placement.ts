@@ -1,3 +1,8 @@
+import { EYE_FACELINE_CORRECTION } from '../data/eye-faceline-correction.js';
+import { EYE_STYLE_CORRECTION } from '../data/eye-style-correction.js';
+import { EYEBROW_FACELINE_CORRECTION } from '../data/eyebrow-faceline-correction.js';
+import { eyeRotationOffset } from './eye-rotation.js';
+import { eyebrowRotationOffset } from './eyebrow-rotation.js';
 /**
  * Where feature textures land in a frontal render of the face.
  *
@@ -31,18 +36,35 @@ export function featureScale(part: PlacedPart, scale: number): number {
 }
 
 const ORIGIN_Y: Record<PlacedPart, { at0: number; perStep: number }> = {
-	eyes: { at0: 146.92, perStep: 8.618 },
-	eyebrows: { at0: 131.39, perStep: 8.612 },
-	mouth: { at0: 233.67, perStep: 8.646 }
+	// eyes: displayed-frame offset of +19 px (controlled yPosition 12-18 sweep, slope 8.4 px/step).
+	// eyebrows: displayed-frame median offset of +20 px (normal-frame template fit; wider spread).
+	eyes: { at0: 165.92, perStep: 8.618 },
+	eyebrows: { at0: 151.39, perStep: 8.612 },
+	// mouth: displayed-frame offset of about +15.5 px (visual reads at yPosition 6 and 12, and one check at 13).
+	mouth: { at0: 249.17, perStep: 8.646 }
 };
 
 /**
  * The frame y of a feature texture's own centre for a given `yPosition`. Fitted on
  * yPosition 7-15; values outside that range are extrapolated along the same line.
  */
-export function featureOriginY(part: PlacedPart, yPosition: number): number {
+export function featureOriginY(
+	part: PlacedPart,
+	yPosition: number,
+	eye?: { scale: number; rotation: number; style?: number; faceShape?: number },
+	eyebrow?: { rotation: number; faceShape?: number },
+): number {
 	const line = ORIGIN_Y[part];
-	return line.at0 + line.perStep * yPosition;
+	let correction = 0;
+	if (part === 'eyes' && eye) {
+		correction = eyeRotationOffset(eye.scale, eye.rotation)
+			+ (eye.style !== undefined ? (EYE_STYLE_CORRECTION[eye.style] ?? 0) : 0)
+			+ (eye.faceShape !== undefined ? (EYE_FACELINE_CORRECTION[eye.faceShape] ?? 0) : 0);
+	} else if (part === 'eyebrows' && eyebrow) {
+		correction = eyebrowRotationOffset(eyebrow.rotation)
+			+ (eyebrow.faceShape !== undefined ? (EYEBROW_FACELINE_CORRECTION[eyebrow.faceShape] ?? 0) : 0);
+	}
+	return line.at0 + line.perStep * yPosition + correction;
 }
 
 /** Frame pixels the inner edge of an eye or eyebrow moves outward for each step of `xSpacing`. */
