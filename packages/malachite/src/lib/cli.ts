@@ -161,7 +161,7 @@ export const spec: CliSpec = {
     { note: 'Sign in once (opens your browser)', command: 'malachite --login --handle you.bsky.social' },
     { note: 'Import a Last.fm export', command: 'malachite -i lastfm-export.csv' },
     { note: 'Fetch from Last.fm instead of a file', command: 'malachite --lastfm-user alice --lastfm-api-key <key>' },
-    { note: 'Fetch from ListenBrainz with your user token', command: 'malachite -m listenbrainz --listenbrainz-token <token>' },
+    { note: 'Fetch from ListenBrainz with your user token', command: 'LISTENBRAINZ_TOKEN=<token> malachite -m listenbrainz' },
     { note: 'Import a Spotify export', command: 'malachite -m spotify -i spotify-export/' },
     { note: 'Merge sources', command: 'malachite -m combined -i lastfm.csv --spotify-input spotify/' },
     { note: 'Remove duplicates (shows the plan first)', command: 'malachite -m deduplicate' },
@@ -1234,8 +1234,11 @@ async function main({ values }: { values: CliValues }): Promise<void> {
       rawRecordCount = youtubeRecords.length;
       records = youtubeRecords.map(record => convertYouTubeMusicToPlayRecord(record, cfg, isDebug)).filter((r): r is PlayRecord => r !== null);
     } else if (mode === 'listenbrainz') {
+      if (!args.input) {
+        throw new Error('-m listenbrainz needs --input <file>, or a token (--listenbrainz-token or LISTENBRAINZ_TOKEN) to fetch listens.');
+      }
       log.info('Importing from ListenBrainz export...');
-      const listenbrainzRecords = parseListenBrainzJson(args.input!);
+      const listenbrainzRecords = parseListenBrainzJson(args.input);
       rawRecordCount = listenbrainzRecords.length;
       records = listenbrainzRecords.map(record => convertListenBrainzToPlayRecord(record, cfg, isDebug)).filter((r): r is PlayRecord => r !== null);
     } else {
