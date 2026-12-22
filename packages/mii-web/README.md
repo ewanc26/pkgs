@@ -16,6 +16,9 @@ SvelteKit editor for Wii and Wii U era Miis, built on [`@ewanc26/mii`](../mii). 
   `@ewanc26/mii`'s palettes, measured from a local reference renderer.
 - A simplified drawing of the Mii being made (`MiiSketch.svelte`), used for the portrait and for
   the style pickers. Its shapes are rough versions of the real parts.
+- A "Whole body" view: our own drawn body, head to feet, in the favourite colour with grey
+  trousers. Height lengthens the torso, arms and legs; weight widens them. It is an original design
+  sized by eye, not Nintendo's body model or scaling.
 - Undo, and a randomiser that keeps the Mii's name, creator, birthday and sex.
 - Optional face library: load `FFLResHigh.dat` from your own console and the preview shows the
   Mii's real head, lit, on the simplified body (`MiiHead.svelte`, drawn by `@ewanc26/mii`'s
@@ -28,7 +31,7 @@ SvelteKit editor for Wii and Wii U era Miis, built on [`@ewanc26/mii`](../mii). 
 
 ## What it does not do yet
 
-- **No real body.** Its shape isn't in the face library. The Wii facial feature is saved but never drawn;
+- **No real body.** Nintendo's body model isn't in the face library, so the body is our own drawing and doesn't turn with the head. The Wii facial feature is saved but never drawn;
   without a face library the portrait is a sketch, and wrinkles and makeup aren't drawn either. PNG/GLB export, expressions
   and camera presets are not built.
 - **No PNID import.** Pretendo's terms grant no third-party API access; see

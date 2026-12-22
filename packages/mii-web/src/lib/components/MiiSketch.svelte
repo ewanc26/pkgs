@@ -7,6 +7,24 @@
 	export const PORTRAIT = '10 0 492 538';
 	/** How far up a Mii stands in the portrait: a taller one shows more body. */
 	export const riseOf = (mii: Mii): number => (mii.height - 64) * 0.62;
+	/** The whole figure, head to feet, as an SVG viewBox. */
+	export const WHOLE = '-60 40 632 780';
+	/** Where the feet stand in the whole view. */
+	const GROUND = 805;
+
+	/** Our own body's measurements in the 512 frame: height stretches the torso, arms and legs; weight widens them. */
+	export const bodyOf = (mii: Mii) => {
+		const girth = 0.78 + (mii.weight / 127) * 0.56;
+		const tall = 0.78 + (mii.height / 127) * 0.5;
+		const neck = 404;
+		const waist = neck + 168 * tall;
+		const hips = waist + 34;
+		const feet = hips + 128 * tall;
+		return { girth, tall, neck, waist, hips, feet, shoulder: 80 * girth, hip: 72 * girth, arm: 150 * tall, armWidth: 36 * Math.sqrt(girth), leg: 56 * girth };
+	};
+
+	/** How far up the figure is moved: in the portrait a taller Mii shows more body; in the whole view the feet stay on the ground. */
+	export const liftOf = (mii: Mii, whole = false): number => (whole ? bodyOf(mii).feet + 22 - GROUND : riseOf(mii));
 </script>
 
 <script lang="ts">
@@ -18,7 +36,8 @@
 		mii,
 		view,
 		label,
-		headless = false
+		headless = false,
+		whole = false
 	}: {
 		mii: Mii;
 		/** Crop, in the placement model's 512-pixel frame; without one, the whole portrait. */
@@ -27,6 +46,8 @@
 		label?: string;
 		/** Draw only the body, for a real head to go on top. */
 		headless?: boolean;
+		/** Show the whole figure, head to feet, unless a crop is given. */
+		whole?: boolean;
 	} = $props();
 
 	// Drawn in the same frame as the package's placement model, so parts land where it puts them.
@@ -149,10 +170,15 @@
 	const TASH = ['', 'M-37 16 Q-30 -20 0 -18 Q30 -20 37 16 Q0 4 -37 16 Z', 'M-46 8 Q-22 -14 0 -4 Q22 -14 46 8 Q20 8 0 4 Q-20 8 -46 8 Z', 'M-46 54 V8 Q-40 -18 0 -14 Q40 -18 46 8 V54 H34 V12 Q26 0 0 0 Q-26 0 -34 12 V54 Z', 'M-46 10 Q-30 -12 0 -10 Q30 -12 46 10 Q0 0 -46 10 Z', 'M-14 26 H14 L6 42 H-6 Z'];
 	const BEARD = ['', 'M226 408 Q256 396 286 408 L272 450 L256 436 L240 450 Z', 'M196 386 Q256 420 316 386 L304 440 L284 430 L268 456 L256 440 L244 456 L228 430 L208 440 Z', 'M132 290 Q150 384 256 400 Q362 384 380 290 Q392 400 330 442 L300 436 L276 462 L256 446 L236 462 L212 436 L182 442 Q120 400 132 290 Z', 'M130 260 L142 262 Q150 350 206 396 Q256 408 306 396 Q362 350 370 262 L382 260 Q384 372 296 432 Q256 442 216 432 Q128 372 130 260 Z', 'M130 268 Q160 334 200 330 Q256 318 312 330 Q352 334 382 268 Q388 400 296 440 Q256 450 216 440 Q124 400 130 268 Z M212 350 Q256 334 300 350 Q296 386 256 388 Q216 386 212 350 Z'];
 
-	/** Half the body's width: weight only. */
-	const body = $derived((156 + (mii.weight - 64) * 0.95) / 2);
+	const fig = $derived(bodyOf(mii));
+	const TROUSERS = '#5b5d66';
+	const SHOES = '#3a2f2a';
 	/** Crops stay on the part they show. */
-	const rise = $derived(view ? 0 : riseOf(mii));
+	const rise = $derived(view ? 0 : liftOf(mii, whole));
+	const torso = $derived.by(() => {
+		const { neck, waist, hips, shoulder: s, hip: h } = fig;
+		return `M${CX - 26} ${neck} Q${CX - s * 0.8} ${neck + 4} ${CX - s} ${neck + 40} L${CX - h} ${waist} L${CX - h} ${hips} L${CX + h} ${hips} L${CX + h} ${waist} L${CX + s} ${neck + 40} Q${CX + s * 0.8} ${neck + 4} ${CX + 26} ${neck} Z`;
+	});
 	const mole = $derived({ x: 145.5 + mii.mole.xPosition * 13.7, y: 165 + mii.mole.yPosition * 8.35, r: 2 + mii.mole.scale * 1.12 });
 </script>
 
@@ -194,7 +220,7 @@
 	{/if}
 {/snippet}
 
-<svg viewBox={view ?? PORTRAIT} role={label ? 'img' : undefined} aria-label={label} aria-hidden={label ? undefined : 'true'}>
+<svg viewBox={view ?? (whole ? WHOLE : PORTRAIT)} role={label ? 'img' : undefined} aria-label={label} aria-hidden={label ? undefined : 'true'}>
 	<g transform={`translate(0 ${-rise})`} data-part="figure">
 	{#if !headless}
 	<g transform={mii.hair.flip ? 'translate(512) scale(-1 1)' : undefined} data-part="hair-back">
@@ -216,7 +242,20 @@
 	</g>
 	{/if}
 
-	<path d={`M${CX - body} 600 L${CX - body} 520 Q${CX - body} 436 ${CX - body * 0.5} 414 Q${CX} 396 ${CX + body * 0.5} 414 Q${CX + body} 436 ${CX + body} 520 L${CX + body} 600 Z`} fill={shirt} stroke={shade(shirt, 0.8)} stroke-width="3" data-part="body" />
+	<g data-part="body">
+		{#each [-1, 1] as side (side)}
+			{@const x = CX + side * (fig.shoulder + fig.armWidth * 0.2)}
+			<g transform={`rotate(${-side * 12} ${x} ${fig.neck + 40})`}>
+				<rect x={x - fig.armWidth / 2} y={fig.neck + 30} width={fig.armWidth} height={fig.arm} rx={fig.armWidth / 2} fill={shirt} stroke={shade(shirt, 0.8)} stroke-width="3" />
+				<circle cx={x} cy={fig.neck + 30 + fig.arm} r={fig.armWidth * 0.62} fill={skin} stroke={shade(skin, 0.78)} stroke-width="3" />
+			</g>
+			<rect x={CX + side * (fig.hip - fig.leg / 2 - 4) - fig.leg / 2} y={fig.hips - 10} width={fig.leg} height={fig.feet - fig.hips + 10} fill={TROUSERS} stroke={shade(TROUSERS, 0.8)} stroke-width="3" />
+			<ellipse cx={CX + side * (fig.hip - fig.leg / 2 + 2)} cy={fig.feet + 6} rx={fig.leg * 0.72} ry="16" fill={SHOES} />
+		{/each}
+		<rect x={CX - fig.hip} y={fig.waist - 4} width={fig.hip * 2} height={fig.hips - fig.waist + 24} rx="8" fill={TROUSERS} stroke={shade(TROUSERS, 0.8)} stroke-width="3" />
+		<path d={torso} fill={shirt} stroke={shade(shirt, 0.8)} stroke-width="3" stroke-linejoin="round" />
+		<rect x={CX - 26} y={fig.neck - 30} width="52" height="44" fill={shade(skin, 0.9)} />
+	</g>
 	{#if !headless}
 	<path d={facePath} fill={skin} stroke={shade(skin, 0.78)} stroke-width="3" />
 

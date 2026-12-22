@@ -150,15 +150,15 @@ describe('MiiSketch', () => {
 		expect(draw(() => {}).querySelector('svg')?.getAttribute('aria-hidden')).toBe('true');
 	});
 
-	it('widens the body with weight only, and raises the figure with height only', () => {
+	it('changes the body with height and weight, and raises the figure with height only', () => {
 		const at = (height: number, weight: number) => {
 			const el = draw((mii) => Object.assign(mii, { height, weight }));
-			return [el.querySelector('[data-part=body]')?.getAttribute('d'), el.querySelector('[data-part=figure]')?.getAttribute('transform')];
+			return [el.querySelector('[data-part=body]')?.innerHTML, el.querySelector('[data-part=figure]')?.getAttribute('transform')];
 		};
 		const [body, figure] = at(64, 64);
 		const [tallBody, tallFigure] = at(127, 64);
 		const [wideBody, wideFigure] = at(64, 127);
-		expect(tallBody).toBe(body);
+		expect(tallBody).not.toBe(body);
 		expect(tallFigure).not.toBe(figure);
 		expect(wideBody).not.toBe(body);
 		expect(wideFigure).toBe(figure);
@@ -207,5 +207,27 @@ describe('MiiHead', () => {
 		const el = render(MiiSketch, { mii: defaultMii('wiiu'), headless: true });
 		expect(el.querySelectorAll('[data-part=body]')).toHaveLength(1);
 		expect(el.querySelectorAll('[data-part=mouth], [data-part=eye], [data-part=hair-back], [data-part=hair-front]')).toHaveLength(0);
+	});
+});
+
+describe('MiiSketch body', () => {
+	it('grows taller with height and wider with weight, and the whole view keeps the feet on the ground', async () => {
+		const { bodyOf, liftOf } = await import('./MiiSketch.svelte');
+		const at = (height: number, weight: number) => {
+			const mii = defaultMii('wiiu');
+			mii.height = height;
+			mii.weight = weight;
+			return mii;
+		};
+		expect(bodyOf(at(127, 64)).feet).toBeGreaterThan(bodyOf(at(0, 64)).feet);
+		expect(bodyOf(at(64, 127)).shoulder).toBeGreaterThan(bodyOf(at(64, 0)).shoulder);
+		expect(bodyOf(at(64, 0)).feet).toBe(bodyOf(at(64, 127)).feet);
+		for (const mii of [at(0, 0), at(127, 127)]) expect(bodyOf(mii).feet - liftOf(mii, true)).toBeCloseTo(bodyOf(at(64, 64)).feet - liftOf(at(64, 64), true));
+	});
+
+	it('draws a whole figure, with arms, legs and shoes, only when asked', () => {
+		const whole = render(MiiSketch, { mii: defaultMii('wiiu'), whole: true });
+		expect(whole.querySelector('svg')?.getAttribute('viewBox')).not.toBe(render(MiiSketch, { mii: defaultMii('wiiu') }).querySelector('svg')?.getAttribute('viewBox'));
+		expect(whole.querySelectorAll('[data-part="body"] ellipse')).toHaveLength(2);
 	});
 });

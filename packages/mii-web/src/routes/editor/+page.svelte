@@ -50,6 +50,8 @@
 	const libraryStore = typeof indexedDB === 'undefined' ? memoryStore() : indexedDbStore(indexedDB);
 	/** Which way the preview's head faces, in degrees. Only for looking: it isn't part of the Mii. */
 	let yaw = $state(0);
+	/** Whether the preview shows the whole figure or just head and shoulders. Only for looking. */
+	let wholeBody = $state(false);
 	const facing = (degrees: number) => ((((Math.round(degrees) + 180) % 360) + 360) % 360) - 180;
 	function dragHead(event: PointerEvent) {
 		const el = event.currentTarget as HTMLElement;
@@ -315,9 +317,9 @@
 {#snippet picture(of: Mii, view?: string, label?: string)}
 	{#if library}
 		<!-- A style's picture is small, so it can be drawn smaller. -->
-		<MiiHead archive={library.archive} mii={of} {view} {label} yaw={view ? 0 : yaw} sizes={view ? [256, 512] : undefined} />
+		<MiiHead archive={library.archive} mii={of} {view} {label} whole={wholeBody} yaw={view ? 0 : yaw} sizes={view ? [256, 512] : undefined} />
 	{:else}
-		<MiiSketch mii={of} {view} {label} />
+		<MiiSketch mii={of} {view} {label} whole={wholeBody} />
 	{/if}
 {/snippet}
 
@@ -383,6 +385,7 @@
 							<button type="button" onclick={() => (yaw = 0)} disabled={yaw === 0}>Reset</button>
 						</div>
 					{/if}
+					<label class="whole"><input type="checkbox" bind:checked={wholeBody} /> Whole body</label>
 				</figcaption>
 			</figure>
 			<fieldset class="gen">
