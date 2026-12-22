@@ -36,3 +36,4 @@ export {
 } from '../data/palette.js';
 export { buildHead, headParts, type HeadMesh, type HeadPart, type HeadPartName } from './head.js';
 export { composeFace, type FaceImage } from './face.js';
+export { CAMERAS, drawHead, type Camera, type HeadPicture, type HeadPictureOptions } from './picture.js';

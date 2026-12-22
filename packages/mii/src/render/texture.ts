@@ -53,6 +53,8 @@ export interface DecodedTexture {
 	/** `width * height * bytesPerElement` bytes, rows tightly packed, padding removed. */
 	pixels: Uint8Array;
 	placeholder: boolean;
+	/** How many sizes of this texture the library stores, this one included; 1 when not given. */
+	levels?: number;
 }
 
 /** De-tiles the first mip level of an inflated texture record. */
@@ -73,7 +75,7 @@ export function decodeTexture(inflated: Uint8Array): DecodedTexture | undefined 
 		const from = y * surface.pitch * bpe;
 		pixels.set(surface.pixels.subarray(from, from + width * bpe), y * width * bpe);
 	}
-	return { width, height, bytesPerElement: bpe, pixels, placeholder: layout.placeholder };
+	return { width, height, bytesPerElement: bpe, pixels, placeholder: layout.placeholder, levels: Math.max(1, trailer.mipCount) };
 }
 
 /**

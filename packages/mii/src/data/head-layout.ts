@@ -28,3 +28,6 @@ export const FACES: readonly { up: number; forward: number; beard: readonly [num
 export const NOSE = { base: 0.4, step: 0.175, y: 36.5, z: 26 };
 export const GLASSES = { base: 0.4, step: 0.15, y: 46, z: 28 };
 export const HEIGHT_STEP = 1.5;
+
+/** Texture slot of hair style 0's hat. Most hats have no texture of their own. */
+export const CAP_TEXTURES = 3;

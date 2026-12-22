@@ -30,8 +30,8 @@ test('every eye and eyebrow style has a resting angle', () => {
 
 test('positions agree with centres measured on reference masks, in 1/64ths', () => {
 	const mii = base();
-	near(of(mii, 'eyes')[0].centre[0], (185.79 / 512) * 64, 0.06, 'eye x');
-	near(of(mii, 'eyes')[0].centre[1], (225.09 / 512) * 64, 0.06, 'eye y');
+	near(of(mii, 'eyes')[1].centre[0], (185.79 / 512) * 64, 0.06, 'eye x');
+	near(of(mii, 'eyes')[1].centre[1], (225.09 / 512) * 64, 0.06, 'eye y');
 	near(of(mii, 'mouth')[0].centre[1], (337.46 / 512) * 64, 0.06, 'mouth y');
 	near(of(mii, 'mole')[0].centre[0], 32, 0.01, 'mole x');
 });
@@ -40,7 +40,9 @@ test('turning an eye keeps its inner edge still, and the pair stays mirrored', (
 	const hinge = (rotation: number) => {
 		const mii = base();
 		mii.eyes.rotation = rotation;
-		const [left, right] = of(mii, 'eyes');
+		// The left of the picture is drawn last, so it is on top where the eyes overlap.
+		const [right, left] = of(mii, 'eyes');
+		assert.ok(left.centre[0] < right.centre[0]);
 		near(left.centre[0] + right.centre[0], 64, 1e-9, 'mirror');
 		assert.equal(left.centre[1], right.centre[1]);
 		return [left.centre[0] + left.across[0] / 2, left.centre[1] + left.across[1] / 2];
