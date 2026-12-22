@@ -36,6 +36,8 @@ SvelteKit editor for Wii and Wii U era Miis, built on [`@ewanc26/mii`](../mii). 
 - **No real body.** Nintendo's body model isn't in the face library, so the body is our own drawing and doesn't turn with the head. The Wii facial feature is saved but never drawn;
   without a face library the portrait is a sketch, and wrinkles and makeup aren't drawn either. PNG/GLB export and camera presets are not built; the sketch shown without a face library has no
   expressions.
+- **Birthday "Not set" is an assumption.** The editor treats a birthday of 0 as not set, which is our
+  reading of the file format rather than something checked against a console.
 - **No PNID import.** Pretendo's terms grant no third-party API access; see
   [`../mii/docs/pnid.md`](../mii/docs/pnid.md). Import a `.ffsd` instead.
 - The Playwright flow against Atmosphere in a Box (sign in, create, reload, edit, delete). Component tests exist: `pnpm test`. `pnpm test:e2e` drives the editor in your installed Google Chrome (a throwaway profile, no browser download) to check the face-library picker end to end; it skips without Chrome or your `FFLResHigh.dat`.
