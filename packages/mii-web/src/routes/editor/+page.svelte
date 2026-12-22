@@ -207,6 +207,34 @@
 		}
 	});
 
+	// ─── save step ──────────────────────────────────────────────────────────────
+
+	/** Asks before saving: the Mii as last saved beside the new one, and which sections changed. */
+	let saveStep = $state<HTMLDialogElement>();
+	const before = $derived.by(() => {
+		const entry = editingRkey ? saved.find((s) => s.rkey === editingRkey) : undefined;
+		return entry?.mii.ok ? entry.mii.value : undefined;
+	});
+	const SECTION_OF: Record<string, string> = { face: 'Face', hair: 'Hair', eyebrows: 'Eyebrows', eyes: 'Eyes', nose: 'Nose', mouth: 'Mouth', facialHair: 'Facial hair', glasses: 'Glasses', mole: 'Mole' };
+	const changedSections = $derived.by(() => {
+		if (!before) return [];
+		const now = $state.snapshot(mii) as unknown as Record<string, unknown>;
+		const was = before as unknown as Record<string, unknown>;
+		const out = new Set<string>();
+		for (const key of new Set([...Object.keys(now), ...Object.keys(was)])) {
+			if (JSON.stringify(now[key]) !== JSON.stringify(was[key])) out.add(SECTION_OF[key] ?? 'Basics');
+		}
+		return [...out];
+	});
+	function askToSave() {
+		if (!client || issues.length > 0) return;
+		saveStep?.showModal();
+	}
+	function confirmSave() {
+		saveStep?.close();
+		save();
+	}
+
 	const save = () =>
 		guarded(async () => {
 			if (!client) return;
@@ -355,7 +383,7 @@
 			<button type="button" class="btn" onclick={surprise}><Dices size={16} /> Randomise</button>
 			<button type="button" class="btn" onclick={newMii} disabled={busy}><FilePlus size={16} /> New</button>
 			{#if client}
-				<button type="button" class="btn primary" onclick={save} disabled={busy || issues.length > 0}><Save size={16} /> {editingRkey ? 'Save changes' : 'Save'}</button>
+				<button type="button" class="btn primary" onclick={askToSave} disabled={busy || issues.length > 0}><Save size={16} /> {editingRkey ? 'Save changes' : 'Save'}</button>
 			{/if}
 		</div>
 	</header>
@@ -567,6 +595,34 @@
 		</div>
 	</div>
 </main>
+
+<dialog class="save-step" bind:this={saveStep} aria-labelledby="save-step-title" onclick={(e) => e.target === saveStep && saveStep?.close()}>
+	<h2 id="save-step-title">{before ? 'Save these changes?' : 'Save this Mii?'}</h2>
+	<div class="compare">
+		{#if before}
+			<figure>
+				<div class="face">
+					{#if library}<MiiHead archive={library.archive} mii={before} label={`${before.name || 'Mii'} as last saved`} expression={3} sizes={[256, 512]} />{:else}<MiiSketch mii={before} label={`${before.name || 'Mii'} as last saved`} />{/if}
+				</div>
+				<figcaption>Before</figcaption>
+			</figure>
+			<span class="arrow" aria-hidden="true">→</span>
+		{/if}
+		<figure>
+			<div class="face">
+				{#if library}<MiiHead archive={library.archive} mii={mii} label={`${mii.name || 'Mii'} as it will be saved`} expression={1} sizes={[256, 512]} />{:else}<MiiSketch {mii} label={`${mii.name || 'Mii'} as it will be saved`} />{/if}
+			</div>
+			<figcaption>{before ? 'After' : mii.name || 'New Mii'}</figcaption>
+		</figure>
+	</div>
+	<p class="what">
+		{#if !before}It will be a new record in your account.{:else if changedSections.length}Changed: {changedSections.join(', ')}.{:else}Nothing has changed since it was last saved.{/if}
+	</p>
+	<div class="row end">
+		<button type="button" class="btn" onclick={() => saveStep?.close()}>Keep editing</button>
+		<button type="button" class="btn primary" onclick={confirmSave} disabled={busy}><Save size={16} /> {before ? 'Save changes' : 'Save'}</button>
+	</div>
+</dialog>
 
 <style>
 	main {
@@ -908,6 +964,57 @@
 		cursor: pointer;
 		font: inherit;
 		text-align: center;
+	}
+	.save-step {
+		/* The page's reset takes away a dialog's own centring. */
+		margin: auto;
+		width: min(34rem, calc(100vw - 2rem));
+		padding: 1.25rem;
+		border: 1px solid var(--border);
+		border-radius: 1rem;
+		background: var(--surface);
+		color: var(--text);
+	}
+	.save-step::backdrop {
+		background: rgb(0 0 0 / 0.55);
+	}
+	.save-step h2 {
+		margin: 0 0 1rem;
+		font-size: 1.2rem;
+	}
+	.compare {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		gap: 0.75rem;
+	}
+	.compare figure {
+		flex: 1 1 0;
+		max-width: 13rem;
+		margin: 0;
+		text-align: center;
+	}
+	.compare .face {
+		aspect-ratio: 432 / 472;
+		overflow: hidden;
+		border-radius: 0.75rem;
+		background: linear-gradient(#cfe9f7, #f4fafd);
+	}
+	.compare figcaption {
+		margin-top: 0.4rem;
+		font-size: 0.85rem;
+		color: var(--text-muted);
+	}
+	.compare .arrow {
+		font-size: 1.5rem;
+		color: var(--accent-bright);
+	}
+	.save-step .what {
+		margin: 1rem 0;
+		color: var(--text-muted);
+	}
+	.row.end {
+		justify-content: flex-end;
 	}
 	.btn {
 		position: relative;
