@@ -28,6 +28,8 @@ export interface HeadPictureOptions {
 	camera?: Camera;
 	/** Where the camera stands, in degrees round the head: `yaw` shows more of its own right side, `pitch` more of its top. */
 	turn?: { yaw?: number; pitch?: number };
+	/** Index into `EXPRESSIONS`; normal unless given. */
+	expression?: number;
 	/** Off gives every part its flat colour. */
 	light?: boolean;
 	/** RGBA, 0-255. See-through edges blend with its colour even where it is clear. Clear black unless given. */
@@ -47,7 +49,7 @@ const SEE_THROUGH: ReadonlySet<HeadPartName> = new Set(['mask', 'noseLine', 'gla
 /** Draws the head without its body. */
 export async function drawHead(archive: Archive, mii: Mii, options: HeadPictureOptions = {}): Promise<HeadPicture> {
 	const { size = 512, maskSize = 512, camera = CAMERAS.face, light = true, turn = {}, background = [0, 0, 0, 0] } = options;
-	const [meshes, mask, face] = await Promise.all([buildHead(archive, mii), composeMask(archive, mii, maskSize), composeFace(archive, mii)]);
+	const [meshes, mask, face] = await Promise.all([buildHead(archive, mii), composeMask(archive, mii, maskSize, options.expression), composeFace(archive, mii)]);
 
 	const colour = new Float32Array(size * size * 3).map((_, i) => background[i % 3] / 255);
 	const alpha = new Float32Array(size * size).fill(background[3] / 255);
