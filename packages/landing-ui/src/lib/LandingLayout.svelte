@@ -25,6 +25,8 @@
 		directoryUrl?: string;
 		/** Show the AT Protocol trademark attribution. */
 		showAtprotoNotice?: boolean;
+		/** Further trademark attribution, shown with the AT Protocol one. */
+		trademarks?: Snippet;
 		webVersion?: string;
 		cliVersion?: string;
 		children: Snippet;
@@ -43,6 +45,7 @@
 		supportUrl = 'https://ewancroft.uk/support',
 		directoryUrl = 'https://croft.click',
 		showAtprotoNotice = true,
+		trademarks,
 		webVersion,
 		cliVersion,
 		children
@@ -137,6 +140,9 @@
 				rel="noopener">trademark policy</a
 			>.
 		</span>
+	{/if}
+	{#if trademarks}
+		<span class="footer-trademark">{@render trademarks()}</span>
 	{/if}
 </footer>
 
@@ -311,7 +317,8 @@
 		color: var(--muted);
 		opacity: 0.55;
 	}
-	.footer-trademark a {
+	.footer-trademark :global(a) {
+		color: inherit;
 		text-decoration: underline;
 		text-underline-offset: 2px;
 	}

@@ -1,9 +1,12 @@
 import { mount, unmount, flushSync } from 'svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { defaultMii } from '../editor/state.ts';
+import { defaultMii, setPath } from '../editor/state.ts';
 import { gridFor } from '../editor/grids.ts';
 import ColourPicker from './ColourPicker.svelte';
-import Placeholder from './Placeholder.svelte';
+import MiiSketch from './MiiSketch.svelte';
+import { EYE_LOOKS, BROW_LOOKS, FACE_LOOKS, HAIR_LOOKS, MOUTH_LOOKS, NOSE_LOOKS } from '../preview/styles.ts';
+import { PALETTES } from '../preview/palette.ts';
+import { RANGES } from '@ewanc26/mii';
 import RangeSlider from './RangeSlider.svelte';
 import StyleGrid from './StyleGrid.svelte';
 
@@ -89,6 +92,11 @@ describe('ColourPicker', () => {
 		expect(onpick).toHaveBeenCalledWith(5);
 	});
 
+	it('names its swatches', () => {
+		const el = render(ColourPicker, { label: 'Hair colour', value: 7, max: 7, swatches: PALETTES['hair.colour'], onpick: () => {} });
+		expect(el.querySelector('[aria-checked=true]')?.getAttribute('aria-label')).toBe('Hair colour: Blond');
+	});
+
 	it('arrow keys step through the palette and stop at the ends', () => {
 		const onpick = vi.fn();
 		const el = render(ColourPicker, { label: 'Hair colour', value: 7, max: 7, onpick });
@@ -129,14 +137,55 @@ describe('RangeSlider', () => {
 	});
 });
 
-describe('Placeholder', () => {
-	it('says plainly that it is a sketch, and shows a mole only when enabled', () => {
+describe('MiiSketch', () => {
+	const draw = (edit: (mii: ReturnType<typeof defaultMii>) => void, label?: string) => {
 		const mii = defaultMii('wiiu');
-		const el = render(Placeholder, { mii });
-		expect(el.querySelector('figcaption')?.textContent).toContain('Placeholder sketch');
-		expect(el.querySelector('svg')?.getAttribute('role')).toBe('img');
-		const without = el.querySelectorAll('circle').length;
-		const withMole = render(Placeholder, { mii: { ...mii, mole: { ...mii.mole, enabled: true } } });
-		expect(withMole.querySelectorAll('circle').length).toBe(without + 1);
+		edit(mii);
+		return render(MiiSketch, { mii, label });
+	};
+
+	it('is an image with a name when labelled, and decorative otherwise', () => {
+		expect(draw(() => {}, 'Preview of Mii').querySelector('svg')?.getAttribute('role')).toBe('img');
+		expect(draw(() => {}).querySelector('svg')?.getAttribute('aria-hidden')).toBe('true');
+	});
+
+	it('widens the body with weight only, and raises the figure with height only', () => {
+		const at = (height: number, weight: number) => {
+			const el = draw((mii) => Object.assign(mii, { height, weight }));
+			return [el.querySelector('[data-part=body]')?.getAttribute('d'), el.querySelector('[data-part=figure]')?.getAttribute('transform')];
+		};
+		const [body, figure] = at(64, 64);
+		const [tallBody, tallFigure] = at(127, 64);
+		const [wideBody, wideFigure] = at(64, 127);
+		expect(tallBody).toBe(body);
+		expect(tallFigure).not.toBe(figure);
+		expect(wideBody).not.toBe(body);
+		expect(wideFigure).toBe(figure);
+	});
+
+	it('describes every style and colour the formats allow', () => {
+		const max = (path: string) => RANGES.wiiu[path].max + 1;
+		expect([HAIR_LOOKS, EYE_LOOKS, BROW_LOOKS, MOUTH_LOOKS, NOSE_LOOKS, FACE_LOOKS]).toEqual(
+			['hair.style', 'eyes.style', 'eyebrows.style', 'mouth.style', 'nose.style', 'face.shape'].map(max)
+		);
+		for (const [path, swatches] of Object.entries(PALETTES)) expect(swatches, path).toHaveLength(max(path));
+	});
+
+	it('draws optional parts only when the Mii has them', () => {
+		for (const [part, edit] of [
+			['mole', (m) => (m.mole.enabled = true)],
+			['glasses', (m) => (m.glasses.style = 1)],
+			['mustache', (m) => (m.facialHair.mustache = 1)]
+		] as [string, (m: ReturnType<typeof defaultMii>) => void][]) {
+			expect(draw(() => {}).querySelector(`[data-part=${part}]`), part).toBeNull();
+			expect(draw(edit).querySelector(`[data-part=${part}]`), part).not.toBeNull();
+		}
+	});
+
+	it('changes with every field it claims to show', () => {
+		const plain = draw(() => {}).innerHTML;
+		for (const path of ['face.shape', 'face.skin', 'hair.style', 'hair.colour', 'eyes.scale', 'eyes.rotation', 'eyes.xSpacing', 'eyes.yScale', 'eyebrows.colour', 'eyebrows.rotation', 'nose.style', 'mouth.yPosition', 'favouriteColour', 'height', 'weight']) {
+			expect(draw((m) => setPath(m, path, RANGES.wiiu[path].max)).innerHTML, path).not.toBe(plain);
+		}
 	});
 });

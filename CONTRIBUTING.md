@@ -121,7 +121,7 @@ n (like pressing Stop mid-sync) and retry.
 
 TypeScript/Svelte packages are **AGPL-3.0-only** (Rust tools are MIT). By submitting a contribution you agree it's licensed under the same terms; if that's a problem for something you want to contribute, raise it before you build it.
 
-"AT Protocol" and related terms are trademarks of Bluesky Social PBC. This project is independent and not affiliated with or endorsed by Bluesky Social PBC. Keep that nuance in mind when writing docs or naming things, and see [TRADEMARKS.md](TRADEMARKS.md).
+"AT Protocol" and related terms are trademarks of Bluesky Social PBC. "Mii", "Wii" and "Wii U" are trademarks of Nintendo. This project is independent and not affiliated with or endorsed by either company. Keep that nuance in mind when writing docs or naming things, and see [TRADEMARKS.md](TRADEMARKS.md).
 
 ## Other ways to help
 

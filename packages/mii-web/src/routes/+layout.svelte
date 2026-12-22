@@ -11,9 +11,9 @@
 </script>
 
 <LandingLayout
-	name="mii"
+	name="@mii"
 	{logo}
-	logoAlt="mii"
+	logoAlt="@mii"
 	subtitle="Wii &amp; Wii U Miis"
 	footerTagline="your Mii, your repo"
 	footerSourceUrl="https://github.com/ewanc26/pkgs/tree/main/packages/mii"
@@ -23,4 +23,8 @@
 	{cliVersion}
 >
 	{@render children()}
+	{#snippet trademarks()}
+		“Mii”, “Wii” and “Wii U” are trademarks of Nintendo. @mii is an unofficial project, not affiliated with or
+		endorsed by Nintendo. See the <a href={`${resolve('/about')}#trademarks`}>trademark notice</a>.
+	{/snippet}
 </LandingLayout>

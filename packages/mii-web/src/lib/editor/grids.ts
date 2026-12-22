@@ -46,3 +46,9 @@ export function gridFor(part: OrderedPart, generation: Generation): Grid {
 export function wiiStyleMax(part: OrderedPart): number {
 	return RANGES.wii[STYLE_PATH[part]].max;
 }
+
+/** One numeric page for a short list of styles (glasses, mustaches, beards). */
+export function shortGrid(path: string, generation: Generation): Grid {
+	const { min, max } = RANGES[generation][path];
+	return { editorOrder: true, pages: [Array.from({ length: max - min + 1 }, (_, i) => ({ id: min + i, enabled: true }))] };
+}

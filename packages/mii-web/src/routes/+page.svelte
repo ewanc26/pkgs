@@ -9,7 +9,7 @@
 </script>
 
 <svelte:head>
-	<title>mii — Wii and Wii U Miis on your PDS</title>
+	<title>@mii — Wii and Wii U Miis on your PDS</title>
 	<meta name="description" content={DESCRIPTION} />
 	<link rel="canonical" href="https://croft.click/mii" />
 	<meta property="og:description" content={DESCRIPTION} />
@@ -17,9 +17,9 @@
 </svelte:head>
 
 <LandingPage
-	name="mii"
+	name="@mii"
 	{logo}
-	logoAlt="mii"
+	logoAlt="@mii"
 	eyebrow="Open source · Runs in your browser"
 	ctaHref={resolve('/editor')}
 	ctaLabel="Open the editor"

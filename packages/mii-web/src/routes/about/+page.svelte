@@ -4,20 +4,20 @@
 </script>
 
 <svelte:head>
-	<title>About — mii</title>
-	<meta name="description" content="How the mii editor works, what it stores in your account, what is not supported, and privacy details." />
+	<title>About — @mii</title>
+	<meta name="description" content="How the @mii editor works, what it stores in your account, what is not supported, and privacy details." />
 	<link rel="canonical" href="https://croft.click/mii/about" />
 	<meta property="og:url" content="https://croft.click/mii/about" />
-	<meta property="og:title" content="About — mii" />
+	<meta property="og:title" content="About — @mii" />
 </svelte:head>
 
 <main>
 	<a href={resolve('/')} class="back inline-flex items-center gap-1"><ArrowLeft size={13} /> Back</a>
-	<h1>About mii</h1>
+	<h1>About @mii</h1>
 
 	<section>
 		<h2>Privacy &amp; data</h2>
-		<p>There is no mii server. The editor runs in your browser. The only network requests are:</p>
+		<p>There is no @mii server. The editor runs in your browser. The only network requests are:</p>
 		<ul>
 			<li><strong>Your PDS</strong>: sign-in (OAuth, so the editor never sees your password) and reading and writing your <code>click.croft.mii.character</code> records.</li>
 			<li><strong>Google Fonts</strong>: the layout loads Inter and JetBrains Mono.</li>
@@ -35,13 +35,34 @@
 	</section>
 
 	<section>
+		<h2>Face library (optional)</h2>
+		<p>
+			Load <code>FFLResHigh.dat</code> from your own console and the style pickers show the real eyes,
+			eyebrows, noses and mouths. The portrait stays a drawing. The file stays in your browser until you
+			remove it, and is never uploaded to a server or your PDS. Nintendo's textures and models are never bundled.
+		</p>
+	</section>
+
+	<section>
 		<h2>What is not supported yet</h2>
 		<ul>
-			<li><strong>A rendered preview.</strong> The picture is a placeholder sketch. If you load the face library file (<code>FFLResHigh.dat</code>) from your own console, the editor draws your Mii's eyes, eyebrows, nose and mouth from it, in stand-in colours and not yet placed on a face. The file stays in your browser and is never uploaded to a server or your PDS; Nintendo's textures and models are never bundled. Drawing the whole Mii, PNG and GLB export, expressions and camera presets are not built yet.</li>
-			<li><strong>Palette colours.</strong> Colour choices are palette numbers, because the actual colours aren't in any documentation we may use.</li>
+			<li><strong>A full 3D preview.</strong> The portrait is a simplified drawing of your Mii: it follows your choices, but its shapes are rough versions of the real parts, and wrinkles and makeup aren't drawn. PNG and GLB export, expressions and camera presets are not built yet.</li>
+			<li><strong>Exact colours.</strong> The swatches are approximate, matched by eye. The file stores your choice exactly, so the console shows its own colour.</li>
 			<li><strong>Wii part order.</strong> The Wii's in-game ordering of parts isn't documented, so Wii grids are in numeric order. Wii U grids use the in-game order.</li>
 			<li><strong>Wii → Wii U conversion isn't lossless for every Mii.</strong> A Wii facial feature has no known Wii U equivalent and is dropped; the editor tells you when that happens.</li>
 		</ul>
+	</section>
+
+	<section id="trademarks">
+		<h2>Trademarks</h2>
+		<p>
+			“Mii”, “Wii”, “Wii U” and “Nintendo” are trademarks of Nintendo. @mii uses the names to describe the
+			characters and files it works with. It is an unofficial fan project: Nintendo did not make, sponsor or approve it.
+		</p>
+		<p>
+			“AT Protocol” and “atproto” are trademarks of Bluesky Social PBC, which does not endorse @mii either. See the
+			<a href="https://github.com/ewanc26/pkgs/blob/main/TRADEMARKS.md" target="_blank" rel="noopener">full trademark notice</a>.
+		</p>
 	</section>
 
 	<section>

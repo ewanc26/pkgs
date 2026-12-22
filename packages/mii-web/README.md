@@ -12,21 +12,23 @@ SvelteKit editor for Wii and Wii U era Miis, built on [`@ewanc26/mii`](../mii). 
   (arrow keys, labelled radios). The Wii's in-game order isn't documented, so Wii grids are
   numeric.
 - Sliders with each field's true range and a reset to its documented default.
-- Colour pickers limited to each format's valid palette indices (shown as numbers: the palette
-  colours aren't documented anywhere we may use).
+- Colour swatches limited to each format's valid palette indices. The colours are approximate,
+  matched by eye (`src/lib/preview/palette.ts`).
+- A simplified drawing of the Mii being made (`MiiSketch.svelte`), used for the portrait and for
+  the style pickers. Its shapes are rough versions of the real parts.
+- Undo, and a randomiser that keeps the Mii's name, creator, birthday and sex.
+- Optional face library: load `FFLResHigh.dat` from your own console and the eye, eyebrow, nose
+  and mouth pickers show the real textures. The file is read in your browser and kept in its
+  IndexedDB (or in memory where that is refused); it never goes to a server or a PDS, and
+  "Remove from this browser" deletes it. Nintendo textures and models are never bundled.
 - List, create, edit, duplicate and delete Miis; mark one as "my Mii".
 - Import and export `.rcd` (Wii) and `.ffsd` (Wii U). Identity fields in an imported file
   (Mii ID, system ID, creator MAC) are dropped and never written to a record.
 
 ## What it does not do yet
 
-- **No rendered Mii.** The main picture is a placeholder sketch. If you load a face library
-  (`FFLResHigh.dat`) from your own console, the editor also draws your Mii's eyes, eyebrows,
-  nose and mouth from it, in stand-in colours (the real palettes aren't in the file) and not
-  yet placed on a face. The file is read in your browser and kept in its IndexedDB (or in
-  memory where that is refused); it never goes to a server or a PDS, and "Remove from this
-  browser" deletes it. Nintendo textures and models are never bundled. The whole-Mii render,
-  PNG/GLB export, expressions and camera presets are not built.
+- **No 3D render.** The portrait is a drawing; wrinkles, makeup and the Wii facial feature are
+  saved but not drawn. PNG/GLB export, expressions and camera presets are not built.
 - **No PNID import.** Pretendo's terms grant no third-party API access; see
   [`../mii/docs/pnid.md`](../mii/docs/pnid.md). Import a `.ffsd` instead.
 - The Playwright flow against Atmosphere in a Box (sign in, create, reload, edit, delete). Component tests exist: `pnpm test`. `pnpm test:e2e` drives the editor in your installed Google Chrome (a throwaway profile, no browser download) to check the face-library picker end to end; it skips without Chrome or your `FFLResHigh.dat`.
@@ -51,3 +53,10 @@ real one.
   `https://croft.click/mii/editor` and the `click.croft.mii.*` repo scopes; it must be deployed
   before sign-in works in production.
 - Publish the lexicons (`../mii/docs/lexicon-publishing.md`).
+
+## Trademark
+
+“Mii”, “Wii”, and “Wii U” are trademarks of Nintendo. This is an unofficial project, not
+affiliated with or endorsed by Nintendo, and it includes no Nintendo code or assets.
+“AT Protocol” and “atproto” are trademarks of Bluesky Social PBC, which does not endorse it
+either. See this repository's [TRADEMARKS.md](../../TRADEMARKS.md).
