@@ -29,7 +29,13 @@
 	import ColourPicker from '../../lib/components/ColourPicker.svelte';
 	import RangeSlider from '../../lib/components/RangeSlider.svelte';
 	import Placeholder from '../../lib/components/Placeholder.svelte';
+	import FaceLibrary from '../../lib/components/FaceLibrary.svelte';
+	import FeaturePreview from '../../lib/components/FeaturePreview.svelte';
+	import { indexedDbStore, memoryStore, type ArchiveSummary } from '../../lib/library/store.ts';
 
+	let library = $state<ArchiveSummary | undefined>();
+	// The face library stays in this browser: IndexedDB where there is one, memory otherwise.
+	const libraryStore = typeof indexedDB === 'undefined' ? memoryStore() : indexedDbStore(indexedDB);
 	let mii = $state<Mii>(defaultMii('wiiu'));
 	let origin = $state<'editor' | 'file'>('editor');
 	let editingRkey = $state<string | null>(null);
@@ -230,6 +236,10 @@
 	<div class="layout">
 		<aside>
 			<Placeholder {mii} />
+			{#if library}
+				<FeaturePreview {mii} archive={library.archive} />
+			{/if}
+			<FaceLibrary store={libraryStore} onchange={(next) => (library = next)} />
 
 			<fieldset class="gen">
 				<legend>Generation</legend>
@@ -269,9 +279,9 @@
 					clients. <a href={resolve('/about')}>Why</a>. Import a <code>.ffsd</code> instead.
 				</p>
 				<p class="hint">
-					Rendering needs a face library (<code>FFLResHigh.dat</code>) from your own console, and that
-					reader isn’t built yet, so PNG and GLB export, expressions and camera presets aren’t
-					available. <a href={resolve('/about')}>What’s missing</a>.
+					A face library from your own console lets the editor draw your Mii’s eyes, eyebrows, nose and
+					mouth (above). Drawing the whole Mii, PNG and GLB export, expressions and camera presets aren’t
+					built yet. <a href={resolve('/about')}>What’s missing</a>.
 				</p>
 			</div>
 		</aside>
