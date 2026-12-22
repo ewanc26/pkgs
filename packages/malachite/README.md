@@ -110,7 +110,7 @@ rex block call -b BLOCK program_resume_records
 You don't need an export file for either service:
 
 - **Last.fm:** `malachite --lastfm-user <name> --lastfm-api-key <key>` (or `LASTFM_API_KEY`). Free key: <https://www.last.fm/api/account/create>.
-- **ListenBrainz:** `malachite -m listenbrainz --listenbrainz-token <token>` (or `LISTENBRAINZ_TOKEN`). The free user token is on <https://listenbrainz.org/settings/>. The token is sent only to `api.listenbrainz.org`, and it isn't written to disk. The fetched listens are saved to the state directory as a `.jsonl` file, which is deleted when the run ends.
+- **ListenBrainz:** set `LISTENBRAINZ_TOKEN` and run `malachite -m listenbrainz`. The `--listenbrainz-token <token>` flag also works, but a token typed on the command line is saved in your shell history and visible to other users in the process list, so prefer the environment variable. The free user token is on <https://listenbrainz.org/settings/>. The token is sent only to `api.listenbrainz.org`, and it isn't written to disk. The fetched listens are saved to the state directory as a `.jsonl` file, which is deleted when the run ends.
 
 In the web app, both fetches are offered under the file drop zones. The Last.fm key and the ListenBrainz token are kept in this browser's local storage only.
 

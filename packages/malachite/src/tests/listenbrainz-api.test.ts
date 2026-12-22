@@ -235,3 +235,61 @@ describe('fetchListenBrainzListens', () => {
     });
   });
 });
+
+describe('fetchListenBrainzListens failure handling', () => {
+  it('waits the default 5 seconds on a 429 that has no X-RateLimit-Reset-In header', async () => {
+    let listenCalls = 0;
+    await withMockFetch(
+      (req) => {
+        if (req.url.pathname === '/1/validate-token') return json(VALID_TOKEN_RESPONSE);
+        listenCalls++;
+        return listenCalls === 1
+          ? new Response('', { status: 429 })
+          : json(listensResponse([fixtureListen(1700000100)]));
+      },
+      async () => {
+        const started = Date.now();
+        const result = await fetchListenBrainzListens(FIXTURE_TOKEN, NO_PACING);
+        const elapsed = Date.now() - started;
+        assert.strictEqual(result.records.length, 1);
+        assert.ok(elapsed >= 4500, `expected a wait of about 5 seconds, got ${elapsed} ms`);
+      },
+    );
+  });
+
+  it('rejects with AbortError when the signal aborts while the response body is read', async () => {
+    const controller = new AbortController();
+    await withMockFetch(
+      (req) => {
+        if (req.url.pathname === '/1/validate-token') return json(VALID_TOKEN_RESPONSE);
+        const body = new Response(null, { status: 200 });
+        Object.defineProperty(body, 'json', {
+          value: async () => {
+            controller.abort();
+            throw new DOMException('Aborted', 'AbortError');
+          },
+        });
+        return body;
+      },
+      async () => {
+        await assert.rejects(
+          () => fetchListenBrainzListens(FIXTURE_TOKEN, { ...NO_PACING, signal: controller.signal }),
+          (err: Error) => err.name === 'AbortError',
+        );
+      },
+    );
+  });
+
+  it('stops with an error, not a silent truncation, when a full page has no readable listens', async () => {
+    const unreadable = Array.from({ length: 1000 }, () => ({ not: 'a listen' }));
+    await withMockFetch(
+      routeFixture([() => json({ payload: { listens: unreadable } })]),
+      async () => {
+        await assert.rejects(
+          () => fetchListenBrainzListens(FIXTURE_TOKEN, NO_PACING),
+          /full page with no readable listens/,
+        );
+      },
+    );
+  });
+});
