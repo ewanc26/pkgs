@@ -28,10 +28,10 @@
 	import StyleGrid from '../../lib/components/StyleGrid.svelte';
 	import ColourPicker from '../../lib/components/ColourPicker.svelte';
 	import RangeSlider from '../../lib/components/RangeSlider.svelte';
+	import MiiHead from '../../lib/components/MiiHead.svelte';
 	import MiiSketch from '../../lib/components/MiiSketch.svelte';
 	import FeatureTexture from '../../lib/components/FeatureTexture.svelte';
 	import FaceLibrary from '../../lib/components/FaceLibrary.svelte';
-	import FeaturePreview from '../../lib/components/FeaturePreview.svelte';
 	import { tintsOf } from '../../lib/library/features.ts';
 	import { indexedDbStore, memoryStore, type ArchiveSummary } from '../../lib/library/store.ts';
 
@@ -305,6 +305,15 @@
 	<title>Editor — @mii</title>
 </svelte:head>
 
+{#snippet picture(of: Mii, view?: string, label?: string)}
+	{#if library}
+		<!-- A style's picture is small, so it can be drawn smaller. -->
+		<MiiHead archive={library.archive} mii={of} {view} {label} sizes={view ? [256, 512] : undefined} />
+	{:else}
+		<MiiSketch mii={of} {view} {label} />
+	{/if}
+{/snippet}
+
 {#snippet slider(path: string, label: string)}
 	{@const present = hasField(gen, path)}
 	<RangeSlider
@@ -349,10 +358,10 @@
 	<div class="layout">
 		<aside>
 			<figure class="stage">
-				<div class="portrait"><MiiSketch {mii} label={`Simplified preview of ${mii.name || 'this Mii'}`} /></div>
+				<div class="portrait">{@render picture(mii, undefined, `${library ? 'Preview' : 'Simplified preview'} of ${mii.name || 'this Mii'}`)}</div>
 				<figcaption>
 					<strong>{mii.name || '(unnamed)'}</strong>
-					<span>Simplified preview</span>
+					<span>{library ? 'Real head, simplified body' : 'Simplified preview'}</span>
 				</figcaption>
 			</figure>
 			<fieldset class="gen">
@@ -436,17 +445,16 @@
 									onpick={(id) => change(path, id)}
 								>
 									{#snippet preview(id)}
-										{#snippet sketch()}<MiiSketch mii={withStyle(path, id)} view={section.crop} />{/snippet}
 										{#if library && part !== 'face' && part !== 'hair'}
-											<FeatureTexture archive={library.archive} {part} style={id} tints={tintsOf(mii)} skin={hexOf(SKIN, mii.face.skin)}>{@render sketch()}</FeatureTexture>
-										{:else}{@render sketch()}{/if}
+											<FeatureTexture archive={library.archive} {part} style={id} tints={tintsOf(mii)} skin={hexOf(SKIN, mii.face.skin)}><MiiSketch mii={withStyle(path, id)} view={section.crop} /></FeatureTexture>
+										{:else}{@render picture(withStyle(path, id), section.crop)}{/if}
 									{/snippet}
 								</StyleGrid>
 							{:else if section.choices}
 								<div class="stack">
 									{#each section.choices as c (c.path)}
 										<StyleGrid label={c.label} grid={shortGrid(c.path, gen)} value={getPath(mii, c.path) as number} onpick={(id) => change(c.path, id)}>
-											{#snippet preview(id)}<MiiSketch mii={withStyle(c.path, id)} view={section.crop} />{/snippet}
+											{#snippet preview(id)}{@render picture(withStyle(c.path, id), section.crop)}{/snippet}
 										</StyleGrid>
 									{/each}
 								</div>
@@ -457,7 +465,7 @@
 									<label class="check"><input type="checkbox" checked={Boolean(getPath(mii, t.path))} onchange={(e) => change(t.path, e.currentTarget.checked)} /> {t.label}</label>
 								{/each}
 								{#each section.sliders as s (s.path)}{@render slider(s.path, s.label)}{/each}
-								{#if section.id === 'face'}<p class="hint">Wrinkles and makeup are saved but not drawn in the preview.</p>{/if}
+								{#if section.id === 'face' && (!library || gen === 'wii')}<p class="hint">{gen === 'wii' ? 'The facial feature is' : 'Wrinkles and makeup are'} saved but not drawn in the preview.</p>{/if}
 							</div>
 						</div>
 					{/key}
@@ -518,7 +526,6 @@
 
 		<div class="library-card">
 			<FaceLibrary store={libraryStore} onchange={(next) => (library = next)} />
-			{#if library}<FeaturePreview {mii} archive={library.archive} />{/if}
 		</div>
 	</div>
 </main>

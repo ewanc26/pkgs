@@ -73,7 +73,7 @@
 		<button type="button" class="btn" onclick={forget}>Remove from this browser</button>
 	{:else}
 		<p>
-			To see the real eyes, eyebrows, noses and mouths in the style pickers, load the <code>FFLResHigh.dat</code> from your own Wii U console.
+			To see your Mii’s real head in the preview and the style pickers, load the <code>FFLResHigh.dat</code> from your own Wii U console.
 			It stays in this browser: it is never uploaded to a server or saved to your PDS.
 		</p>
 		<label class="btn">

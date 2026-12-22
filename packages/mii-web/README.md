@@ -17,8 +17,9 @@ SvelteKit editor for Wii and Wii U era Miis, built on [`@ewanc26/mii`](../mii). 
 - A simplified drawing of the Mii being made (`MiiSketch.svelte`), used for the portrait and for
   the style pickers. Its shapes are rough versions of the real parts.
 - Undo, and a randomiser that keeps the Mii's name, creator, birthday and sex.
-- Optional face library: load `FFLResHigh.dat` from your own console and the eye, eyebrow, nose
-  and mouth pickers show the real textures. The file is read in your browser and kept in its
+- Optional face library: load `FFLResHigh.dat` from your own console and the preview shows the
+  Mii's real head, lit, on the simplified body (`MiiHead.svelte`, drawn by `@ewanc26/mii`'s
+  `drawHead`). The pickers show real parts too. A Wii Mii is shown as it would look on a Wii U. The file is read in your browser and kept in its
   IndexedDB (or in memory where that is refused); it never goes to a server or a PDS, and
   "Remove from this browser" deletes it. Nintendo textures and models are never bundled.
 - List, create, edit, duplicate and delete Miis; mark one as "my Mii".
@@ -27,8 +28,9 @@ SvelteKit editor for Wii and Wii U era Miis, built on [`@ewanc26/mii`](../mii). 
 
 ## What it does not do yet
 
-- **No 3D render.** The portrait is a drawing; wrinkles, makeup and the Wii facial feature are
-  saved but not drawn. PNG/GLB export, expressions and camera presets are not built.
+- **No real body, and no turning the head.** The Wii facial feature is saved but never drawn;
+  without a face library the portrait is a sketch, and wrinkles and makeup aren't drawn either. PNG/GLB export, expressions
+  and camera presets are not built.
 - **No PNID import.** Pretendo's terms grant no third-party API access; see
   [`../mii/docs/pnid.md`](../mii/docs/pnid.md). Import a `.ffsd` instead.
 - The Playwright flow against Atmosphere in a Box (sign in, create, reload, edit, delete). Component tests exist: `pnpm test`. `pnpm test:e2e` drives the editor in your installed Google Chrome (a throwaway profile, no browser download) to check the face-library picker end to end; it skips without Chrome or your `FFLResHigh.dat`.

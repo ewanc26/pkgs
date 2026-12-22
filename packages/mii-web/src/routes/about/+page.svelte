@@ -37,8 +37,8 @@
 	<section>
 		<h2>Face library (optional)</h2>
 		<p>
-			Load <code>FFLResHigh.dat</code> from your own console and the style pickers show the real eyes,
-			eyebrows, noses and mouths. The portrait stays a drawing. The file stays in your browser until you
+			Load <code>FFLResHigh.dat</code> from your own console and the preview and style pickers show your
+			Mii's real head, as it would look on a Wii U. The body stays a drawing. The file stays in your browser until you
 			remove it, and is never uploaded to a server or your PDS. Nintendo's textures and models are never bundled.
 		</p>
 	</section>
@@ -46,7 +46,7 @@
 	<section>
 		<h2>What is not supported yet</h2>
 		<ul>
-			<li><strong>A full 3D preview.</strong> The portrait is a simplified drawing of your Mii: it follows your choices, but its shapes are rough versions of the real parts, and wrinkles and makeup aren't drawn. PNG and GLB export, expressions and camera presets are not built yet.</li>
+			<li><strong>A full 3D preview.</strong> Without a face library the portrait is a simplified drawing, and wrinkles and makeup aren't drawn. With one, your Mii's head is real but its body is still simplified, it only faces forwards, and a Wii Mii's facial feature isn't drawn. PNG and GLB export, expressions and camera presets are not built yet.</li>
 			<li><strong>Wii part order.</strong> The Wii's in-game ordering of parts isn't documented, so Wii grids are in numeric order. Wii U grids use the in-game order.</li>
 			<li><strong>Wii → Wii U conversion isn't lossless for every Mii.</strong> A Wii facial feature has no known Wii U equivalent and is dropped; the editor tells you when that happens.</li>
 		</ul>

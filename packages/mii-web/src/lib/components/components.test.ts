@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { defaultMii, setPath } from '../editor/state.ts';
 import { gridFor } from '../editor/grids.ts';
 import ColourPicker from './ColourPicker.svelte';
+import MiiHead from './MiiHead.svelte';
 import MiiSketch from './MiiSketch.svelte';
 import { EYE_LOOKS, BROW_LOOKS, FACE_LOOKS, HAIR_LOOKS, MOUTH_LOOKS, NOSE_LOOKS } from '../preview/styles.ts';
 import { PALETTES } from '../preview/palette.ts';
@@ -187,5 +188,24 @@ describe('MiiSketch', () => {
 		for (const path of ['face.shape', 'face.skin', 'hair.style', 'hair.colour', 'eyes.scale', 'eyes.rotation', 'eyes.xSpacing', 'eyes.yScale', 'eyebrows.colour', 'eyebrows.rotation', 'nose.style', 'mouth.yPosition', 'favouriteColour', 'height', 'weight']) {
 			expect(draw((m) => setPath(m, path, RANGES.wiiu[path].max)).innerHTML, path).not.toBe(plain);
 		}
+	});
+});
+
+describe('MiiHead', () => {
+	const none = { offset: 0, uncompressedSize: 0, compressedSize: 0, tag: 0 };
+	const empty = { bytes: new Uint8Array(0), textures: Array(317).fill(none), shapes: Array(857).fill(none) };
+
+	it('keeps the whole sketch when the library has nothing to draw', async () => {
+		const el = render(MiiHead, { archive: empty, mii: defaultMii('wiiu'), label: 'Preview', sizes: [8] });
+		await new Promise((done) => setTimeout(done, 50));
+		flushSync();
+		expect(el.querySelector('canvas')).toBeNull();
+		expect(el.querySelector('[data-part=mouth]')).not.toBeNull();
+	});
+
+	it('leaves only the body of the sketch under a real head', () => {
+		const el = render(MiiSketch, { mii: defaultMii('wiiu'), headless: true });
+		expect(el.querySelectorAll('[data-part=body]')).toHaveLength(1);
+		expect(el.querySelectorAll('[data-part=mouth], [data-part=eye], [data-part=hair-back], [data-part=hair-front]')).toHaveLength(0);
 	});
 });
