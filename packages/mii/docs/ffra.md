@@ -45,7 +45,7 @@ Each inflated texture ends in a 12-byte trailer, all big-endian:
 | 4-5 | width |
 | 6-7 | height |
 | 8 | **mip count** (inferred: it is 1 exactly when byte 0-3 is 0, for all 199 textures). An earlier version of these notes called this a pixel format code; that was wrong |
-| 9 | 0, 1 or 2; possibly the pixel format or a tiling selector, not established |
+| 9 | **element size**: 0 = 1 byte per pixel, 1 = 2 bytes, 2 = 4 bytes (see below) |
 | 10-11 | zero in everything seen |
 
 The pixel data is **Wii U GX2 tiled** data. For the one texture that is plain 8 bits per pixel
@@ -55,10 +55,35 @@ chunks, swizzle 0) turns the raw bytes into a clean image (checked by eye and by
 requires the result to be several times smoother than the raw bytes). `detile2dThin1` in
 `src/render/detile.ts` implements that; it handles only the first mip level.
 
-Not established: the pixel formats of the other 198 textures (their sizes do not all fit one
-byte per pixel; some look block-compressed or padded to a wider pitch), the pitch alignment rule
-for odd widths such as 76, 88 or 114, the swizzle value, and the tile mode of surfaces smaller
-than a macro tile (those use a simpler 1D layout per the same documentation).
+### Element size and padding (verified on all four archives)
+
+For every texture that is not a placeholder, the stored size of the first mip level equals
+`pitch * paddedHeight * bytesPerElement`, where
+
+- `bytesPerElement` comes from trailer byte 9 as above,
+- `pitch` is the width rounded up so that a row is a multiple of 128 bytes, and
+- `paddedHeight` is the height rounded up to a multiple of 16.
+
+This holds for 180 of the 199 present textures in each of FFLResHigh, FFLResMiddle,
+FFLResHighLG and FFLResMiddleLG (the test `texture.test.ts` checks it when the archives are
+present). The other 19 are 8x8, 256-byte stand-ins for unused slots, which are four bytes
+per pixel and unpadded whatever byte 9 says. Examples: 96x96 at 1 byte is stored as 128x96;
+144x128 as 256x128; 128x114 as 128x128; 76x64 and 88x64 at 4 bytes as 96x64.
+
+Pictures checked by eye after de-tiling with that layout (`detile2dThin1` with `pitch` and
+`paddedHeight`): a 96x192 four-byte texture (a skin-coloured face shape), a 128x114 one-byte
+texture (a mask), a 128x128 two-byte texture (a glasses frame), and 76x64 and 88x64
+four-byte textures (eyes and a mouth drawn in red, green and blue channels, which look like
+recolouring masks). Two-byte textures are shown as (value, alpha); that channel reading is a
+guess. `decodeTexture` in `src/render/texture.ts` returns the first level as tightly packed
+pixels. Because those masks are flat colour with hard edges, a smoothness ratio cannot prove
+the layout, so the automated test only requires that de-tiling reduces the number of sharp
+steps; the confirmation is the visual check above.
+
+Not established: where the second and later mip levels start (the bytes after the first level do
+not fit consecutive padded levels, so small levels probably use another layout or a tail
+packing), the swizzle value for anything but 0, whether any texture uses a tile mode other than
+2D thin1, and what the channels of the multi-channel masks mean.
 
 ## What FFLResMiddleLG.dat is (verified difference, purpose inferred)
 
@@ -76,7 +101,7 @@ it is a language variant is **unverified**; this data does not show which textur
 
 ## Not done (Phase 4 remainder)
 
-Working out the pixel formats of the other textures, pitch rules, small-surface (1D) tiling, the vertex/index layout of shapes, which
+Mip levels after the first, the vertex/index layout of shapes, which
 texture and shape each part ID refers to, how the face layers are composed, and everything
 about rendering and GLB export. Each is a separate piece of reverse engineering with no
 documentation to cite.

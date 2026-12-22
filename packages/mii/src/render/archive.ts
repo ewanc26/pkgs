@@ -102,8 +102,8 @@ export interface TextureTrailer {
 	 */
 	mipCount: number;
 	/**
-	 * The last three bytes, kept raw. The first of them (0, 1 or 2) may select the
-	 * pixel format or tiling; not established.
+	 * The last three bytes, kept raw. The first (0, 1 or 2) selects the element
+	 * size, 1, 2 or 4 bytes (see `textureLayout`); the other two are always 0.
 	 */
 	extra: [number, number, number];
 }

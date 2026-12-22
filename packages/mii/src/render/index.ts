@@ -12,3 +12,10 @@ export {
 	type TextureTrailer
 } from './archive.js';
 export { detile2dThin1, microTileIndex, type DetileOptions } from './detile.js';
+export {
+	decodeTexture,
+	textureLayout,
+	toRgba,
+	type DecodedTexture,
+	type TextureLayout
+} from './texture.js';

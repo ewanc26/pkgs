@@ -44,6 +44,10 @@ export interface DetileOptions {
 	bytesPerElement: 1 | 2 | 4 | 8 | 16;
 	/** The surface's swizzle value (0 in the one verified case). */
 	swizzle?: number;
+	/** Stored row length in elements, when the surface is padded wider than `width`. */
+	pitch?: number;
+	/** Stored row count, when the surface is padded taller than `height`. */
+	paddedHeight?: number;
 }
 
 /**
@@ -55,8 +59,8 @@ export function detile2dThin1(data: Uint8Array, o: DetileOptions): { pixels: Uin
 	const swz = (o.swizzle ?? 0) & 7;
 	const macroW = 4;
 	const macroH = 2;
-	const microW = Math.ceil(o.width / 8);
-	const microH = Math.ceil(o.height / 8);
+	const microW = Math.ceil(Math.max(o.width, o.pitch ?? 0) / 8);
+	const microH = Math.ceil(Math.max(o.height, o.paddedHeight ?? 0) / 8);
 	const gridW = Math.ceil(microW / macroW) * macroW;
 	const gridH = Math.ceil(microH / macroH) * macroH;
 
