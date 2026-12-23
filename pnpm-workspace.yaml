@@ -57,7 +57,6 @@ minimumReleaseAgeExclude:
   - '@shikijs/themes@4.3.0'
   - '@shikijs/types@4.3.0'
   - shiki@4.3.0
-  - '@sveltejs/vite-plugin-svelte@7.4.0'
 
 onlyBuiltDependencies:
   - core-js
