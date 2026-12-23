@@ -353,8 +353,8 @@ describe('fetchListenBrainzListens counts unreadable listens', () => {
 
 describe('fetchListenBrainzListens counts an unreadable listen once across pages', () => {
   it('does not count a boundary listen twice when the next page returns it again', async () => {
-    // First page: 999 readable listens plus one unreadable one at the same timestamp as the
-    // oldest readable listen, so the page is full (1000) and paging continues.
+    // First page: 999 readable listens plus one unreadable one, so the page is full (1000) and
+    // paging continues. The unreadable listen is the oldest, so the next page overlaps it.
     const readable = Array.from({ length: 999 }, (_, i) => fixtureListen(1700002000 - i));
     const unreadable = { listened_at: 1700000000 - 999 + 1, track_metadata: { artist_name: 'Fixture Artist' } };
     const firstPage = [...readable, unreadable];

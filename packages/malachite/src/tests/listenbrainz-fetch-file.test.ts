@@ -140,3 +140,26 @@ describe("fetchListenBrainzToFile privacy and cleanup", () => {
     );
   });
 });
+
+describe("fetchListenBrainzToFile replaces an older world-readable snapshot", () => {
+  it("does not write through a 0644 file left by an earlier run", async () => {
+    const listens = [fixtureListen(1700000300)];
+    await withMockFetch(
+      (url) =>
+        url.pathname === "/1/validate-token"
+          ? json(VALID_TOKEN_RESPONSE)
+          : json({ payload: { count: listens.length, user_id: FIXTURE_USER, listens } }),
+      async () => {
+        const first = await fetchListenBrainzToFile(FIXTURE_TOKEN, { minIntervalMs: 0 });
+        try {
+          fs.chmodSync(first, 0o644);
+          const second = await fetchListenBrainzToFile(FIXTURE_TOKEN, { minIntervalMs: 0 });
+          assert.equal(second, first);
+          assert.equal(fs.statSync(second).mode & 0o777, 0o600);
+        } finally {
+          fs.rmSync(first, { force: true });
+        }
+      },
+    );
+  });
+});

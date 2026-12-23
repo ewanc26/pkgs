@@ -169,6 +169,7 @@ export async function fetchListenBrainzListens(
   const records: ListenBrainzRecord[] = [];
   const seen = new Set<string>();
   // Unreadable listens by their raw JSON, so one that the overlap between pages returns twice counts once.
+  // Two identical unreadable listens on one page therefore count once: the figure is a lower bound.
   const unreadable = new Set<string>();
   let maxTs: number | undefined;
   let previousOldest: number | undefined;

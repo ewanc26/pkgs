@@ -111,9 +111,10 @@ export async function fetchListenBrainzToFile(
   const filePath = path.join(dir, `${username.replace(/[^a-z0-9_-]/gi, '_')}.jsonl`);
   // The listening history is private. Write a fresh file created at 0600 and
   // rename it over the snapshot, so an older world-readable file is never written through.
-  const tmp = `${filePath}.tmp`;
+  // The temp name is per process, so two runs for one account never unlink each other's file.
+  const tmp = `${filePath}.${process.pid}.tmp`;
   fs.rmSync(tmp, { force: true });
-  fs.writeFileSync(tmp, records.map((r) => JSON.stringify(r)).join('\n') + '\n', { encoding: 'utf-8', mode: 0o600 });
+  fs.writeFileSync(tmp, records.map((r) => JSON.stringify(r)).join('\n') + '\n', { encoding: 'utf-8', mode: 0o600, flag: 'wx' });
   fs.renameSync(tmp, filePath);
   if (dropped > 0) options?.onDropped?.(dropped);
   return filePath;
