@@ -769,6 +769,9 @@ async function main({ values }: { values: CliValues }): Promise<void> {
           log.progress(`  Page ${p.page} — ${formatLocaleNumber(p.fetched)} listen(s) so far…`);
           reportWorking(`ListenBrainz: page ${p.page}`);
         },
+        onDropped: (count) => {
+          log.warn(`${formatLocaleNumber(count)} listen(s) from ListenBrainz were left out: they had no usable timestamp, track or artist name, so they cannot be imported.`);
+        },
       });
       args.input = listenbrainzTempFile;
       log.success('Fetched listens from ListenBrainz');

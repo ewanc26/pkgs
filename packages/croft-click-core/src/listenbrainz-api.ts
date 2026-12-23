@@ -41,6 +41,11 @@ export interface ListenBrainzFetchResult {
   /** The ListenBrainz username the token belongs to. */
   username: string;
   records: ListenBrainzRecord[];
+  /**
+   * Listens the API returned that could not be read (no timestamp, track or
+   * artist name). They are left out of `records`, and counted here.
+   */
+  dropped: number;
 }
 
 type Client = ReturnType<typeof createClient>;
@@ -163,6 +168,8 @@ export async function fetchListenBrainzListens(
 
   const records: ListenBrainzRecord[] = [];
   const seen = new Set<string>();
+  // Unreadable listens by their raw JSON, so one that the overlap between pages returns twice counts once.
+  const unreadable = new Set<string>();
   let maxTs: number | undefined;
   let previousOldest: number | undefined;
   let page = 0;
@@ -186,6 +193,11 @@ export async function fetchListenBrainzListens(
     const pageRecords = parseListenBrainzJsonContent(JSON.stringify(body));
     // Judge the last page by the raw count: a malformed listen on a full page must not end paging early.
     const rawCount = rawListens.length;
+    for (const raw of rawListens) {
+      if (parseListenBrainzJsonContent(JSON.stringify({ payload: { listens: [raw] } })).length === 0) {
+        unreadable.add(JSON.stringify(raw));
+      }
+    }
     page++;
 
     let added = 0;
@@ -217,5 +229,5 @@ export async function fetchListenBrainzListens(
     maxTs = oldest + 1;
   }
 
-  return { username, records };
+  return { username, records, dropped: unreadable.size };
 }

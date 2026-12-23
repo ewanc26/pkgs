@@ -335,3 +335,40 @@ describe('fetchListenBrainzListens guards against silent truncation', () => {
     );
   });
 });
+
+describe('fetchListenBrainzListens counts unreadable listens', () => {
+  it('leaves them out of the records and reports how many', async () => {
+    const unreadable = { listened_at: 1700000100, track_metadata: { artist_name: 'Fixture Artist' } };
+    const listens = [fixtureListen(1700000300), fixtureListen(1700000200), unreadable];
+    await withMockFetch(
+      routeFixture([() => json({ payload: { count: listens.length, user_id: FIXTURE_USER, listens } })]),
+      async () => {
+        const result = await fetchListenBrainzListens(FIXTURE_TOKEN, NO_PACING);
+        assert.equal(result.records.length, 2);
+        assert.equal(result.dropped, 1);
+      },
+    );
+  });
+});
+
+describe('fetchListenBrainzListens counts an unreadable listen once across pages', () => {
+  it('does not count a boundary listen twice when the next page returns it again', async () => {
+    // First page: 999 readable listens plus one unreadable one at the same timestamp as the
+    // oldest readable listen, so the page is full (1000) and paging continues.
+    const readable = Array.from({ length: 999 }, (_, i) => fixtureListen(1700002000 - i));
+    const unreadable = { listened_at: 1700000000 - 999 + 1, track_metadata: { artist_name: 'Fixture Artist' } };
+    const firstPage = [...readable, unreadable];
+    // Second page overlaps at the boundary: the unreadable listen comes back, plus one new readable listen.
+    const secondPage = [unreadable, fixtureListen(1700000000 - 999 - 1)];
+    await withMockFetch(
+      routeFixture([
+        () => json({ payload: { count: firstPage.length, user_id: FIXTURE_USER, listens: firstPage } }),
+        () => json({ payload: { count: secondPage.length, user_id: FIXTURE_USER, listens: secondPage } }),
+      ]),
+      async () => {
+        const result = await fetchListenBrainzListens(FIXTURE_TOKEN, NO_PACING);
+        assert.equal(result.dropped, 1);
+      },
+    );
+  });
+});
