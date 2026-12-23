@@ -95,6 +95,7 @@ export interface CommandLineArgs {
   aggressive?: boolean;
   /** Disable Malachite's quota headroom and safety pacing (explicitly unsafe). */
   'danger-zone'?: boolean;
+  'stop-at-margin'?: boolean;
   fresh?: boolean;
   'non-interactive'?: boolean;
   // Deduplicate: same-artist+track window in seconds. Same listen if within

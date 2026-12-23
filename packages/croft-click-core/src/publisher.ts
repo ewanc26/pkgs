@@ -40,7 +40,21 @@ export interface PublisherCallbacks {
   isCancelled: () => boolean;
   /** Polled during a quota wait; return true once to end the wait and retry. */
   retryNow?: () => boolean;
+  /**
+   * Opt-in: stop, saving progress, instead of pausing when the next batch would
+   * use the reserved share of the quota or when the PDS is refusing writes.
+   * Off by default, so unattended runs keep waiting as before.
+   */
+  stopAtMargin?: boolean;
 }
+
+/** Shown when `stopAtMargin` ends an import early, for the reserve or for a PDS refusal. */
+const STOP_AT_MARGIN_RESERVE =
+  'Stopped before using the reserved share of the write quota, so the account keeps it. ' +
+  'Progress is saved; re-run the import later to resume.';
+const STOP_AT_MARGIN_BLOCKED =
+  'Stopped: the PDS is refusing writes for this account (rate limited). ' +
+  'Progress is saved; re-run the import after the limit resets.';
 
 /** Which collection plays are written to, and how each play becomes a record there. */
 export interface PublishTarget {
@@ -89,7 +103,7 @@ export async function publishRecords(
   allowUnresolvedApple = false,
   target: PublishTarget = TEAL_PUBLISH_TARGET
 ): Promise<{ successCount: number; errorCount: number; cancelled: boolean }> {
-  const { onProgress, onLog, isCancelled, retryNow } = callbacks;
+  const { onProgress, onLog, isCancelled, retryNow, stopAtMargin = false } = callbacks;
 
   // Preflight every record before dry-run output or the first write. The shared
   // sanitizer also enforces the Apple-import invariant that a play may not be
@@ -182,6 +196,11 @@ export async function publishRecords(
         });
       };
 
+      if (stopAtMargin && rl.isBlocked()) {
+        onLog('warn', STOP_AT_MARGIN_BLOCKED);
+        return { successCount, errorCount, cancelled: true };
+      }
+
       // Sit out any 429 first, so the batch is sized for the quota that follows.
       await rl.waitOutBlock(isCancelled, emitQuotaWait, retryNow);
       if (isCancelled()) {
@@ -234,6 +253,11 @@ export async function publishRecords(
       // overestimates the cost per record and keeps the ledger below the
       // headroom line in phantom-blocking mode.
       const batchPoints = batch.length * rl.getPointsPerRecord(POINTS_PER_RECORD);
+
+      if (stopAtMargin && rl.wouldWaitForQuota(batchPoints)) {
+        onLog('warn', STOP_AT_MARGIN_RESERVE);
+        return { successCount, errorCount, cancelled: true };
+      }
 
       await rl.waitForPermit(batchPoints, isCancelled, emitQuotaWait, retryNow);
       if (isCancelled()) {

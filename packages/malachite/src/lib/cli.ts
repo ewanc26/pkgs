@@ -140,6 +140,7 @@ export const spec: CliSpec = {
     { name: 'clear-cache', type: 'boolean', group: DELETE, description: 'Forget the cached records for an account (choose with --handle)' },
     { name: 'clear-all-caches', type: 'boolean', group: DELETE, description: 'Forget every cached record' },
     { name: 'clear-credentials', type: 'boolean', group: DELETE, description: 'Delete an app password saved by an older version' },
+    { name: 'stop-at-margin', type: 'boolean', group: IMPORT, description: 'Stop and save progress, instead of pausing, when the next batch would use the reserved share of the PDS write quota or the PDS is refusing writes. For unattended runs, leave this off' },
     { name: 'danger-zone', type: 'boolean', group: DELETE, description: 'Drop the safety margin on rate limits; may rate-limit everyone on your PDS' },
     { name: 'dev', type: 'boolean', description: 'Debug output, written to a log file too' },
     // Old spellings and settings that no longer do anything.
@@ -258,6 +259,7 @@ export function toArgs(values: CliValues): CommandLineArgs {
     yes: bool('yes'),
     'dry-run': bool('dry-run'),
     'danger-zone': bool('danger-zone'),
+    'stop-at-margin': bool('stop-at-margin'),
     fresh: bool('fresh'),
     'clear-cache': bool('clear-cache'),
     'clear-all-caches': bool('clear-all-caches'),
@@ -1593,7 +1595,8 @@ async function main({ values }: { values: CliValues }): Promise<void> {
       async () => {
         if (isNonInteractive()) return true;
         return confirm('This import is estimated to take over a day. Continue? (y/N) ', false);
-      }
+      },
+      args['stop-at-margin'] ?? false
     );
 
     log.blank();

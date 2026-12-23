@@ -357,3 +357,30 @@ describe('RateLimiter daily write budget', () => {
     assert.equal(rl.getDailyAllowance(), null);
   });
 });
+
+describe('RateLimiter wouldWaitForQuota (stop-at-margin check)', () => {
+  it('is false with no information yet, and when the batch fits above the reserve', () => {
+    const rl = new RateLimiter();
+    assert.equal(rl.wouldWaitForQuota(10), false, 'no state yet');
+    rl.updateFromHeaders({
+      'ratelimit-limit': '100',
+      'ratelimit-remaining': '80',
+      'ratelimit-reset': '600',
+      'ratelimit-policy': '100;w=3600',
+    });
+    assert.equal(rl.wouldWaitForQuota(60), false, '80 left, 15 reserved, 60 fits');
+  });
+
+  it('is true when the batch would take the quota into the reserve, and changes nothing', () => {
+    const rl = new RateLimiter();
+    rl.updateFromHeaders({
+      'ratelimit-limit': '100',
+      'ratelimit-remaining': '20',
+      'ratelimit-reset': '600',
+      'ratelimit-policy': '100;w=3600',
+    });
+    const before = rl.getActualRemaining();
+    assert.equal(rl.wouldWaitForQuota(10), true, '20 left, 15 reserved, 10 does not fit');
+    assert.equal(rl.getActualRemaining(), before, 'the check does not spend or reserve anything');
+  });
+});
