@@ -20,7 +20,7 @@ import {
   applyAppleLibrary,
 } from '../lib/apple-music.js';
 import { parseYouTubeMusicJson, convertYouTubeMusicToPlayRecord } from '../lib/youtube-music.js';
-import { parseListenBrainzJson, convertListenBrainzToPlayRecord, fetchListenBrainzToFile } from '../lib/listenbrainz.js';
+import { parseListenBrainzJson, convertListenBrainzToPlayRecord, fetchListenBrainzToFile, isListenBrainzSnapshot } from '../lib/listenbrainz.js';
 import { parseCombinedExports } from '../lib/merge.js';
 import { applyAppleArtistOverrides, readAppleArtistOverrides } from './apple-overrides.js';
 import { readArtistOverrides } from './artist-overrides.js';
@@ -303,6 +303,9 @@ export function resumeCommand(
     // With --lastfm-user, --input is the temporary file of this run's fetch: a
     // restart fetches again instead.
     if (name === 'input' && args['lastfm-user']) continue;
+    // Likewise for a ListenBrainz fetch: its snapshot may be stale after a kill,
+    // so a restart fetches again with the token from the environment.
+    if (name === 'input' && args['listenbrainz-token'] && isListenBrainzSnapshot(String(value))) continue;
     flags.push(`--${name}`);
     if (value !== true) flags.push(String(value));
   }
@@ -775,6 +778,8 @@ async function main({ values }: { values: CliValues }): Promise<void> {
       if (!args.input && !args['spotify-input'] && !args['apple-input'] && !args['youtube-input'] && !args['listenbrainz-input']) {
         throw new Error('Combined mode requires at least one input file (--input, --spotify-input, --apple-input, --youtube-input, --listenbrainz-input)');
       }
+    } else if (mode === 'listenbrainz' && !args.input) {
+      throw new Error('-m listenbrainz needs --input <file>, or a token (--listenbrainz-token or LISTENBRAINZ_TOKEN) to fetch listens.');
     } else if (mode !== 'deduplicate' && mode !== 'polish' && mode !== 'cleanup' && mode !== 'tidy' && !args.input) {
       throw new Error('Missing required argument: --input <path>');
     }

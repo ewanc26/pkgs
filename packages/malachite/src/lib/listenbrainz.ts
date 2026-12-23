@@ -81,13 +81,26 @@ export function parseListenBrainzJson(inputPath: string): ListenBrainzRecord[] {
  *
  * The token is used for the request only; it is never written to this file.
  */
+/** Where a ListenBrainz fetch saves its listens. Only malachite writes here. */
+export function listenBrainzSnapshotDir(): string {
+  return path.join(getMalachiteStateDir(), 'listenbrainz');
+}
+
+/** Whether `file` is a snapshot saved by a ListenBrainz fetch. */
+export function isListenBrainzSnapshot(file: string): boolean {
+  const resolved = path.resolve(file);
+  return path.dirname(resolved) === listenBrainzSnapshotDir() && resolved.endsWith('.jsonl');
+}
+
 export async function fetchListenBrainzToFile(
   token: string,
   options?: ListenBrainzFetchOptions,
 ): Promise<string> {
   const { username, records } = await fetchListenBrainzListens(token, options);
-  const dir = path.join(getMalachiteStateDir(), 'listenbrainz');
+  const dir = listenBrainzSnapshotDir();
   fs.mkdirSync(dir, { recursive: true });
+  // One file per account, so the import state keyed on this path still matches
+  // after a restart, and a killed run's file is overwritten, not piled up.
   const filePath = path.join(dir, `${username.replace(/[^a-z0-9_-]/gi, '_')}.jsonl`);
   fs.writeFileSync(filePath, records.map((r) => JSON.stringify(r)).join('\n') + '\n', 'utf-8');
   return filePath;
