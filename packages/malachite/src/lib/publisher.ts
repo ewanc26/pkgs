@@ -111,7 +111,12 @@ export async function publishRecordsWithApplyWrites(
    * non-interactive or pre-confirmed runs pass nothing (or `--yes`) and the
    * estimate is surfaced as a warning only (#94).
    */
-  confirmLongImport?: () => Promise<boolean>
+  confirmLongImport?: () => Promise<boolean>,
+  /**
+   * Opt-in: stop, saving progress, instead of pausing when the next batch would
+   * use the reserved share of the quota or the PDS is refusing writes (#332).
+   */
+  stopAtMargin = false
 ): Promise<PublishResult> {
   const { RECORD_TYPE } = config;
   const totalRecords = records.length;
@@ -272,6 +277,9 @@ export async function publishRecordsWithApplyWrites(
     }
 
     // Sit out any 429 first, so the batch is sized for the quota that follows.
+    if (stopAtMargin && rl.isBlocked()) {
+      return stopAtMarginResult(successCount, errorCount, totalRecords);
+    }
     await rl.waitOutBlock(isImportCancelled, waits.onWait, waits.retryNow);
     if (isImportCancelled()) {
       return handleCancellation(successCount, errorCount, totalRecords);
@@ -335,6 +343,9 @@ export async function publishRecordsWithApplyWrites(
 
     // Reserve quota
     const batchPoints = batch.length * POINTS_PER_RECORD;
+    if (stopAtMargin && rl.wouldWaitForQuota(batchPoints)) {
+      return stopAtMarginResult(successCount, errorCount, totalRecords);
+    }
     await rl.waitForPermit(batchPoints, isImportCancelled, waits.onWait, waits.retryNow);
     if (isImportCancelled()) {
       return handleCancellation(successCount, errorCount, totalRecords);
@@ -668,6 +679,22 @@ function handleDryRun(
   log.info('💡 TIP: First batch will probe server capacity, then optimize automatically');
 
   return { successCount: totalRecords, errorCount: 0, cancelled: false };
+}
+
+/**
+ * Stop before the rate limit is reached (`stopAtMargin`). Progress is saved, so
+ * a re-run resumes from here.
+ */
+function stopAtMarginResult(
+  successCount: number,
+  errorCount: number,
+  totalRecords: number
+): PublishResult {
+  getTui()?.progress(null);
+  log.blank();
+  log.warn('Stopped before using the reserved share of the write quota, so the account keeps it.');
+  log.info(`Processed: ${successCount.toLocaleString()}/${totalRecords.toLocaleString()} records`);
+  return { successCount, errorCount, cancelled: true };
 }
 
 /**

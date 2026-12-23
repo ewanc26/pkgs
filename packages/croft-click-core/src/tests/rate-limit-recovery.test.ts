@@ -216,3 +216,48 @@ describe('publishRecords gives up after 20 consecutive 429s', () => {
     assert.equal(attempts, 21);
   });
 });
+
+describe('publishRecords with stopAtMargin', () => {
+  const plays: PlayRecord[] = Array.from({ length: 200 }, (_, n) => ({
+    $type: 'fm.teal.feed.play',
+    trackName: `Track ${n}`,
+    artists: [{ artistName: 'Artist' }],
+    playedTime: new Date(Date.UTC(2025, 0, 1, 0, n)).toISOString(),
+    submissionClientAgent: 'test',
+    musicServiceUri: 'https://example.com',
+  }));
+
+  it('stops after the probe when the next batch would use the reserve', async () => {
+    let calls = 0;
+    const client = {
+      assertDid: 'did:plc:test',
+      xrpc: async (_m: unknown, { body }: { body: { writes: unknown[] } }) => {
+        calls++;
+        // The PDS reports 14 of 100 points left: already inside the 15-point reserve.
+        return {
+          headers: {
+            'ratelimit-limit': '100',
+            'ratelimit-remaining': '14',
+            'ratelimit-reset': '600',
+            'ratelimit-policy': '100;w=3600',
+          },
+          body: { results: body.writes.map(() => ({})) },
+        };
+      },
+    } as unknown as Client;
+    const logs: string[] = [];
+
+    const result = await publishRecords(client, plays, false, {
+      onProgress: () => {},
+      onLog: (_level, msg) => { logs.push(msg); },
+      isCancelled: () => false,
+      retryNow: () => true,
+      stopAtMargin: true,
+    });
+
+    assert.equal(result.cancelled, true);
+    assert.equal(calls, 1, 'only the probe batch was sent');
+    assert.ok(result.successCount > 0 && result.successCount < plays.length, `stopped part-way: ${result.successCount}`);
+    assert.ok(logs.some((m) => /Progress is saved; re-run the import later to resume/.test(m)), 'says progress is saved');
+  });
+});

@@ -351,6 +351,24 @@ export class RateLimiter {
     return this.observedPointsPerRecord !== null;
   }
 
+  /**
+   * Whether `waitForPermit(pointsNeeded)` would pause for the local reserve, or
+   * for the quota the ledger says is spent, rather than go straight through.
+   * It reserves and spends nothing; it may only drop daily grants that have
+   * already left the 24-hour window. A server 429 block is checked separately
+   * with `isBlocked()`.
+   */
+  wouldWaitForQuota(pointsNeeded: number): boolean {
+    if (this.dailyBudget) {
+      const allowance = this.getDailyAllowance()!;
+      if (this.getDailySpent() + Math.min(pointsNeeded, allowance) > allowance) return true;
+    }
+    if (!this.state) return false;
+    if (Math.floor(Date.now() / 1000) >= this.state.resetAt) return false;
+    const headroomPts = Math.floor(this.state.limit * this.headroom);
+    return this.state.remaining - headroomPts < pointsNeeded;
+  }
+
   getActualRemaining(): number {
     if (!this.state || this.isBlocked()) return 0;
     if (Math.floor(Date.now() / 1000) >= this.state.resetAt) return this.state.limit;
