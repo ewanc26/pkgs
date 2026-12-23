@@ -114,3 +114,29 @@ describe("fetchListenBrainzToFile", () => {
     );
   });
 });
+
+describe("fetchListenBrainzToFile privacy and cleanup", () => {
+  it("writes the snapshot owner-only and reports listens it had to leave out", async () => {
+    const unreadable = { listened_at: 1700000100, track_metadata: { artist_name: "Fixture Artist" } };
+    const listens = [fixtureListen(1700000300), unreadable];
+    const reported: number[] = [];
+    await withMockFetch(
+      (url) =>
+        url.pathname === "/1/validate-token"
+          ? json(VALID_TOKEN_RESPONSE)
+          : json({ payload: { count: listens.length, user_id: FIXTURE_USER, listens } }),
+      async () => {
+        const filePath = await fetchListenBrainzToFile(FIXTURE_TOKEN, {
+          minIntervalMs: 0,
+          onDropped: (count) => reported.push(count),
+        });
+        try {
+          assert.equal(fs.statSync(filePath).mode & 0o777, 0o600);
+          assert.deepEqual(reported, [1]);
+        } finally {
+          fs.rmSync(filePath, { force: true });
+        }
+      },
+    );
+  });
+});

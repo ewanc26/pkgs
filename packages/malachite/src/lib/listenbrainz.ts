@@ -92,17 +92,30 @@ export function isListenBrainzSnapshot(file: string): boolean {
   return path.dirname(resolved) === listenBrainzSnapshotDir() && resolved.endsWith('.jsonl');
 }
 
+export interface ListenBrainzSnapshotOptions extends ListenBrainzFetchOptions {
+  /** Called once, when listens were left out because they could not be read. */
+  onDropped?: (count: number) => void;
+}
+
 export async function fetchListenBrainzToFile(
   token: string,
-  options?: ListenBrainzFetchOptions,
+  options?: ListenBrainzSnapshotOptions,
 ): Promise<string> {
-  const { username, records } = await fetchListenBrainzListens(token, options);
+  const { username, records, dropped } = await fetchListenBrainzListens(token, options);
   const dir = listenBrainzSnapshotDir();
-  fs.mkdirSync(dir, { recursive: true });
+  fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+  fs.chmodSync(dir, 0o700);
   // One file per account, so the import state keyed on this path still matches
-  // after a restart, and a killed run's file is overwritten, not piled up.
+  // after a restart, and a killed run's file is overwritten, not piled up. That
+  // also bounds stale snapshots to one per account.
   const filePath = path.join(dir, `${username.replace(/[^a-z0-9_-]/gi, '_')}.jsonl`);
-  fs.writeFileSync(filePath, records.map((r) => JSON.stringify(r)).join('\n') + '\n', 'utf-8');
+  // The listening history is private. Write a fresh file created at 0600 and
+  // rename it over the snapshot, so an older world-readable file is never written through.
+  const tmp = `${filePath}.tmp`;
+  fs.rmSync(tmp, { force: true });
+  fs.writeFileSync(tmp, records.map((r) => JSON.stringify(r)).join('\n') + '\n', { encoding: 'utf-8', mode: 0o600 });
+  fs.renameSync(tmp, filePath);
+  if (dropped > 0) options?.onDropped?.(dropped);
   return filePath;
 }
 
