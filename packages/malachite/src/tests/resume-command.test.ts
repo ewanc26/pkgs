@@ -1,6 +1,8 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
+import * as path from 'path';
 import { resumeCommand } from '../lib/cli.js';
+import { listenBrainzSnapshotDir } from '../lib/listenbrainz.js';
 
 const self = ['/home/me/malachite/dist/malachite.mjs'];
 
@@ -33,6 +35,25 @@ describe('resume command for a terminal restart', () => {
     assert.deepEqual(
       resumeCommand({ 'lastfm-user': 'me', input: '/tmp/malachite-lastfm-123.csv' }, self, { LASTFM_API_KEY: 'k' }),
       [...self, '--lastfm-user', 'me'],
+    );
+  });
+
+  it('fetches ListenBrainz again on a restart rather than reusing a snapshot a kill left behind', () => {
+    const snapshot = path.join(listenBrainzSnapshotDir(), 'me.jsonl');
+    const env = { LISTENBRAINZ_TOKEN: 't' };
+    assert.deepEqual(
+      resumeCommand({ mode: 'listenbrainz', 'listenbrainz-token': 't', input: snapshot }, self, env),
+      [...self, '--mode', 'listenbrainz'],
+      'the snapshot is not passed back',
+    );
+    assert.deepEqual(
+      resumeCommand({ mode: 'listenbrainz', 'listenbrainz-token': 't', input: '/home/me/export.json' }, self, env),
+      [...self, '--mode', 'listenbrainz', '--input', '/home/me/export.json'],
+      'a file the user gave is still resumed',
+    );
+    assert.ok(
+      !resumeCommand({ mode: 'listenbrainz', 'listenbrainz-token': 't', input: snapshot, yes: true }, self, env)!.includes('--input'),
+      'after the fetch, with yes, the snapshot is still not passed back',
     );
   });
 });
