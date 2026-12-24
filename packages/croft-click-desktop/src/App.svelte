@@ -6,6 +6,7 @@
 	import MalachiteFlow from './lib/components/MalachiteFlow.svelte';
 	import BismuthFlow from './lib/components/BismuthFlow.svelte';
 	import GeodeFlow from './lib/components/GeodeFlow.svelte';
+	import TourmalineFlow from './lib/components/TourmalineFlow.svelte';
 	import ErrorPanel from './lib/components/ErrorPanel.svelte';
 	import brand from './lib/assets/brand/croft-click.svg';
 	import { APP_VERSION, type ToolId } from './lib/config/tools';
@@ -196,6 +197,12 @@
 				{session}
 				{appInfo}
 				onsignedin={handleSignedIn}
+				onback={() => (selected = null)}
+				onbusychange={(busy) => (flowBusy = busy)}
+			/>
+		{:else if selected === 'tourmaline'}
+			<TourmalineFlow
+				{appInfo}
 				onback={() => (selected = null)}
 				onbusychange={(busy) => (flowBusy = busy)}
 			/>

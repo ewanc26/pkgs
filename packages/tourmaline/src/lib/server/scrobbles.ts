@@ -108,18 +108,25 @@ interface FallbackCursor {
 
 const FALLBACK_CURSOR_PREFIX = "fallback:";
 
+// No `Buffer`: the desktop app runs this in a webview.
 function encodeFallbackCursor(cursor: FallbackCursor): string {
-  return `${FALLBACK_CURSOR_PREFIX}${Buffer.from(JSON.stringify(cursor)).toString("base64url")}`;
+  const json = JSON.stringify(cursor).replace(
+    /[^\x20-\x7e]/g,
+    (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, "0")}`,
+  );
+  const encoded = btoa(json)
+    .replace(/\+/g, "-")
+    .replace(/\//g, "_")
+    .replace(/=+$/, "");
+  return `${FALLBACK_CURSOR_PREFIX}${encoded}`;
 }
 
 function decodeFallbackCursor(cursor: string | null): FallbackCursor | null {
   if (!cursor?.startsWith(FALLBACK_CURSOR_PREFIX)) return null;
   try {
+    const encoded = cursor.slice(FALLBACK_CURSOR_PREFIX.length);
     const parsed = JSON.parse(
-      Buffer.from(
-        cursor.slice(FALLBACK_CURSOR_PREFIX.length),
-        "base64url",
-      ).toString(),
+      atob(encoded.replace(/-/g, "+").replace(/_/g, "/")),
     ) as Partial<FallbackCursor>;
     const collection = parsed.collection;
     if (

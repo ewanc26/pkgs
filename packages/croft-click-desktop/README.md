@@ -2,7 +2,7 @@
 
 A native desktop wrapper for the croft.click tools, built with Tauri 2 (Rust shell) and Svelte. It is private to this monorepo and is not published to npm.
 
-**Status: preview.** The shell, shared sign-in and the complete Malachite flow (Last.fm CSV and Spotify JSON, with progress, stop and resume) are in place, and Bismuth and Geode are included on the main branch (not yet in a release). The other tools are listed in the picker as Phase 2 work. Unsigned preview builds are published on GitHub Releases with a signed Tauri updater manifest; OS code signing and notarisation are not enabled yet. See [Signing and release](#signing-and-release).
+**Status: preview.** The shell, shared sign-in and the complete Malachite flow (Last.fm CSV and Spotify JSON, with progress, stop and resume) are in place, and Bismuth, Geode and Tourmaline are included on the main branch (not yet in a release). The other tools are listed in the picker as Phase 2 work. Unsigned preview builds are published on GitHub Releases with a signed Tauri updater manifest; OS code signing and notarisation are not enabled yet. See [Signing and release](#signing-and-release).
 
 ## Why this exists
 
@@ -18,9 +18,10 @@ packages/croft-click-desktop/
 │   ├── App.svelte            shell, session restore, header, privacy footer
 │   └── lib/
 │       ├── assets/           croft.click brand + tool icons copied from packages/croft-click
-│       ├── components/       ToolPicker, SignInPanel, ErrorPanel, MalachiteFlow, BismuthFlow, GeodeFlow
+│       ├── components/       ToolPicker, SignInPanel, ErrorPanel, MalachiteFlow, BismuthFlow, GeodeFlow, TourmalineFlow
 │       ├── bismuth/          publication listing and conversion, safe file names
 │       ├── geode/            emoji preview and import over the Geode library
+│       ├── tourmaline/       reads and counts Teal plays with Tourmaline's code
 │       ├── config/           OAuth client metadata and tool list
 │       ├── diagnostics/      plain-language errors + redacted support report
 │       ├── files/            native dialog, drag/drop reading, save log, clipboard
@@ -58,6 +59,14 @@ The webview runs the browser-compatible TypeScript tools straight from `@ewanc26
 - Stop ends after the emoji being written. Running it again skips what is there. Replacing an emoji of the same name is off unless ticked.
 - If the server stops accepting the sign-in, the run ends at once rather than failing every remaining emoji.
 - The Rust side reads only ZIP, PNG, APNG, GIF and WebP files, up to 256 MB. There is no drag and drop and no thumbnails.
+
+### Tourmaline
+
+- A first version. No sign-in and no writes: enter a handle or DID and it reads that account's public Teal plays.
+- Uses Tourmaline's own fetching (repository export, falling back to record pages), deduplication and aggregation, imported from `packages/tourmaline/src/lib`.
+- Shows totals, top artists, tracks and albums, days listened, longest run of days, busiest hour and date range, for all time only.
+- Not included: artist lookups and therefore genres, mood, era, obscurity and personality; charts, comparisons, date ranges and share images. Those stay on the web.
+- Stop returns at once, but a repository export already downloading finishes in the background.
 
 ### OAuth and identity
 
@@ -107,11 +116,10 @@ The app and footer say: "Everything runs locally on this computer. No analytics,
 
 ### Phase 2 (after Phase 1 review)
 
-- Bismuth and Geode: done, see [Bismuth](#bismuth) and [Geode](#geode).
+- Bismuth, Geode and a first Tourmaline: done, see [Bismuth](#bismuth), [Geode](#geode) and [Tourmaline](#tourmaline).
 - Still to add behind the same shell:
   - Opal: its record keys are undecided ([#236](https://github.com/ewanc26/pkgs/issues/236)).
   - Jasper and rock-tumbl: they need more than the library gives a webview (media processing and file access), and sandbox testing.
-  - Tourmaline: it is a web app with no library entry point.
 - For any tool that only has a CLI entry point, extract a minimal programmatic API in that package without changing CLI behaviour, with tests.
 - Shared tool flows: file/folder pickers and drag/drop for tools that accept uploads, progress and clean-batch stop, resume where the CLI supports it, readable logs. Decide per-tool scope with the maintainer before building.
 - Phase 2 extras from #124: tray/background behaviour, hide on close while running, auto-resume, start on login, notifications. Keep these opt-in and accessible; privacy wording stays truthful when background mode is off.

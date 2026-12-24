@@ -20,6 +20,7 @@ import type { StoryRecap as StoryRecapData } from "#lib/analysis/story-recap.js"
 import type { PersonalityProfile } from "#lib/analysis/personality.js";
 import { Aggregator } from "#lib/analysis/aggregator.js";
 import { collapseCrossSource } from "#lib/analysis/cross-source-dedupe.js";
+import { deduplicateScrobbles } from "#lib/analysis/migrated-dedupe.js";
 import { buildGenreProfile, buildMonthlyGenres } from "#lib/analysis/genres.js";
 import { buildTimeline } from "#lib/analysis/timeline.js";
 import { diversityScore, calculateGini } from "#lib/analysis/diversity.js";
@@ -75,46 +76,6 @@ export type ProfileResults = Record<RangeKey, ProfileResult | null>;
 
 export function emptyResults(): ProfileResults {
   return { all: null, "7d": null, "30d": null, "90d": null, "365d": null };
-}
-
-/**
- * Both streamed CAR reads and the paginated fallback preserve collection/rkey
- * metadata. Collapse only exact legacy/stable migration pairs once every
- * record has reached the browser, then strip the transport-only fields.
- */
-function deduplicateScrobbles(scrobbles: TealScrobble[]): TealScrobble[] {
-  const result: TealScrobble[] = [];
-  const legacyByKey = new Map<string, number>();
-
-  for (const scrobble of scrobbles) {
-    const {
-      _tourmalineRecordKey: key,
-      _tourmalineCollection: collection,
-      ...play
-    } = scrobble;
-    if (!key || !collection) {
-      result.push(play);
-      continue;
-    }
-
-    if (collection === "legacy") {
-      legacyByKey.set(key, result.length);
-      result.push(play);
-      continue;
-    }
-
-    const legacyIndex = legacyByKey.get(key);
-    if (
-      legacyIndex !== undefined &&
-      JSON.stringify(result[legacyIndex]) === JSON.stringify(play)
-    ) {
-      result[legacyIndex] = play;
-    } else {
-      result.push(play);
-    }
-  }
-
-  return result;
 }
 
 /**
