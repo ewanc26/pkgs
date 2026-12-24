@@ -79,9 +79,17 @@ export async function recordToMarkdown(value: unknown, opts: RecordOptions = {})
 
   let warning: string | undefined
   const converted = doc.content ? await body(doc.content as Typed, opts) : null
-  if (converted?.trim()) {
+  // Comments and page breaks alone are not a body.
+  const readable = converted
+    ?.replace(/<!--[\s\S]*?-->/g, '')
+    .split(opts.pageBreak ?? '\n\n---\n\n')
+    .join('')
+    .replace(/^-{3,}$/gm, '')
+    .trim()
+  if (converted && readable) {
     parts.push(converted)
   } else if (doc.textContent) {
+    if (converted?.includes('<!--')) parts.push(converted)
     parts.push(doc.textContent)
     if (doc.content) warning = 'The content could not be converted: only the plain text was kept.'
   } else {

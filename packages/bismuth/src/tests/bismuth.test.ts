@@ -885,3 +885,65 @@ describe('blocks as published', () => {
     assert.match(r.warning ?? '', /could not be converted/)
   })
 })
+
+describe('whole documents', () => {
+  const footed = (plaintext: string, note: string) => ({
+    block: {
+      $type: 'pub.leaflet.blocks.text',
+      plaintext,
+      facets: [
+        {
+          index: { byteStart: 0, byteEnd: 1 },
+          features: [{ $type: 'pub.leaflet.richtext.facet#footnote', footnoteId: note, contentPlaintext: note }],
+        },
+      ],
+    },
+  })
+  const page = (...blocks: unknown[]) => ({ $type: 'pub.leaflet.pages.linearDocument', blocks })
+
+  it('numbers footnotes across blocks and pages', () => {
+    const md = contentToMarkdown({
+      $type: 'pub.leaflet.content',
+      pages: [page(footed('a', 'one'), footed('b', 'two')), page(footed('c', 'three'))],
+    } as never)
+    for (const [n, note] of [[1, 'one'], [2, 'two'], [3, 'three']] as const) {
+      assert.ok(md.includes(`[^${n}]: ${note}`), md)
+    }
+  })
+
+  it('keeps lists nested in the other kind of list', () => {
+    const text = (plaintext: string) => ({ $type: 'pub.leaflet.blocks.text', plaintext })
+    const md = blockToMarkdown({
+      $type: 'pub.leaflet.blocks.unorderedList',
+      children: [
+        {
+          content: text('top'),
+          orderedListChildren: {
+            $type: 'pub.leaflet.blocks.orderedList',
+            startIndex: 3,
+            children: [{ content: text('three'), unorderedListChildren: { children: [{ content: text('deep') }] } }],
+          },
+        },
+      ],
+    } as never).markdown
+    assert.equal(md, '- top\n  3. three\n    - deep')
+  })
+
+  it('keeps the description of a card with no address', () => {
+    const md = blockToMarkdown({ $type: 'pub.leaflet.blocks.website', title: 'T', description: 'D' } as never).markdown
+    assert.match(md, /D$/)
+  })
+
+  it('uses plain text when the content is only comments', async () => {
+    const r = await recordToMarkdown({
+      $type: 'site.standard.document',
+      title: 't',
+      site: 's',
+      publishedAt: 'p',
+      textContent: 'hello',
+      content: { $type: 'pub.leaflet.content', pages: [{ $type: 'pub.leaflet.pages.canvas' }] },
+    })
+    assert.match(r.markdown, /Canvas page[\s\S]*hello$/)
+    assert.ok(r.warning)
+  })
+})
