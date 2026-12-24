@@ -21,6 +21,13 @@ describe('batch stop gate', () => {
 		expect(gate.isCancelled()).toBe(true);
 	});
 
+	it('lets Stop through during the pause before a sign-in retry', () => {
+		const gate = createBatchStopGate(() => true);
+		gate.noteProgress({ message: '[0.0%] Batch 1 -- records 1-3' });
+		gate.noteLog('warn', 'Batch 1 failed: the PDS refused the sign-in. Retrying after a pause.');
+		expect(gate.isCancelled()).toBe(true);
+	});
+
 	it('clears the in-flight flag when a batch fails and ignores quota waits', () => {
 		let stop = false;
 		const gate = createBatchStopGate(() => stop);

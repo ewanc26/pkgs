@@ -401,7 +401,8 @@ export async function publishRecords(
         if (ac.signal.aborted || isCancelled()) {
           return { successCount, errorCount, cancelled: true };
         }
-        if (isRateLimitError(e)) {
+        // A refused token refresh can read as a rate limit, but it is not a write quota.
+        if (isRateLimitError(e) && !isSessionError(e)) {
           rl.refund(batchPoints); // this reservation was never actually sent
           rl.handleRateLimitHit(errorHeaders(e));
           batchCounter--; // the retry is the same batch, not a new one
@@ -418,7 +419,8 @@ export async function publishRecords(
         if (isSessionError(e)) {
           rl.refund(batchPoints);
           if (sessionRetries < SESSION_RETRY.delaysMs.length) {
-            onLog('warn', `The PDS refused the sign-in; retrying batch ${batchCounter} after a pause.`);
+            // "Batch N failed" tells the desktop stop gate that nothing is in flight.
+            onLog('warn', `Batch ${batchCounter} failed: the PDS refused the sign-in. Retrying after a pause.`);
           }
           if (!(await waitForSessionRetry(sessionRetries++, isCancelled))) {
             throw new Error(SESSION_LOST_MESSAGE, { cause: e });
