@@ -2,7 +2,7 @@
 	import { onDestroy } from 'svelte';
 	import { ArrowLeft, FileArchive, Search, Square, Upload } from '@lucide/svelte';
 	import { packNameFor, summarisePlan, type EmojiArchive, type ImportPlan } from '@ewanc26/geode';
-	import type { PermitWaitInfo } from '@ewanc26/croft-click-core';
+	import { isSessionError, type PermitWaitInfo } from '@ewanc26/croft-click-core';
 	import geodeIcon from '../assets/tools/geode.svg';
 	import { buildDiagnostics, describeError, type UiError } from '../diagnostics/report';
 	import { describeToolError } from '../diagnostics/tool-error';
@@ -40,6 +40,7 @@
 	let preview = $state.raw<{ archive: EmojiArchive; plan: ImportPlan } | null>(null);
 	let outcome = $state.raw<GeodeOutcome | null>(null);
 	let problems = $state.raw<string[]>([]);
+	let skipped = $state.raw<EmojiArchive['skipped']>([]);
 	let progress = $state.raw<{ done: number; total: number } | null>(null);
 	let wait = $state.raw<PermitWaitInfo | null>(null);
 	let retryRequested = false;
@@ -47,6 +48,9 @@
 	let signInBusy = $state(false);
 	let authUrl = $state<string | null>(null);
 	let signInInfo = $state('');
+
+	const SIGN_IN_LOST =
+		'Your server no longer accepts this sign-in. Sign out, sign in and preview again to carry on.';
 
 	const summary = $derived(preview ? summarisePlan(preview.plan) : null);
 	const toWrite = $derived(summary ? summary.create + summary.replace + summary.addToPack : 0);
@@ -58,8 +62,9 @@
 	});
 
 	function setError(cause: unknown, step: string, plain?: UiError): void {
+		const described = plain ?? describeToolError(cause, 'Geode');
 		error = {
-			error: plain ?? describeToolError(cause, 'Geode'),
+			error: isSessionError(cause) ? { ...described, plain: SIGN_IN_LOST } : described,
 			diagnostics: buildDiagnostics({
 				appVersion: appInfo.version,
 				platform: [appInfo.os, appInfo.arch].filter(Boolean).join(' ') || 'unknown',
@@ -91,6 +96,8 @@
 	function stale(): void {
 		preview = null;
 		outcome = null;
+		problems = [];
+		skipped = [];
 		status = '';
 	}
 
@@ -112,16 +119,29 @@
 		if (!chosen || !current) return;
 		void run('preview', 'Reading your images and account...', async () => {
 			stale();
+			stopRequested = false;
 			const archive = await readArchive(chosen, prefix);
+			skipped = archive.skipped;
 			if (archive.emojis.length === 0) {
 				preview = null;
 				status = `No usable images in that file (${archive.skipped.length} skipped).`;
 				return;
 			}
-			const plan = await planEmoji(current.session, archive, { packName, description, overwrite });
+			const options = { packName, description, overwrite };
+			const plan = await planEmoji(current.session, archive, options, {
+				onWait: (next) => (wait = next),
+				isCancelled: () => stopRequested,
+				retryNow: takeRetry
+			}).finally(() => (wait = null));
 			preview = { archive, plan };
 			status = 'Preview ready. Nothing has been written.';
 		});
+	}
+
+	function takeRetry(): boolean {
+		const retry = retryRequested;
+		retryRequested = false;
+		return retry;
 	}
 
 	function startImport(): void {
@@ -147,17 +167,13 @@
 						onProgress: (done, total) => (progress = { done, total }),
 						onWait: (next) => (wait = next),
 						isCancelled: () => stopRequested,
-						retryNow: () => {
-							const retry = retryRequested;
-							retryRequested = false;
-							return retry;
-						}
+						retryNow: takeRetry
 					}
 				);
 				outcome = result;
 				preview = null;
 				status = result.signInLost
-					? 'Stopped: your server no longer accepts this sign-in. Sign out, sign in and preview again to carry on.'
+					? SIGN_IN_LOST
 					: result.cancelled
 						? 'Stopped. Preview again to carry on from here.'
 						: 'Finished.';
@@ -275,14 +291,6 @@
 					<li>:{entry.file.name}: <small>{entry.action}, {entry.file.path}</small></li>
 				{/each}
 			</ul>
-			{#if preview.archive.skipped.length}
-				<h2>Skipped</h2>
-				<ul class="list">
-					{#each preview.archive.skipped as entry, index (index)}
-						<li>{entry.path} <small>{entry.reason}</small></li>
-					{/each}
-				</ul>
-			{/if}
 			{#if toWrite}
 				<button type="button" class="action" onclick={startImport} disabled={busy}>
 					<Upload size={13} aria-hidden="true" /> Import into my account
@@ -292,17 +300,26 @@
 			{/if}
 		{/if}
 
+		{#if skipped.length}
+			<h2>Skipped</h2>
+			<ul class="list">
+				{#each skipped as entry, index (index)}
+					<li>{entry.path} <small>{entry.reason}</small></li>
+				{/each}
+			</ul>
+		{/if}
+
+		{#if wait}
+			<p class="warn" role="status">
+				Your server asked us to slow down. Waiting {Math.ceil(wait.remainingSeconds)} seconds.
+			</p>
+			<button type="button" class="action" onclick={() => (retryRequested = true)}>Try now</button>
+		{/if}
+
 		{#if importing}
 			{#if progress}
 				<progress value={progress.done} max={progress.total}></progress>
 				<p class="intro">{progress.done} of {progress.total}</p>
-			{/if}
-			{#if wait}
-				<p class="warn" role="status">
-					Your server asked us to slow down. Waiting {Math.ceil(wait.remainingSeconds)} seconds.
-				</p>
-				<button type="button" class="action" onclick={() => (retryRequested = true)}>Try now</button
-				>
 			{/if}
 			<button
 				type="button"

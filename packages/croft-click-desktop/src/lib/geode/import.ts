@@ -12,7 +12,11 @@ import {
 	type ImportPlan,
 	type ImportResult
 } from '@ewanc26/geode';
+import { configure } from '@zip.js/zip.js';
 import { isSessionError, type PermitWaitInfo } from '@ewanc26/croft-click-core';
+
+// zip.js unpacks in a `blob:` worker by default, which the app's CSP refuses.
+configure({ useWebWorkers: false });
 
 export interface GeodeOptions {
 	packName: string;
@@ -44,9 +48,15 @@ export function readArchive(file: File, prefix: string): Promise<EmojiArchive> {
 export async function planEmoji(
 	session: AtprotoSession,
 	archive: EmojiArchive,
-	options: GeodeOptions
+	options: GeodeOptions,
+	callbacks?: Pick<GeodeCallbacks, 'onWait' | 'isCancelled' | 'retryNow'>
 ): Promise<ImportPlan> {
-	const existing = await new EmojiPublisher({ session }).readExisting();
+	const existing = await new EmojiPublisher({
+		session,
+		isCancelled: callbacks?.isCancelled,
+		retryNow: callbacks?.retryNow,
+		onWait: (wait) => callbacks?.onWait(wait.remainingSeconds > 0 ? wait : null)
+	}).readExisting();
 	return planImport(archive.emojis, existing, session.did, {
 		packName: checkPackName(options.packName),
 		description: options.description.trim() || undefined,
@@ -80,7 +90,21 @@ export async function importEmoji(
 		}
 	};
 
-	const plan = await planEmoji(watched, archive, options);
+	const plan = await planEmoji(watched, archive, options, callbacks);
+	// `run` writes the pack before it first looks for a stop.
+	if (callbacks.isCancelled()) {
+		return {
+			packUri: plan.pack.existingUri ?? '',
+			created: 0,
+			replaced: 0,
+			kept: 0,
+			conflicts: 0,
+			added: 0,
+			failed: [],
+			cancelled: true,
+			signInLost
+		};
+	}
 	const publisher = new EmojiPublisher({
 		session: watched,
 		onLog: callbacks.onLog,

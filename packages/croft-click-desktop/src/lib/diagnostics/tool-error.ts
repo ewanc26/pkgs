@@ -1,3 +1,4 @@
+import { isSessionError } from '@ewanc26/croft-click-core';
 import { describeError, sanitizeText, type UiError } from './report';
 
 /**
@@ -7,10 +8,10 @@ import { describeError, sanitizeText, type UiError } from './report';
 export function describeToolError(error: unknown, tool: string): UiError {
 	const described = describeError(error, tool);
 	const message = error instanceof Error ? error.message : String(error);
+	// Anchored, so that a file or folder name cannot match.
 	if (
-		/^could not find that account|failed to fetch$|load failed|networkerror|unauthorized|session|keychain/i.test(
-			message
-		)
+		isSessionError(error) ||
+		/^(could not find that account|failed to fetch$|load failed|networkerror)/i.test(message)
 	) {
 		return described;
 	}

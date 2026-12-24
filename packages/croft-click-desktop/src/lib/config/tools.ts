@@ -64,7 +64,7 @@ export const TOOLS: ToolDefinition[] = [
 		id: 'geode',
 		name: 'Geode',
 		heading: 'Images to a Colibri emoji pack',
-		description: 'Turn a folder of images into a Colibri Social custom emoji pack.',
+		description: 'Turn a ZIP of images into a Colibri Social custom emoji pack.',
 		icon: geodeIcon,
 		accent: '#b08cf0',
 		included: true
