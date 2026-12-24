@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url';
 import { svelte } from '@sveltejs/vite-plugin-svelte';
 import { defineConfig } from 'vitest/config';
 
@@ -8,7 +9,7 @@ export default defineConfig({
 	plugins: [svelte()],
 	resolve: {
 		conditions: ['browser'],
-		alias: { '$app/paths': new URL('./src/lib/testing/app-paths.ts', import.meta.url).pathname }
+		alias: { '$app/paths': fileURLToPath(new URL('./src/lib/testing/app-paths.ts', import.meta.url)) }
 	},
 	test: { environment: 'jsdom', include: ['src/lib/components/*.test.ts', 'src/lib/library/*.test.ts', 'src/routes/**/*.test.ts'] }
 });
