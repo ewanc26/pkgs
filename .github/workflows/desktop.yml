@@ -247,7 +247,7 @@ jobs:
           cat > release-notes.md <<EOF
           Unsigned preview builds of the croft.click desktop app, version ${VERSION}, for macOS, Windows and Linux.
 
-          This is the Phase 1 preview: Malachite is enabled for Last.fm CSV and Spotify JSON imports to Teal. The other six tools are shown as Phase 2 placeholders.
+          This preview includes Malachite (Last.fm CSV and Spotify JSON imports to Teal), Bismuth (standard.site writing to Markdown) and Geode (a ZIP of images to a Colibri Social emoji pack). Opal, Jasper, rock-tumbl and Tourmaline are shown as placeholders.
 
           These builds are **unsigned**:
 
@@ -267,7 +267,7 @@ jobs:
 
           SHA-256 checksums for every file are attached as SHA256SUMS.txt.
 
-          Signed Tauri updater bundles, their .sig files and latest.json are attached for automatic updates from version 0.1.1 onwards. The same manifest is published on the rolling croft-click-desktop/latest release used by the app's updater endpoint.
+          Signed Tauri updater bundles, their .sig files and latest.json are attached, and the same manifest is published on the rolling croft-click-desktop/latest release. The app does not check for updates yet, so install a new version by hand.
 
           More croft.click tools are at https://croft.click.
           EOF

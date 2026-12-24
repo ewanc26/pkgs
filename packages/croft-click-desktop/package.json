@@ -31,6 +31,7 @@
 		"@tauri-apps/plugin-dialog": "^2.9.0",
 		"@tauri-apps/plugin-opener": "^2.7.3",
 		"@tauri-apps/plugin-updater": "^2.14.1",
+		"@zip.js/zip.js": "^2.8.26",
 		"svelte": "^5.57.1"
 	},
 	"devDependencies": {

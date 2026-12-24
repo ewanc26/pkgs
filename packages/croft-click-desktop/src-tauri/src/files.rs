@@ -172,7 +172,7 @@ fn read_archive(path: &Path) -> Result<Vec<u8>, String> {
 
 /// The bytes of a ZIP or image the user picked, sent to the webview unencoded.
 #[tauri::command]
-pub fn read_archive_file(path: String) -> Result<tauri::ipc::Response, String> {
+pub async fn read_archive_file(path: String) -> Result<tauri::ipc::Response, String> {
     read_archive(Path::new(&path)).map(tauri::ipc::Response::new)
 }
 

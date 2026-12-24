@@ -32,7 +32,10 @@ function session(uploadStatus: number) {
 			}
 			const body = path.includes('listRecords')
 				? { records: [] }
-				: { uri: 'at://did:plc:abc/blue.moji.collection.item/r', cid: 'bafyreidfayvfuwqa7qlnopdjiqrxzs6blmoeu4rujcjtnci5beludirz2a' };
+				: {
+						uri: 'at://did:plc:abc/blue.moji.collection.item/r',
+						cid: 'bafyreidfayvfuwqa7qlnopdjiqrxzs6blmoeu4rujcjtnci5beludirz2a'
+					};
 			return Response.json(body);
 		}
 	};
@@ -48,6 +51,24 @@ describe('importEmoji', () => {
 		expect(outcome.signInLost).toBe(true);
 		expect(uploads).toHaveLength(1);
 		expect(outcome.created).toBe(0);
+	});
+
+	it('writes nothing when stopped while still reading the account', async () => {
+		const { fake } = session(200);
+		const writes: string[] = [];
+		const watching: AtprotoSession = {
+			did: fake.did,
+			fetchHandler: (path, init) => {
+				if (!path.includes('listRecords')) writes.push(path);
+				return fake.fetchHandler(path, init);
+			}
+		};
+		const outcome = await importEmoji(watching, archive, options, {
+			...callbacks,
+			isCancelled: () => true
+		});
+		expect(outcome.cancelled).toBe(true);
+		expect(writes).toEqual([]);
 	});
 
 	it('carries on past a failure that is not the sign-in', async () => {
