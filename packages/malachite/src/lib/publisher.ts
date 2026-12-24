@@ -4,7 +4,7 @@ import { formatDuration, formatDate } from '../utils/helpers.js';
 import { isImportCancelled } from '../utils/killswitch.js';
 import { createWriteLimiter } from '../utils/rate-limit-store.js';
 import { terminalWaitCallbacks } from '../utils/wait-display.js';
-import { DynamicBatchCalculator, ProactiveRatePacer, retryWithBackoff, isRetryableError, isRateLimitError, errorHeaders, applyWritesWithHeaders, normalizeMusicBrainzId, sanitizePlayRecordMusicBrainzIds, estimateImportDuration, formatImportEstimate, isSessionError, SESSION_LOST_MESSAGE, type ImportEstimate } from '@ewanc26/croft-click-core';
+import { DynamicBatchCalculator, ProactiveRatePacer, retryWithBackoff, isRetryableError, isRateLimitError, errorHeaders, applyWritesWithHeaders, normalizeMusicBrainzId, sanitizePlayRecordMusicBrainzIds, estimateImportDuration, formatImportEstimate, isSessionError, waitForSessionRetry, SESSION_LOST_MESSAGE, type ImportEstimate } from '@ewanc26/croft-click-core';
 import { formatLocaleNumber } from '../utils/platform.js';
 import type { PlayRecord, Config, PublishResult } from '../types.js';
 import { log } from '../utils/logger.js';
@@ -267,6 +267,7 @@ export async function publishRecordsWithApplyWrites(
   let i = 0;
   let batchCounter = 0;
   let consecutiveRateLimits = 0;
+  let sessionRetries = 0;
   const showProgress = () => getTui()?.progress({ label: 'Importing', done: i, total: totalRecords });
   showProgress();
   
@@ -383,6 +384,7 @@ export async function publishRecordsWithApplyWrites(
 
       // Success!
       consecutiveRateLimits = 0;
+      sessionRetries = 0;
       const batchSuccessCount = response.results?.length || batch.length;
       successCount += batchSuccessCount;
       const batchDuration = Date.now() - batchStartTime;
@@ -509,7 +511,12 @@ export async function publishRecordsWithApplyWrites(
 
       } else if (isSessionError(err)) {
         rl.refund(batchPoints);
-        throw new Error(SESSION_LOST_MESSAGE, { cause: err });
+        if (!(await waitForSessionRetry(sessionRetries++, isImportCancelled))) {
+          throw new Error(SESSION_LOST_MESSAGE, { cause: err });
+        }
+        log.warn(`The PDS refused the sign-in; retrying batch ${batchCounter} after a pause.`);
+        batchCounter--;
+        continue;
 
       } else if (isAlreadyExistsError(err)) {
         // A batch re-sent after a restart: its records were committed before the
