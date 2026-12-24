@@ -57,7 +57,6 @@ real one.
 ## Deploying (maintainer)
 
 - Create the Vercel project `pkgs-mii-web` (config in `vercel.json`).
-- Add a `/mii` rewrite to it in `croft-click/vercel.json`, as for geode.
 - The shared OAuth client (`croft-click/static/client-metadata.json`) now lists
   `https://croft.click/mii/editor` and the `click.croft.mii.*` repo scopes; it must be deployed
   before sign-in works in production.

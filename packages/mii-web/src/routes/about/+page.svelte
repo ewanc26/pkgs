@@ -17,10 +17,9 @@
 
 	<section>
 		<h2>Privacy &amp; data</h2>
-		<p>There is no @mii server. The editor runs in your browser. The only network requests are:</p>
+		<p>There is no @mii server. The editor runs in your browser. Apart from loading this site, the only network requests are:</p>
 		<ul>
 			<li><strong>Your PDS</strong>: sign-in (OAuth, so the editor never sees your password) and reading and writing your <code>click.croft.mii.character</code> records.</li>
-			<li><strong>Google Fonts</strong>: the layout loads Inter and JetBrains Mono.</li>
 		</ul>
 		<p>
 			Console files carry a Mii ID, a system ID and a creator MAC address. They identify your

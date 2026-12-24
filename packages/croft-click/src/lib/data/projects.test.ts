@@ -3,14 +3,16 @@ import { projects } from "./projects";
 import vercel from "../../../vercel.json";
 
 describe("tools listed under croft.click", () => {
-  const paths = projects.map((p) => new URL(p.url))
+  const paths = projects
+    .map((p) => new URL(p.url))
     .filter((url) => url.host === "croft.click" && url.pathname !== "/")
     .map((url) => url.pathname);
 
   it.each(paths)("routes %s to its app", (path) => {
-    const sources = vercel.rewrites.map((rewrite) => rewrite.source);
-    expect(sources).toContain(`${path}/`);
-    expect(sources).toContain(`${path}/:path*`);
+    for (const source of [`${path}/`, `${path}/:path*`]) {
+      const rewrite = vercel.rewrites.find((r) => r.source === source);
+      expect(rewrite && new URL(rewrite.destination).pathname).toBe(source);
+    }
     expect(vercel.redirects.map((redirect) => redirect.source)).toContain(path);
   });
 });
