@@ -1015,4 +1015,33 @@ describe('nested lists and footnote order', () => {
     assert.equal(text, '**ab**[^1] longer[^2]')
     assert.deepEqual(footnotes.map((f) => [f.index, f.id]), [[1, 'first'], [2, 'second']])
   })
+
+  it('keeps a Pckt item in the order it was written', () => {
+    const block = list('bulletList', li('A', list('bulletList', li('x')), t('B')))
+    assert.equal(md(block), '- A\n  - x\n\n  B')
+  })
+
+  it('indents a code block inside an item and skips empty paragraphs', () => {
+    const code = { $type: 'blog.pckt.block.codeBlock', plaintext: 'x=1' }
+    const block = list('bulletList', { $type: 'blog.pckt.block.listItem', content: [t(''), code] })
+    assert.equal(md(block), '- ```\n  x=1\n  ```')
+  })
+
+  it('does not turn the parent into a heading above an empty child', () => {
+    assert.equal(md(list('bulletList', li('one', list('bulletList', li(''))))), '- one\n\n  - ')
+  })
+
+  it('keeps the plain text when a list holds nothing readable', async () => {
+    const content = { $type: 'blog.pckt.content', items: [list('bulletList', li('', ))] }
+    const { markdown } = await recordToMarkdown({ $type: 'site.standard.document', content, textContent: 'plain' })
+    assert.match(markdown, /plain$/)
+  })
+
+  it('keeps the reference for a footnote at the very start', () => {
+    const facet = {
+      index: { byteStart: 0, byteEnd: 0 },
+      features: [{ $type: 'pub.leaflet.richtext.facet#footnote', footnoteId: 'f', contentPlaintext: 'n' }],
+    }
+    assert.equal(applyFacets('abc', [facet] as never).text, '[^1]abc')
+  })
 })
