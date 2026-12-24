@@ -82,10 +82,11 @@ export const TOOLS: ToolDefinition[] = [
 		id: 'tourmaline',
 		name: 'Tourmaline',
 		heading: 'Teal.fm listening analyser',
-		description: 'Explore your listening history with personality, genre and mood profiles.',
+		description:
+			'Count your Teal.fm plays: top artists, tracks and albums, and when you listen. No sign-in needed.',
 		icon: tourmalineIcon,
 		accent: '#e94984',
-		included: false
+		included: true
 	}
 ];
 
