@@ -18,7 +18,7 @@ import { estimateImportDuration, formatImportEstimate } from './import-estimate.
 import { DynamicBatchCalculator } from './dynamic-batch-calculator.js';
 import { retryWithBackoff } from './retry-helper.js';
 import { generateTIDFromISO } from './tid.js';
-import { isSessionError, SESSION_LOST_MESSAGE } from './session-error.js';
+import { isSessionError, waitForSessionRetry, SESSION_LOST_MESSAGE } from './session-error.js';
 import { errorHeaders, isRateLimitError } from './rate-limit-headers.js';
 import { sanitizePlayRecordMusicBrainzIds } from './mbid.js';
 
@@ -166,6 +166,7 @@ export async function publishRecords(
   let batchCounter = 0;
   let i = 0;
   let consecutiveRateLimits = 0;
+  let sessionRetries = 0;
   const startTime = Date.now();
 
   onLog('info', `Publishing ${total.toLocaleString()} records to ATProto...`);
@@ -319,6 +320,7 @@ export async function publishRecords(
         // Learn / update rate limits from response headers (continuous adaptation)
         rl.noteSuccess();
         consecutiveRateLimits = 0;
+        sessionRetries = 0;
         if (Object.keys(response.headers).length > 0) {
           rl.updateFromHeaders(response.headers, batch.length);
 
@@ -415,7 +417,12 @@ export async function publishRecords(
         }
         if (isSessionError(e)) {
           rl.refund(batchPoints);
-          throw new Error(SESSION_LOST_MESSAGE, { cause: e });
+          if (!(await waitForSessionRetry(sessionRetries++, isCancelled))) {
+            throw new Error(SESSION_LOST_MESSAGE, { cause: e });
+          }
+          onLog('warn', `The PDS refused the sign-in; retried batch ${batchCounter} after a pause.`);
+          batchCounter--;
+          continue;
         }
         // Only real failures shrink the batch; a 429 says nothing about its size.
         calculator.recordFailure(batch.length, batchDuration);

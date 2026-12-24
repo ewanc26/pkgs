@@ -13,6 +13,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { publishRecordsWithApplyWrites } from '../lib/publisher.js';
+import { SESSION_RETRY } from '@ewanc26/croft-click-core';
 import { createImportState, updateImportState } from '../utils/import-state.js';
 import type { Config, PlayRecord } from '../types.js';
 
@@ -165,7 +166,8 @@ describe('a session that cannot be renewed', () => {
     else process.env.EWANC26_STATE_DIR = originalStateDir;
   });
 
-  it('stops at the first batch without recording it', async () => {
+  it('gives up on the first batch without recording it', async () => {
+    SESSION_RETRY.delaysMs = [0, 0];
     const records = Array.from({ length: 600 }, (_, n) => record(n + 1));
     const state = createImportState('/tmp/export.csv', 'lastfm', records.length, false);
 
@@ -182,7 +184,7 @@ describe('a session that cannot be renewed', () => {
       publishRecordsWithApplyWrites(client, records, 0, 0, config, false, false, state, false, false),
       /sign in again/i,
     );
-    assert.equal(calls, 1);
+    assert.equal(calls, 3);
     assert.equal(state.processedRecords, 0);
   });
 });
