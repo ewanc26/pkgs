@@ -4,7 +4,7 @@ import { formatDuration, formatDate } from '../utils/helpers.js';
 import { isImportCancelled } from '../utils/killswitch.js';
 import { createWriteLimiter } from '../utils/rate-limit-store.js';
 import { terminalWaitCallbacks } from '../utils/wait-display.js';
-import { DynamicBatchCalculator, ProactiveRatePacer, retryWithBackoff, isRetryableError, isRateLimitError, errorHeaders, applyWritesWithHeaders, normalizeMusicBrainzId, sanitizePlayRecordMusicBrainzIds, estimateImportDuration, formatImportEstimate, isSessionError, waitForSessionRetry, SESSION_LOST_MESSAGE, type ImportEstimate } from '@ewanc26/croft-click-core';
+import { DynamicBatchCalculator, ProactiveRatePacer, retryWithBackoff, isRetryableError, isRateLimitError, errorHeaders, applyWritesWithHeaders, normalizeMusicBrainzId, sanitizePlayRecordMusicBrainzIds, estimateImportDuration, formatImportEstimate, isSessionError, waitForSessionRetry, SESSION_LOST_MESSAGE, SESSION_RETRY, type ImportEstimate } from '@ewanc26/croft-click-core';
 import { formatLocaleNumber } from '../utils/platform.js';
 import type { PlayRecord, Config, PublishResult } from '../types.js';
 import { log } from '../utils/logger.js';
@@ -511,10 +511,12 @@ export async function publishRecordsWithApplyWrites(
 
       } else if (isSessionError(err)) {
         rl.refund(batchPoints);
+        if (sessionRetries < SESSION_RETRY.delaysMs.length) {
+          log.warn(`The PDS refused the sign-in; retrying batch ${batchCounter} after a pause.`);
+        }
         if (!(await waitForSessionRetry(sessionRetries++, isImportCancelled))) {
           throw new Error(SESSION_LOST_MESSAGE, { cause: err });
         }
-        log.warn(`The PDS refused the sign-in; retrying batch ${batchCounter} after a pause.`);
         batchCounter--;
         continue;
 

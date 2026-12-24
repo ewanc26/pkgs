@@ -18,7 +18,7 @@ import { estimateImportDuration, formatImportEstimate } from './import-estimate.
 import { DynamicBatchCalculator } from './dynamic-batch-calculator.js';
 import { retryWithBackoff } from './retry-helper.js';
 import { generateTIDFromISO } from './tid.js';
-import { isSessionError, waitForSessionRetry, SESSION_LOST_MESSAGE } from './session-error.js';
+import { isSessionError, waitForSessionRetry, SESSION_LOST_MESSAGE, SESSION_RETRY } from './session-error.js';
 import { errorHeaders, isRateLimitError } from './rate-limit-headers.js';
 import { sanitizePlayRecordMusicBrainzIds } from './mbid.js';
 
@@ -417,10 +417,12 @@ export async function publishRecords(
         }
         if (isSessionError(e)) {
           rl.refund(batchPoints);
+          if (sessionRetries < SESSION_RETRY.delaysMs.length) {
+            onLog('warn', `The PDS refused the sign-in; retrying batch ${batchCounter} after a pause.`);
+          }
           if (!(await waitForSessionRetry(sessionRetries++, isCancelled))) {
             throw new Error(SESSION_LOST_MESSAGE, { cause: e });
           }
-          onLog('warn', `The PDS refused the sign-in; retried batch ${batchCounter} after a pause.`);
           batchCounter--;
           continue;
         }
