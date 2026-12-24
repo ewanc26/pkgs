@@ -23,6 +23,8 @@ Full documentation at **[docs.ewancroft.uk](https://docs.ewancroft.uk/projects/p
 | [`@ewanc26/tangled-sync`](./packages/tangled-sync)                 | CLI for syncing GitHub repos to Tangled                              |
 | [`@ewanc26/geode`](./packages/geode)                               | Import a ZIP of images as a Colibri Social emoji pack (CLI)          |
 | [`geode-web`](./packages/geode-web)                                | Import a ZIP of images as a Colibri Social emoji pack (web frontend, private) |
+| [`@ewanc26/mii`](./packages/mii)                                   | Wii and Wii U Mii codec with AT Protocol records                     |
+| [`mii-web`](./packages/mii-web)                                    | Wii and Wii U Mii editor (web frontend, private)                     |
 | [`malachite`](./packages/malachite)                                | Music listening history → AT Protocol scrobble importer (CLI)        |
 | [`malachite-web`](./packages/malachite-web)                        | Music listening history → AT Protocol scrobble importer (web frontend, private) |
 | [`croft-click-desktop`](./packages/croft-click-desktop)            | Native desktop app for the croft.click tools (Tauri 2 + Svelte, private) |
@@ -43,6 +45,7 @@ Several of these packages ship as free, browser-based apps — no accounts, no t
 | [Tourmaline](https://croft.click/tourmaline)      | Analyse your Teal.fm scrobbles and find your listener archetype     |
 | [rock-tumbl](https://croft.click/rock-tumbl)      | Convert Tumblr blog exports into Standard.site documents            |
 | [geode](https://croft.click/geode)                | Turn a ZIP of images into a Colibri Social emoji pack               |
+| [@mii](https://croft.click/mii)                   | Make Wii and Wii U era Miis and keep them on your own account       |
 
 ## Support
 

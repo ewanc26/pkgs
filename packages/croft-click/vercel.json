@@ -43,6 +43,14 @@
 			"destination": "https://pkgs-malachite-web.vercel.app/malachite/:path*"
 		},
 		{
+			"source": "/mii/",
+			"destination": "https://pkgs-mii-web.vercel.app/mii/"
+		},
+		{
+			"source": "/mii/:path*",
+			"destination": "https://pkgs-mii-web.vercel.app/mii/:path*"
+		},
+		{
 			"source": "/opal/",
 			"destination": "https://pkgs-opal-web.vercel.app/opal/"
 		},
@@ -86,6 +94,11 @@
 		{
 			"source": "/malachite",
 			"destination": "/malachite/",
+			"permanent": true
+		},
+		{
+			"source": "/mii",
+			"destination": "/mii/",
 			"permanent": true
 		},
 		{

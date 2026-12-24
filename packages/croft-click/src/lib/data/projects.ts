@@ -117,7 +117,7 @@ export const extraProjects: Project[] = [
 		url: 'https://croft.click/mii',
 		heading: 'Wii & Wii U Miis → your PDS',
 		description:
-			'Build a Wii or Wii U era Mii in your browser and keep it as a record on your own account. Import and export .rcd and .ffsd files.',
+			'Build a Wii or Wii U era Mii in your browser and keep it as a record on your own account. Import and export .rcd and .ffsd files; exports have not been tried on a console.',
 		accent: '#3a98cc',
 		logo: '/mii.svg'
 	},
