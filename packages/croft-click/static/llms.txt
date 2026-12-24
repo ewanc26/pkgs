@@ -15,7 +15,7 @@ croft.click is the central hub for a collection of browser-based tools that help
 - geode (croft.click/geode): Turn a ZIP of images into a Colibri Social custom emoji pack, stored as Bluemoji records in your own account.
 - Clyde (clyde.croft.click): A general-purpose bot for Colibri Social spaces. Auto-roles, moderation, automod, logging, and Atmosphere announcements. Runs as a server process, not in the browser.
 - Tourmaline (croft.click/tourmaline): Analyse Teal.fm scrobble history. Personality archetypes, genre profiles, mood mapping, and share-to-Bluesky.
-- @mii (croft.click/mii): Build a Wii or Wii U era Mii in the browser and store it as a click.croft.mii.character record on your own account. Import and export .rcd and .ffsd files.
+- @mii (croft.click/mii): Build a Wii or Wii U era Mii in the browser and store it as a click.croft.mii.character record on your own account. Import and export .rcd (Wii) and .ffsd (Wii U) files; built files have not been tried on a console. No Pretendo Network ID (PNID) import. Without your own console's face library the preview is a simplified drawing; with it the head is real and the body is still a drawing. Unofficial, not affiliated with Nintendo.
 - Devlog (devlog.croft.click): Changelog and devlog for Ewan's projects, published via Sequoia on ATProto.
 
 ## Pages
