@@ -64,7 +64,7 @@ export async function recordToMarkdown(value: unknown, opts: RecordOptions = {})
     if (markdown === null) {
       throw new Error('Bismuth has no converter for this record type.')
     }
-    return { markdown }
+    return result(markdown)
   }
 
   const doc = record as unknown as StandardDocument
@@ -86,5 +86,14 @@ export async function recordToMarkdown(value: unknown, opts: RecordOptions = {})
       : 'This document has no content.'
   }
 
-  return { markdown: parts.join('\n\n'), warning }
+  return result(parts.join('\n\n'), warning)
+}
+
+/** Block converters mark what they drop with a comment; say so. */
+function result(markdown: string, warning?: string): RecordResult {
+  const dropped = /<!-- (Unsupported|Canvas page|Bluesky post embed \()/.test(markdown)
+  return {
+    markdown,
+    warning: warning ?? (dropped ? 'Some blocks could not be converted: the file marks them with comments.' : undefined),
+  }
 }

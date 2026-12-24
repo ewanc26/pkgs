@@ -46,7 +46,7 @@ The webview runs the browser-compatible TypeScript tools straight from `@ewanc26
 - No sign-in and no writes: it reads public records from the account's own PDS. Account lookup uses the same identity resolution as sign-in (so did:web and the sandbox variables work).
 - **A publication:** enter a handle or DID, pick one of its `site.standard.publication` records, then save every document that points at it as `{rkey}.md` into a folder you choose. Existing files are never replaced; they are listed as skipped.
 - **A JSON file:** one `site.standard.document`, or Leaflet, Pckt or Offprint content, converted with a preview, save and copy.
-- Limits: images are not downloaded, and Leaflet and Offprint images come out with empty links. Pckt content stored in a blob only works in the publication option. Documents whose `site` is a web address, not a publication record, are not listed. There is no drag and drop, pasting, or stop button.
+- Limits: images are not downloaded, Leaflet and Offprint images come out with empty links, and block types Bismuth has no converter for (galleries, polls, Leaflet sub-pages and Pckt Bluesky embeds among them) are replaced by a comment and the document is flagged. Pckt content stored in a blob only works in the publication option. Documents whose `site` is a web address, not a publication record, are not listed. There is no drag and drop, pasting, or stop button.
 - Unlike bismuth-web, no `click.croft.toolkit.use` record is written.
 - The conversion comes from `@ewanc26/bismuth/browser`, which leaves the Node file writing in the CLI out.
 

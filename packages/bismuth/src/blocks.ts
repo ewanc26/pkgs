@@ -142,7 +142,9 @@ export function blockToMarkdown(block: AnyBlock): BlockResult {
     case 'webEmbed':
     case 'website': {
       const b = block as WebsiteBlock | OffprintWebEmbedBlock
-      const url = 'url' in b ? b.url : b.href
+      // Leaflet and Pckt records call it `src`; Offprint calls it `href`.
+      const link = b as { src?: string; url?: string; href?: string }
+      const url = link.src ?? link.url ?? link.href ?? ''
       const title = b.title
       const description = 'description' in b ? b.description : undefined
       if (title) {
@@ -521,9 +523,11 @@ function itemContentToMarkdown(content: ListItemContent): BlockResult {
 function blueskyPostToMarkdown(
   block: BskyPostBlock | OffprintBlueskyPostBlock,
 ): BlockResult {
-  // Offprint uses strongRef
-  if ('post' in block) {
-    const { uri } = block.post
+  // Offprint calls its strongRef `post`; Leaflet records call it `postRef`.
+  const ref = (block as { post?: { uri: string }; postRef?: { uri: string } })
+  const strongRef = ref.post ?? ref.postRef
+  if (strongRef) {
+    const { uri } = strongRef
     // Convert at:// URI to web URL
     const webUrl = uri.startsWith('at://')
       ? `https://bsky.app/profile/${uri.replace(/^at:\/\//, '').replace(/\/[^/]+\/([^/]+)$/, '/post/$1')}`
@@ -535,7 +539,8 @@ function blueskyPostToMarkdown(
   }
 
   // Leaflet style
-  const uri = block.uri ?? block.did ?? ''
+  const { uri: plain, did } = block as BskyPostBlock
+  const uri = plain ?? did ?? ''
   const webUrl = uri.startsWith('at://')
     ? `https://bsky.app/profile/${uri.replace(/^at:\/\//, '').replace(/\/[^/]+\/([^/]+)$/, '/post/$1')}`
     : uri

@@ -171,7 +171,9 @@
 
 	<p class="intro">
 		No sign-in is needed: this reads public records and writes nothing to any account. Images are
-		not downloaded, and images from Leaflet and Offprint come out as empty placeholders.
+		not downloaded, images from Leaflet and Offprint come out as empty links, and some block types
+		(galleries, polls and some embeds, for example) are left out. Check the result before relying on
+		it.
 	</p>
 
 	<div class="modes" role="group" aria-label="What to convert">
