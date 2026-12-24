@@ -64,7 +64,8 @@
 	function setError(cause: unknown, step: string, plain?: UiError): void {
 		const described = plain ?? describeToolError(cause, 'Geode');
 		error = {
-			error: isSessionError(cause) ? { ...described, plain: SIGN_IN_LOST } : described,
+			// A sign-in failure passes its own wording; nobody is signed in to sign out of.
+			error: !plain && isSessionError(cause) ? { ...described, plain: SIGN_IN_LOST } : described,
 			diagnostics: buildDiagnostics({
 				appVersion: appInfo.version,
 				platform: [appInfo.os, appInfo.arch].filter(Boolean).join(' ') || 'unknown',
@@ -120,6 +121,7 @@
 		void run('preview', 'Reading your images and account...', async () => {
 			stale();
 			stopRequested = false;
+			retryRequested = false;
 			const archive = await readArchive(chosen, prefix);
 			skipped = archive.skipped;
 			if (archive.emojis.length === 0) {
@@ -132,7 +134,16 @@
 				onWait: (next) => (wait = next),
 				isCancelled: () => stopRequested,
 				retryNow: takeRetry
-			}).finally(() => (wait = null));
+			})
+				.catch((cause: unknown) => {
+					if (stopRequested) return null;
+					throw cause;
+				})
+				.finally(() => (wait = null));
+			if (!plan) {
+				status = 'Stopped. Nothing has been written.';
+				return;
+			}
 			preview = { archive, plan };
 			status = 'Preview ready. Nothing has been written.';
 		});
@@ -314,6 +325,11 @@
 				Your server asked us to slow down. Waiting {Math.ceil(wait.remainingSeconds)} seconds.
 			</p>
 			<button type="button" class="action" onclick={() => (retryRequested = true)}>Try now</button>
+			{#if !importing}
+				<button type="button" class="action" onclick={() => (stopRequested = true)}>
+					<Square size={13} aria-hidden="true" /> Stop
+				</button>
+			{/if}
 		{/if}
 
 		{#if importing}
