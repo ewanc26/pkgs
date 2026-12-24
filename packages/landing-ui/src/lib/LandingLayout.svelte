@@ -27,6 +27,8 @@
 		showAtprotoNotice?: boolean;
 		/** Further trademark attribution, shown with the AT Protocol one. */
 		trademarks?: Snippet;
+		/** Load Inter and JetBrains Mono from Google Fonts. Off leaves the local fallbacks. */
+		webFonts?: boolean;
 		webVersion?: string;
 		cliVersion?: string;
 		children: Snippet;
@@ -46,6 +48,7 @@
 		directoryUrl = 'https://croft.click',
 		showAtprotoNotice = true,
 		trademarks,
+		webFonts = true,
 		webVersion,
 		cliVersion,
 		children
@@ -55,12 +58,14 @@
 </script>
 
 <svelte:head>
-	<link rel="preconnect" href="https://fonts.googleapis.com" />
-	<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="" />
-	<link
-		href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap"
-		rel="stylesheet"
-	/>
+	{#if webFonts}
+		<link rel="preconnect" href="https://fonts.googleapis.com" />
+		<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="" />
+		<link
+			href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap"
+			rel="stylesheet"
+		/>
+	{/if}
 </svelte:head>
 
 <header>

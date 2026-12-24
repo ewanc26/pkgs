@@ -33,9 +33,9 @@
 	]}
 	steps={[
 		{ title: 'Pick Wii or Wii U', description: 'This sets which parts and ranges apply. Switching converts your Mii and lists anything the other format cannot keep.' },
-		{ title: 'Build it', description: 'Choose parts from grids in the in-game editor order, then adjust colour, size, rotation and position.' },
+		{ title: 'Build it', description: 'Choose parts from grids (Wii U parts are in the in-game editor order), then adjust colour, size, rotation and position.' },
 		{ title: 'Sign in to save', description: 'Sign in with AT Protocol OAuth to list, save, duplicate and delete your Miis.' },
-		{ title: 'Export', description: 'Download a .rcd or .ffsd for a console or another tool.' }
+		{ title: 'Export', description: 'Download a .rcd or .ffsd for another tool or a console. No exported file has been tried on a console yet.' }
 	]}
 	siblings={[
 		{ name: 'geode', url: 'https://croft.click/geode', description: 'Import a ZIP of images as a Colibri emoji pack.' },

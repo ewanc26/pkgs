@@ -11,6 +11,7 @@
 </script>
 
 <LandingLayout
+	webFonts={false}
 	name="@mii"
 	{logo}
 	logoAlt="@mii"
