@@ -13,6 +13,7 @@ describe("tools listed under croft.click", () => {
       const rewrite = vercel.rewrites.find((r) => r.source === source);
       expect(rewrite && new URL(rewrite.destination).pathname).toBe(source);
     }
-    expect(vercel.redirects.map((redirect) => redirect.source)).toContain(path);
+    const redirect = vercel.redirects.find((r) => r.source === path);
+    expect(redirect?.destination).toBe(`${path}/`);
   });
 });
