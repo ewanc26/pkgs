@@ -10,6 +10,8 @@ import { collapseCrossSource } from '../../../../tourmaline/src/lib/analysis/cro
 import { deduplicateScrobbles } from '../../../../tourmaline/src/lib/analysis/migrated-dedupe';
 import type { TealScrobble } from '../../../../tourmaline/src/lib/types';
 
+const CAR_TIMEOUT_MS = 10 * 60 * 1000;
+
 interface Ranked {
 	name: string;
 	artist?: string;
@@ -22,8 +24,8 @@ export interface ListeningSummary {
 	tracks: number;
 	minutes: number;
 	daysListened: number;
-	/** Days in a row, or null if there is nothing to count. */
-	longestStreak: { start: string; end: string; length: number } | null;
+	/** The most days in a row with a play. */
+	longestStreak: number;
 	/** 0 to 23, in this computer's time zone. */
 	busiestHour: number;
 	first: string;
@@ -41,41 +43,46 @@ export async function readPlays(
 	signal: AbortSignal
 ): Promise<TealScrobble[] | null> {
 	const plays: TealScrobble[] = [];
-	// The export download cannot be interrupted, so a stop abandons it instead.
-	const stopped = new Promise<null>((resolve) => {
-		if (signal.aborted) resolve(null);
-		signal.addEventListener('abort', () => resolve(null), { once: true });
-	});
 	let cursor: string | null = null;
 	let done = false;
 
-	while (!done) {
-		const events = streamScrobbleBatch(pds, did, cursor);
-		for (;;) {
-			const next = await Promise.race([events.next(), stopped]);
-			if (next === null || signal.aborted) return null;
-			if (next.done) break;
-			const event = next.value;
-			if (event.type === 'scrobbles') {
-				event.scrobbles.forEach((play, index) =>
-					plays.push({
-						...play,
-						_tourmalineRecordKey: event.rkeys[index],
-						_tourmalineCollection: event.collection
-					})
-				);
-				onProgress(plays.length);
-			} else {
-				cursor = event.cursor;
-				done = event.done;
+	try {
+		while (!done) {
+			// The web app's 55 second limit suits a serverless function, not this.
+			const options = { signal, carTimeoutMs: CAR_TIMEOUT_MS };
+			for await (const event of streamScrobbleBatch(pds, did, cursor, options)) {
+				if (event.type === 'scrobbles') {
+					event.scrobbles.forEach((play, index) =>
+						plays.push({
+							...play,
+							_tourmalineRecordKey: event.rkeys[index],
+							_tourmalineCollection: event.collection
+						})
+					);
+					onProgress(plays.length);
+				} else {
+					cursor = event.cursor;
+					done = event.done;
+				}
+				signal.throwIfAborted();
 			}
+			if (!done && !cursor) throw new Error('The server ended the list of plays early.');
 		}
-		if (!done && !cursor) throw new Error('The server ended the list of plays early.');
+	} catch (error) {
+		if (signal.aborted) return null;
+		throw error;
 	}
 
 	return collapseCrossSource(deduplicateScrobbles(plays)).scrobbles.sort(
 		(a, b) => (Date.parse(a.playedTime) || 0) - (Date.parse(b.playedTime) || 0)
 	);
+}
+
+/** The day in this computer's time zone, as the aggregator counts it. */
+function localDay(time: string): string {
+	const date = new Date(time);
+	const two = (value: number) => String(value).padStart(2, '0');
+	return `${date.getFullYear()}-${two(date.getMonth() + 1)}-${two(date.getDate())}`;
 }
 
 /** Returns null when no play has a usable time. */
@@ -91,10 +98,11 @@ export function summarise(plays: TealScrobble[]): ListeningSummary | null {
 		tracks: data.uniqueTracks,
 		minutes: Math.round(data.totalMinutes),
 		daysListened: data.daysScrobbled,
-		longestStreak: data.longestScrobbleStreak,
+		// The aggregator only reports runs of two or more.
+		longestStreak: data.longestScrobbleStreak?.length ?? 1,
 		busiestHour: data.scrobblesByHour.indexOf(Math.max(...data.scrobblesByHour)),
-		first: dated[0].playedTime.slice(0, 10),
-		last: dated[dated.length - 1].playedTime.slice(0, 10),
+		first: localDay(dated[0].playedTime),
+		last: localDay(dated[dated.length - 1].playedTime),
 		topArtists: data.topArtists.slice(0, 10),
 		topTracks: data.topTracks.slice(0, 10),
 		topAlbums: data.topAlbums.slice(0, 10)

@@ -9,6 +9,7 @@ on:
       - packages/croft-click-core/**
       - packages/geode/**
       - packages/tourmaline/src/lib/**
+      - packages/tourmaline/package.json
       - packages/landing-ui/**
       - packages/utils/**
       - packages/tid/**

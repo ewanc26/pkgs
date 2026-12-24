@@ -65,10 +65,32 @@ describe('readPlays', () => {
 		expect(
 			await readPlays('https://pds.example', 'did:plc:abc', () => {}, controller.signal)
 		).toBeNull();
+		expect(fetch).not.toHaveBeenCalled();
+	});
+
+	it('asks for nothing more once stopped part way', async () => {
+		stubPds();
+		const controller = new AbortController();
+		const plays = await readPlays(
+			'https://pds.example',
+			'did:plc:abc',
+			() => controller.abort(),
+			controller.signal
+		);
+		expect(plays).toBeNull();
+		const calls = vi.mocked(fetch).mock.calls.map(([input]) => String(input));
+		expect(calls.some((url) => url.includes('cursor='))).toBe(false);
 	});
 });
 
 describe('summarise', () => {
+	it('counts a single day as a run of one', () => {
+		const summary = summarise([
+			{ trackName: 't', artists: [], playedTime: '2025-01-01T12:00:00Z' }
+		]);
+		expect(summary?.longestStreak).toBe(1);
+	});
+
 	it('has nothing to say about no plays', () => {
 		expect(summarise([])).toBeNull();
 	});

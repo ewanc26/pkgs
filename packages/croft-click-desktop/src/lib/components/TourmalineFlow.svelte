@@ -44,6 +44,10 @@
 		try {
 			const account = await resolveAccount(input);
 			status = 'Fetching plays. A large history can take a few minutes...';
+			if (current.signal.aborted) {
+				status = 'Stopped.';
+				return;
+			}
 			const plays = await readPlays(
 				account.pds,
 				account.did,
@@ -57,6 +61,10 @@
 			summary = summarise(plays);
 			status = summary ? 'Done.' : 'This account has no Teal.fm plays with a time on them.';
 		} catch (cause) {
+			if (current.signal.aborted) {
+				status = 'Stopped.';
+				return;
+			}
 			status = '';
 			error = {
 				error: describeToolError(cause, 'Tourmaline'),
@@ -92,7 +100,8 @@
 
 	<p class="intro">
 		No sign-in: this reads public plays and writes nothing. It is a first version. Personality,
-		genre, mood, charts and share images are only on the web at croft.click/tourmaline.
+		genre, mood, charts and share images are only on the web at croft.click/tourmaline. Minutes are
+		estimated: a play with no length counts as 3.5 minutes, and none counts for more than an hour.
 	</p>
 
 	<form onsubmit={look}>
@@ -133,12 +142,12 @@
 			<dd>{number(summary.artists)}</dd>
 			<dt>Tracks</dt>
 			<dd>{number(summary.tracks)}</dd>
-			<dt>Minutes recorded</dt>
+			<dt>Estimated minutes</dt>
 			<dd>{number(summary.minutes)}</dd>
 			<dt>Days with a play</dt>
 			<dd>{number(summary.daysListened)}</dd>
 			<dt>Longest run of days</dt>
-			<dd>{summary.longestStreak ? number(summary.longestStreak.length) : '0'}</dd>
+			<dd>{number(summary.longestStreak)}</dd>
 			<dt>Busiest hour</dt>
 			<dd>{String(summary.busiestHour).padStart(2, '0')}:00</dd>
 			<dt>First and latest play</dt>
@@ -152,7 +161,10 @@
 					{#each list as entry, index (index)}
 						<li>
 							{entry.name}
-							<small>{entry.artist ? `${entry.artist}, ` : ''}{number(entry.count)} plays</small>
+							<small
+								>{entry.artist ? `${entry.artist}, ` : ''}{number(entry.count)}
+								{entry.count === 1 ? 'play' : 'plays'}</small
+							>
 						</li>
 					{/each}
 				</ol>
