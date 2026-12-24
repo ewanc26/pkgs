@@ -2,7 +2,7 @@
 
 A native desktop wrapper for the croft.click tools, built with Tauri 2 (Rust shell) and Svelte. It is private to this monorepo and is not published to npm.
 
-**Status: preview.** The shell, shared sign-in and the complete Malachite flow (Last.fm CSV and Spotify JSON, with progress, stop and resume) are in place, and Bismuth is included on the main branch (not yet in a release). The other tools are listed in the picker as Phase 2 work. Unsigned preview builds are published on GitHub Releases with a signed Tauri updater manifest; OS code signing and notarisation are not enabled yet. See [Signing and release](#signing-and-release).
+**Status: preview.** The shell, shared sign-in and the complete Malachite flow (Last.fm CSV and Spotify JSON, with progress, stop and resume) are in place, and Bismuth and Geode are included on the main branch (not yet in a release). The other tools are listed in the picker as Phase 2 work. Unsigned preview builds are published on GitHub Releases with a signed Tauri updater manifest; OS code signing and notarisation are not enabled yet. See [Signing and release](#signing-and-release).
 
 ## Why this exists
 
@@ -18,8 +18,9 @@ packages/croft-click-desktop/
 │   ├── App.svelte            shell, session restore, header, privacy footer
 │   └── lib/
 │       ├── assets/           croft.click brand + tool icons copied from packages/croft-click
-│       ├── components/       ToolPicker, SignInPanel, ErrorPanel, MalachiteFlow, BismuthFlow
+│       ├── components/       ToolPicker, SignInPanel, ErrorPanel, MalachiteFlow, BismuthFlow, GeodeFlow
 │       ├── bismuth/          publication listing and conversion, safe file names
+│       ├── geode/            emoji preview and import over the Geode library
 │       ├── config/           OAuth client metadata and tool list
 │       ├── diagnostics/      plain-language errors + redacted support report
 │       ├── files/            native dialog, drag/drop reading, save log, clipboard
@@ -49,6 +50,14 @@ The webview runs the browser-compatible TypeScript tools straight from `@ewanc26
 - Limits: images are not downloaded, Leaflet and Offprint images come out with empty links, and block types Bismuth has no converter for (galleries, polls, Leaflet sub-pages and Pckt Bluesky embeds among them) are replaced by a comment and the document is flagged. Pckt content stored in a blob only works in the publication option. Documents whose `site` is a web address, not a publication record, are not listed. There is no drag and drop, pasting, or stop button.
 - Unlike bismuth-web, no `click.croft.toolkit.use` record is written.
 - The conversion comes from `@ewanc26/bismuth/browser`, which leaves the Node file writing in the CLI out.
+
+### Geode
+
+- Needs the shared sign-in. Reading, planning and writing are all `@ewanc26/geode`, as in geode-web and the CLI.
+- Choose a ZIP or a single image, name the pack (optionally a description and a name prefix), and preview: the preview only reads the account. Import then writes a blob and `blue.moji.collection.item` per emoji, a pack and pack entries, and one `click.croft.toolkit.use` record with the count.
+- Stop ends after the emoji being written. Running it again skips what is there. Replacing an emoji of the same name is off unless ticked.
+- If the server stops accepting the sign-in, the run ends at once rather than failing every remaining emoji.
+- The Rust side reads only ZIP, PNG, APNG, GIF and WebP files, up to 256 MB. There is no drag and drop and no thumbnails.
 
 ### OAuth and identity
 
@@ -98,10 +107,10 @@ The app and footer say: "Everything runs locally on this computer. No analytics,
 
 ### Phase 2 (after Phase 1 review)
 
-- Bismuth: done, see [Bismuth](#bismuth).
+- Bismuth and Geode: done, see [Bismuth](#bismuth) and [Geode](#geode).
 - Still to add behind the same shell:
   - Opal: its record keys are undecided ([#236](https://github.com/ewanc26/pkgs/issues/236)).
-  - Jasper, Geode and rock-tumbl: they write to the PDS, so need sandbox testing, and read ZIP or binary files, which the Rust reader does not do.
+  - Jasper and rock-tumbl: they need more than the library gives a webview (media processing and file access), and sandbox testing.
   - Tourmaline: it is a web app with no library entry point.
 - For any tool that only has a CLI entry point, extract a minimal programmatic API in that package without changing CLI behaviour, with tests.
 - Shared tool flows: file/folder pickers and drag/drop for tools that accept uploads, progress and clean-batch stop, resume where the CLI supports it, readable logs. Decide per-tool scope with the maintainer before building.

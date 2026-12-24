@@ -47,6 +47,7 @@ pub fn run() {
             files::read_export_files,
             files::write_text_file,
             files::write_markdown_files,
+            files::read_archive_file,
             oauth::oauth_listen_start,
             oauth::oauth_listen_wait,
             oauth::oauth_listen_cancel,

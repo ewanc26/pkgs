@@ -9,7 +9,7 @@
 		type Publication,
 		type PublicationDocuments
 	} from '../bismuth/publication';
-	import { describeBismuthError } from '../bismuth/error';
+	import { describeToolError } from '../diagnostics/tool-error';
 	import { buildDiagnostics, type UiError } from '../diagnostics/report';
 	import {
 		copyToClipboard,
@@ -60,7 +60,7 @@
 		} catch (cause) {
 			status = '';
 			error = {
-				error: describeBismuthError(cause),
+				error: describeToolError(cause, 'Bismuth'),
 				diagnostics: buildDiagnostics({
 					appVersion: appInfo.version,
 					platform: [appInfo.os, appInfo.arch].filter(Boolean).join(' ') || 'unknown',

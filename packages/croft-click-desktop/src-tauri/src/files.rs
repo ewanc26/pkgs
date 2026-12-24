@@ -152,6 +152,30 @@ pub fn write_text_file(path: String, contents: String) -> Result<(), String> {
     fs::write(&path, contents).map_err(|err| format!("could not save {path}: {err}"))
 }
 
+const ARCHIVE_EXTENSIONS: [&str; 5] = ["zip", "png", "apng", "gif", "webp"];
+const MAX_ARCHIVE_BYTES: u64 = 256 * 1024 * 1024;
+
+fn read_archive(path: &Path) -> Result<Vec<u8>, String> {
+    let extensions: Vec<String> = ARCHIVE_EXTENSIONS.iter().map(|ext| ext.to_string()).collect();
+    if !has_extension(path, &extensions) {
+        return Err("choose a ZIP, PNG, GIF or WebP file".to_string());
+    }
+    let meta = fs::metadata(path).map_err(|err| format!("could not open {}: {err}", path.display()))?;
+    if !meta.is_file() {
+        return Err(format!("{} is not a regular file", path.display()));
+    }
+    if meta.len() > MAX_ARCHIVE_BYTES {
+        return Err("that file is larger than 256 MB".to_string());
+    }
+    fs::read(path).map_err(|err| format!("could not read {}: {err}", path.display()))
+}
+
+/// The bytes of a ZIP or image the user picked, sent to the webview unencoded.
+#[tauri::command]
+pub fn read_archive_file(path: String) -> Result<tauri::ipc::Response, String> {
+    read_archive(Path::new(&path)).map(tauri::ipc::Response::new)
+}
+
 #[derive(Deserialize)]
 pub struct MarkdownFile {
     name: String,
@@ -256,6 +280,18 @@ mod tests {
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(&dir).unwrap();
         dir
+    }
+
+    #[test]
+    fn reads_only_zips_and_images() {
+        let dir = scratch("archive");
+        fs::write(dir.join("a.ZIP"), [1u8, 2, 3]).unwrap();
+        fs::write(dir.join("a.txt"), "secret").unwrap();
+        fs::create_dir(dir.join("d.zip")).unwrap();
+        assert_eq!(read_archive(&dir.join("a.ZIP")).unwrap(), [1, 2, 3]);
+        assert!(read_archive(&dir.join("a.txt")).is_err());
+        assert!(read_archive(&dir.join("d.zip")).is_err());
+        let _ = fs::remove_dir_all(dir);
     }
 
     #[test]
