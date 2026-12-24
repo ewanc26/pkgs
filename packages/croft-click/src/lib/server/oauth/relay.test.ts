@@ -84,6 +84,15 @@ describe("the relay", () => {
     expect((await put()).status).toBe(200);
   });
 
+  it("says AlreadyDeposited even if discarding the loser fails", async () => {
+    await put();
+    const store = {
+      ...memory.store,
+      remove: () => Promise.reject(new Error("down")),
+    };
+    expect((await json(put({ store }))).error).toBe("AlreadyDeposited");
+  });
+
   it("stores neither the state nor the address in a key name", async () => {
     await put();
     const keys = [...memory.values.keys()].join();

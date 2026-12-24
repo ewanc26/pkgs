@@ -90,7 +90,7 @@
             : { error_description: cut(description, 512) }),
         };
 
-    let message;
+    let sent;
     try {
       // Default mode: a "same-origin" request would send `Origin: null` under
       // this page's referrer policy, which the relay refuses.
@@ -100,15 +100,23 @@
           method: "POST",
           headers: { "content-type": "application/json" },
           body: JSON.stringify(body),
+          // A stalled send must still end in the typed code.
+          signal: AbortSignal.timeout(10_000),
         },
       );
-      message = response.ok
-        ? "Sent. Your console should carry on within a few seconds."
-        : "The relay did not accept the reply.";
+      sent = response.ok;
     } catch {
-      message = "The reply could not be sent.";
+      sent = false;
     }
-    status(manual ? `${message} If it does not, type this on it.` : message);
+    // A failure does not prove nothing arrived: the confirmation may be lost.
+    const next = manual
+      ? " If your console does not carry on within a few seconds, type this on it."
+      : "";
+    status(
+      (sent
+        ? "Sent. Your console should carry on."
+        : "The relay did not confirm the reply.") + next,
+    );
     element("request").hidden = true;
     showManual();
   });

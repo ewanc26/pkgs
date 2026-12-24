@@ -5,6 +5,8 @@ import { failure, limited, reply, unavailable } from "./respond";
 import type { RelayStore } from "./store";
 
 export const ENTRY_SECONDS = 300;
+/** Outlasts the claim, so a live claim without an entry means it was read. */
+const ENTRY_GRACE_SECONDS = 10;
 export const DEPOSITS_PER_MINUTE = 10;
 export const READS_PER_MINUTE = 40;
 export const MAX_LIVE_ENTRIES = 10_000;
@@ -89,14 +91,19 @@ export async function putCallback({
     // claim outlives the read and stops the `state` being used again.
     const nonce = randomUUID();
     const entry = `${PREFIX}entry:${id}:${nonce}`;
-    await store.putIfAbsent(entry, JSON.stringify(deposit), ENTRY_SECONDS);
+    await store.putIfAbsent(
+      entry,
+      JSON.stringify(deposit),
+      ENTRY_SECONDS + ENTRY_GRACE_SECONDS,
+    );
     const first = await store.putIfAbsent(
       `${PREFIX}claim:${id}`,
       nonce,
       ENTRY_SECONDS,
     );
     if (!first) {
-      await store.remove(entry);
+      // It would expire anyway, so a failure here must not hide the answer.
+      await store.remove(entry).catch(() => {});
       return failure(
         400,
         "AlreadyDeposited",

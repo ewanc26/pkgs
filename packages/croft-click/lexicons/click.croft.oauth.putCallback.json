@@ -11,20 +11,58 @@
           "type": "object",
           "required": ["state", "iss"],
           "properties": {
-            "state": { "type": "string", "minLength": 16, "maxLength": 128 },
+            "state": {
+              "type": "string",
+              "minLength": 16,
+              "maxLength": 128
+            },
             "iss": {
               "type": "string",
               "format": "uri",
               "maxLength": 255,
               "description": "The issuer, an https URL."
             },
-            "code": { "type": "string", "minLength": 1, "maxLength": 512 },
-            "error": { "type": "string", "minLength": 1, "maxLength": 64 },
-            "error_description": { "type": "string", "maxLength": 512 }
+            "code": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            },
+            "error": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "error_description": {
+              "type": "string",
+              "maxLength": 512
+            }
           }
         }
       },
-      "errors": [{ "name": "AlreadyDeposited" }]
+      "errors": [
+        {
+          "name": "AlreadyDeposited"
+        },
+        {
+          "name": "InvalidRequest"
+        },
+        {
+          "name": "Forbidden"
+        },
+        {
+          "name": "RateLimitExceeded"
+        },
+        {
+          "name": "RelayUnavailable"
+        }
+      ],
+      "output": {
+        "encoding": "application/json",
+        "schema": {
+          "type": "object",
+          "properties": {}
+        }
+      }
     }
   }
 }

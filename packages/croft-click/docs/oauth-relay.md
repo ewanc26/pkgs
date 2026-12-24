@@ -27,7 +27,8 @@ callback page offers the typed code.
 
 An entry is written with `SET NX EX` and read with `GETDEL`, and lasts five
 minutes. Keys are named by the SHA-384 of the `state` or address. A claim key
-remains after the read, so a `state` cannot be used twice.
+remains after the read, so a `state` cannot be used again until it expires, five
+minutes after the deposit.
 
 ## Limits
 

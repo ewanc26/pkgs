@@ -58,17 +58,25 @@ describe("the callback page", () => {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ state, iss, code }),
+        signal: expect.any(AbortSignal),
       },
     );
     expect(element("manual-code").textContent).toBe(`${code}.47943552`);
     expect(element("manual").hidden).toBe(false);
   });
 
-  it("offers the typed code when the relay refuses", async () => {
+  it("offers the typed code when the relay does not confirm", async () => {
     const { element, click } = await open({ hash: `#${reply}`, ok: false });
     await click("send");
-    expect(element("status").textContent).toContain("did not accept");
+    expect(element("status").textContent).toContain("did not confirm");
     expect(element("manual-code").textContent).toBe(`${code}.47943552`);
+  });
+
+  it("offers the typed code when the send fails or times out", async () => {
+    const { window, element, click } = await open({ hash: `#${reply}` });
+    window.fetch.mockRejectedValue(new DOMException("", "TimeoutError"));
+    await click("send");
+    expect(element("manual").hidden).toBe(false);
   });
 
   it.each([

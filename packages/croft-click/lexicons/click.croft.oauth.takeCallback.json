@@ -11,7 +11,11 @@
           "type": "object",
           "required": ["state"],
           "properties": {
-            "state": { "type": "string", "minLength": 16, "maxLength": 128 }
+            "state": {
+              "type": "string",
+              "minLength": 16,
+              "maxLength": 128
+            }
           }
         }
       },
@@ -25,13 +29,33 @@
               "type": "string",
               "knownValues": ["pending", "consumed", "complete"]
             },
-            "iss": { "type": "string", "format": "uri" },
-            "code": { "type": "string" },
-            "error": { "type": "string" },
-            "error_description": { "type": "string" }
+            "iss": {
+              "type": "string",
+              "format": "uri"
+            },
+            "code": {
+              "type": "string"
+            },
+            "error": {
+              "type": "string"
+            },
+            "error_description": {
+              "type": "string"
+            }
           }
         }
-      }
+      },
+      "errors": [
+        {
+          "name": "InvalidRequest"
+        },
+        {
+          "name": "RateLimitExceeded"
+        },
+        {
+          "name": "RelayUnavailable"
+        }
+      ]
     }
   }
 }
