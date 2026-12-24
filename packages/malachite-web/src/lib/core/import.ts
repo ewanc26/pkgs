@@ -25,6 +25,7 @@ import { mergePlayRecords, deduplicateInputRecords, sortRecords } from '@ewanc26
 import {
   fetchExistingRecords,
   clearExistingRecordsCache,
+  resumeOffset,
   filterNewRecords,
   fetchAllRecordsForDedup,
   buildDedupPlan,
@@ -584,13 +585,14 @@ export async function runImport(
     const rockskyPlays = [...records, ...alreadyInTeal];
 
     // ── Resume support ──────────────────────────────────────────────────────
-    if (startIndex > 0) {
-      if (startIndex >= records.length) {
-        onLog('success', `✓ All ${startIndex.toLocaleString()} records were already published in the previous session. Nothing more to do.`);
+    const offset = resumeOffset(startIndex, carSyncOk);
+    if (offset > 0) {
+      if (offset >= records.length) {
+        onLog('success', `✓ All ${offset.toLocaleString()} records were already published in the previous session. Nothing more to do.`);
         return { success: 0, errors: 0, cancelled: await crossPost(rockskyPlays) };
       }
-      onLog('info', `Resuming from record ${startIndex + 1} — skipping ${startIndex.toLocaleString()} already-published record(s)`);
-      records = records.slice(startIndex);
+      onLog('info', `Resuming from record ${offset + 1} — skipping ${offset.toLocaleString()} already-published record(s)`);
+      records = records.slice(offset);
     }
 
     // ── Publish ──────────────────────────────────────────────────────────────
@@ -617,7 +619,7 @@ export async function runImport(
     // mark teal as fully processed first: a reload during it then resumes past
     // teal instead of re-sending that batch.
     if (rocksky && !dryRun && !res.cancelled && lastProgress) {
-      const done = startIndex + records.length;
+      const done = offset + records.length;
       onProgress({ ...(lastProgress as PublishProgress), recordsProcessed: done, totalRecords: done, successCount: res.successCount, errorCount: res.errorCount });
     }
 
