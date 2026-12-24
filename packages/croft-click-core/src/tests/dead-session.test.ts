@@ -87,6 +87,23 @@ describe('an import whose session cannot be refreshed', () => {
 });
 
 describe('OAuth token failures', () => {
+  it('are not waited out as a write quota when the refresh is rate limited', async () => {
+    let calls = 0;
+    const client = {
+      assertDid: 'did:plc:test',
+      xrpc: async () => {
+        calls++;
+        const cause = Object.assign(new Error('Rate limit exceeded'), { errorDescription: 'slow down', status: 429 });
+        throw new Error('Unable to fulfill request: Rate limit exceeded', { cause });
+      },
+    } as unknown as Client;
+    await assert.rejects(
+      publishRecords(client, records, false, { onProgress: () => {}, onLog: () => {}, isCancelled: () => false }),
+      /sign in again/i,
+    );
+    assert.equal(calls, 3);
+  });
+
   it('are recognised behind the XRPC client wrapper', () => {
     const cause = new TokenRefreshError('did:plc:test', 'refresh failed');
     assert.equal(isSessionError(Object.assign(new Error('fetch'), { cause })), true);

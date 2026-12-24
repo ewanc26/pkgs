@@ -492,7 +492,7 @@ export async function publishRecordsWithApplyWrites(
       const err = error as any;
       const batchDuration = Date.now() - batchStartTime;
       
-      const rateLimitError = isRateLimitError(err);
+      const rateLimitError = isRateLimitError(err) && !isSessionError(err);
 
       if (rateLimitError) {
         // Not a performance failure, and the reservation was never spent.
@@ -524,6 +524,7 @@ export async function publishRecordsWithApplyWrites(
         // A batch re-sent after a restart: its records were committed before the
         // interruption. The rkeys are deterministic, so these are the same records (#191).
         calculator.recordSuccess(batch.length, batchDuration);
+        sessionRetries = 0;
         successCount += batch.length;
         log.info(`↪️  Batch ${batchCounter}: ${batch.length} records already on the PDS, skipping`);
         if (importState) {
