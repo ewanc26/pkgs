@@ -514,7 +514,10 @@ export async function runImport(
     // Check web cache (sessionStorage with 24h TTL) before fetching.
     const did = client.assertDid ?? (client as any)?.sessionManager?.did;
     let fromCache = false;
-    if (!fresh && did) {
+    // A resume must not trust a cached list: it may predate the writes that
+    // the interrupted run (possibly in another tab) went on to make.
+    const refetch = fresh || startIndex > 0;
+    if (!refetch && did) {
       const cached = loadRecordsCache(did);
       if (cached) {
         existing = cached as Map<string, ExistingRecord>;
@@ -529,7 +532,7 @@ export async function runImport(
         existing = await fetchExistingRecords(
           client,
           (n) => onLog('progress', `  Fetched ${n.toLocaleString()} existing records…`),
-          fresh,
+          refetch,
           sig,
         );
         // Persist to web cache (skip if fresh, since the user explicitly asked
