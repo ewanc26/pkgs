@@ -26,7 +26,7 @@ function isOAuthError(err: any): boolean {
  */
 export function isSessionError(err: unknown): boolean {
   let current = err as any;
-  for (let depth = 0; current && depth < 5; depth++, current = current.cause) {
+  for (let depth = 0; typeof current === 'object' && current && depth < 5; depth++, current = current.cause) {
     // `Logged out` is what a password session throws once a refresh has destroyed it.
     if (current.status === 401 || SESSION_ERRORS.has(current.error) || current.message === 'Logged out') return true;
     if (isOAuthError(current)) return true;

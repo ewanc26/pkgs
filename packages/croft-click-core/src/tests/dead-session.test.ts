@@ -92,6 +92,7 @@ describe('OAuth token failures', () => {
     assert.equal(isSessionError(Object.assign(new Error('fetch'), { cause })), true);
     const refused = Object.assign(new Error('rate limited'), { errorDescription: 'slow down', status: 429 });
     assert.equal(isSessionError(Object.assign(new Error('fetch'), { cause: refused })), true);
+    assert.equal(isSessionError(new Error('wrapped', { cause: 'a string' })), false);
     assert.equal(isSessionError(Object.assign(new Error('bad record'), { status: 400, error: 'InvalidRequest', response: {}, payload: {} })), false);
   });
 });
