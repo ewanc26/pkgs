@@ -1,6 +1,8 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 
+import { createPdsBlobResolver } from '../blob.js'
+import { recordToMarkdown } from '../record.js'
 import { applyFacets } from '../facets.js'
 import { plcDirectoryUrl } from '../pds.js'
 import { blockToMarkdown } from '../blocks.js'
@@ -771,5 +773,69 @@ describe('pub.leaflet.blocks.table', () => {
       rows: [{ cells: [cell('a'), cell('b')] }, { cells: [cell('c')] }],
     } as any)
     assert.equal(r.markdown.split('\n').at(-1), '| c |  |')
+  })
+})
+
+// ─── recordToMarkdown ────────────────────────────────────────────────────────
+
+const doc = (content?: unknown, textContent?: string) => ({
+  $type: 'site.standard.document',
+  title: 'Post',
+  site: 'at://did:plc:abc/site.standard.publication/1',
+  publishedAt: '2026-01-01T00:00:00Z',
+  content,
+  textContent,
+})
+
+describe('recordToMarkdown', () => {
+  it('converts Offprint content inside a standard.site document', async () => {
+    const r = await recordToMarkdown(
+      doc({ $type: 'app.offprint.content', items: [{ $type: 'app.offprint.block.text', plaintext: 'Hi' }] }),
+    )
+    assert.equal(r.markdown, 'Hi')
+    assert.equal(r.warning, undefined)
+  })
+
+  it('converts inline Pckt content inside a document, with front matter', async () => {
+    const r = await recordToMarkdown(
+      doc({ $type: 'blog.pckt.content', items: [{ $type: 'blog.pckt.block.text', plaintext: 'Hi' }] }),
+      { frontmatter: true },
+    )
+    assert.match(r.markdown, /^---\ntitle: Post\n[\s\S]*---\n\nHi$/)
+  })
+
+  it('keeps plain text and warns for an unknown content type', async () => {
+    const r = await recordToMarkdown(doc({ $type: 'com.example.content' }, 'plain'))
+    assert.equal(r.markdown, 'plain')
+    assert.match(r.warning ?? '', /plain text/)
+  })
+
+  it('rejects Pckt blob content without a resolver', async () => {
+    await assert.rejects(
+      recordToMarkdown({ $type: 'blog.pckt.content', blob: { $type: 'blob' } }),
+      /separate blob/,
+    )
+  })
+
+  it('rejects a record type it cannot convert', async () => {
+    await assert.rejects(recordToMarkdown({ $type: 'com.example.record' }), /no converter/)
+  })
+})
+
+describe('createPdsBlobResolver', () => {
+  it('reads the CID from an XRPC $link reference', async () => {
+    const original = globalThis.fetch
+    let url = ''
+    globalThis.fetch = (async (input: string | URL | Request) => {
+      url = String(input)
+      return new Response('[]')
+    }) as typeof fetch
+    try {
+      const blob = { $type: 'blob', ref: { $link: 'bafyblob' } } as never
+      await createPdsBlobResolver('https://pds.example').resolveBlob('did:plc:abc', blob)
+    } finally {
+      globalThis.fetch = original
+    }
+    assert.match(url, /^https:\/\/pds\.example\/xrpc\/com\.atproto\.sync\.getBlob\?.*cid=bafyblob$/)
   })
 })

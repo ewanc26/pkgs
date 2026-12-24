@@ -21,8 +21,7 @@
 		<p class="eyebrow">Local tools for your AT Protocol data</p>
 		<h1 id="home-heading">Choose a tool</h1>
 		<p class="home-lede">
-			Each tool runs on this computer and works with your own account. Sign in once and the same
-			session is shared by every tool.
+			Each tool runs on this computer. Tools that write to your account share one sign-in.
 		</p>
 		{#if session}
 			<p class="home-account" role="status">
@@ -30,7 +29,7 @@
 			</p>
 		{:else}
 			<p class="home-account">
-				You will sign in when you open a tool. Nothing is sent anywhere until you start.
+				Malachite asks you to sign in. Bismuth does not. Nothing is sent anywhere until you start.
 			</p>
 		{/if}
 	</div>
@@ -59,7 +58,7 @@
 					<span class="tool-heading">{tool.heading}</span>
 					<span class="tool-desc">{tool.description}</span>
 					{#if !tool.included}
-						<span class="tool-coming">Coming in the next phase of the desktop app.</span>
+						<span class="tool-coming">Not in the desktop app yet.</span>
 					{/if}
 				</span>
 			</button>
@@ -82,7 +81,8 @@
 	</div>
 
 	<p class="phase-note">
-		This is the Phase 1 preview. Malachite is ready on macOS; the remaining tools arrive in Phase 2.
+		This is a preview. Malachite and Bismuth are included; the other tools are not wired into the
+		desktop app yet.
 	</p>
 </section>
 

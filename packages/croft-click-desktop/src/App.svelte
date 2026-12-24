@@ -4,6 +4,7 @@
 	import { LogOut, ShieldCheck } from '@lucide/svelte';
 	import ToolPicker from './lib/components/ToolPicker.svelte';
 	import MalachiteFlow from './lib/components/MalachiteFlow.svelte';
+	import BismuthFlow from './lib/components/BismuthFlow.svelte';
 	import ErrorPanel from './lib/components/ErrorPanel.svelte';
 	import brand from './lib/assets/brand/croft-click.svg';
 	import { APP_VERSION, type ToolId } from './lib/config/tools';
@@ -152,7 +153,7 @@
 					class="btn-ghost header-signout"
 					onclick={handleSignOut}
 					disabled={flowBusy || signingOut}
-					title={flowBusy ? 'Stop the import before signing out' : undefined}
+					title={flowBusy ? 'Wait for the current task to finish, or stop it' : undefined}
 				>
 					<LogOut size={14} aria-hidden="true" />
 					{signingOut ? 'Signing out...' : 'Sign out'}
@@ -186,6 +187,12 @@
 				{session}
 				{appInfo}
 				onsignedin={handleSignedIn}
+				onback={() => (selected = null)}
+				onbusychange={(busy) => (flowBusy = busy)}
+			/>
+		{:else if selected === 'bismuth'}
+			<BismuthFlow
+				{appInfo}
 				onback={() => (selected = null)}
 				onbusychange={(busy) => (flowBusy = busy)}
 			/>

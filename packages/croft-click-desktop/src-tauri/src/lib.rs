@@ -46,6 +46,7 @@ pub fn run() {
             keychain::keychain_delete,
             files::read_export_files,
             files::write_text_file,
+            files::write_markdown_files,
             oauth::oauth_listen_start,
             oauth::oauth_listen_wait,
             oauth::oauth_listen_cancel,

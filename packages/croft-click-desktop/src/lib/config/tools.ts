@@ -54,10 +54,11 @@ export const TOOLS: ToolDefinition[] = [
 		id: 'bismuth',
 		name: 'Bismuth',
 		heading: 'standard.site to Markdown',
-		description: 'Convert standard.site documents into Markdown files.',
+		description:
+			'Save a standard.site publication, or a single JSON record, as Markdown files. No sign-in needed.',
 		icon: bismuthIcon,
 		accent: '#bd73e8',
-		included: false
+		included: true
 	},
 	{
 		id: 'geode',

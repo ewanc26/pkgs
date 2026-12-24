@@ -4,8 +4,9 @@
 //! picked or dropped, and we read only text export files with the expected
 //! extension. Export contents stay in memory and are never written to disk.
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use std::fs;
+use std::io::{ErrorKind, Write};
 use std::path::{Path, PathBuf};
 use std::time::UNIX_EPOCH;
 
@@ -146,7 +147,136 @@ pub fn read_export_files(paths: Vec<String>, extensions: Vec<String>) -> Result<
 #[tauri::command]
 pub fn write_text_file(path: String, contents: String) -> Result<(), String> {
     if contents.len() > 64 * 1024 * 1024 {
-        return Err("that log is too large to save".to_string());
+        return Err("that file is too large to save".to_string());
     }
     fs::write(&path, contents).map_err(|err| format!("could not save {path}: {err}"))
+}
+
+#[derive(Deserialize)]
+pub struct MarkdownFile {
+    name: String,
+    contents: String,
+}
+
+#[derive(Serialize)]
+pub struct MarkdownWrite {
+    written: Vec<String>,
+    /// Names already in the folder, which are left as they are.
+    skipped: Vec<String>,
+}
+
+/// A single `.md` file name with no path in it. Names come from remote record keys.
+fn is_markdown_name(name: &str) -> bool {
+    let Some(stem) = name.strip_suffix(".md") else {
+        return false;
+    };
+    let base = stem.split('.').next().unwrap_or("").to_ascii_lowercase();
+    let numbered = |prefix: &str| {
+        base.strip_prefix(prefix)
+            .is_some_and(|rest| rest.len() == 1 && rest.bytes().all(|b| b.is_ascii_digit()))
+    };
+    !stem.is_empty()
+        && !stem.starts_with('.')
+        && stem
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b"._~-".contains(&b))
+        && !matches!(base.as_str(), "con" | "prn" | "aux" | "nul")
+        && !numbered("com")
+        && !numbered("lpt")
+}
+
+/// Write Markdown files into a folder the user chose, never replacing a file.
+#[tauri::command]
+pub fn write_markdown_files(dir: String, files: Vec<MarkdownFile>) -> Result<MarkdownWrite, String> {
+    let dir = PathBuf::from(dir);
+    if !dir.is_dir() {
+        return Err(format!("{} is not a folder", dir.display()));
+    }
+    // Check everything first so a bad entry writes nothing.
+    let mut total: usize = 0;
+    for file in &files {
+        if !is_markdown_name(&file.name) {
+            return Err(format!("{} is not a safe Markdown file name", file.name));
+        }
+        total = total.saturating_add(file.contents.len());
+    }
+    if total as u64 > MAX_TOTAL_BYTES {
+        return Err("those documents are too large to save".to_string());
+    }
+
+    let mut result = MarkdownWrite {
+        written: Vec::new(),
+        skipped: Vec::new(),
+    };
+    for file in files {
+        let path = dir.join(&file.name);
+        match fs::OpenOptions::new().write(true).create_new(true).open(&path) {
+            Ok(mut out) => {
+                out.write_all(file.contents.as_bytes())
+                    .map_err(|err| format!("could not save {}: {err}", path.display()))?;
+                result.written.push(file.name);
+            }
+            Err(err) if err.kind() == ErrorKind::AlreadyExists => result.skipped.push(file.name),
+            Err(err) => return Err(format!("could not save {}: {err}", path.display())),
+        }
+    }
+    Ok(result)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn file(name: &str, contents: &str) -> MarkdownFile {
+        MarkdownFile {
+            name: name.to_string(),
+            contents: contents.to_string(),
+        }
+    }
+
+    fn scratch(label: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!(
+            "croft-click-markdown-{label}-{}",
+            std::process::id()
+        ));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    #[test]
+    fn rejects_paths_hidden_and_reserved_names() {
+        for name in ["../a.md", "a/b.md", "a\\b.md", ".md", ".a.md", "a.txt", "c:a.md", "nul.md", "COM1.md"] {
+            assert!(!is_markdown_name(name), "{name} should be rejected");
+        }
+        assert!(is_markdown_name("3mfyq5mpohw25.md"));
+        assert!(is_markdown_name("console.md"));
+    }
+
+    #[test]
+    fn never_replaces_an_existing_file() {
+        let dir = scratch("keep");
+        fs::write(dir.join("a.md"), "mine").unwrap();
+        let result = write_markdown_files(
+            dir.display().to_string(),
+            vec![file("a.md", "theirs"), file("b.md", "new")],
+        )
+        .unwrap();
+        assert_eq!(result.written, ["b.md"]);
+        assert_eq!(result.skipped, ["a.md"]);
+        assert_eq!(fs::read_to_string(dir.join("a.md")).unwrap(), "mine");
+        let _ = fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn writes_nothing_when_any_name_is_unsafe() {
+        let dir = scratch("unsafe");
+        let result = write_markdown_files(
+            dir.display().to_string(),
+            vec![file("a.md", "x"), file("../b.md", "x")],
+        );
+        assert!(result.is_err());
+        assert!(!dir.join("a.md").exists());
+        let _ = fs::remove_dir_all(dir);
+    }
 }

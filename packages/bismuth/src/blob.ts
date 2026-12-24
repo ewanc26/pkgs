@@ -24,7 +24,9 @@ export function createPdsBlobResolver(pdsEndpoint?: string): BlobResolver {
     async resolveBlob(did: string, blob: BlobRef): Promise<AnyBlock[]> {
       // Construct blob URL: https://{pds}/xrpc/com.atproto.sync.getBlob?did={did}&cid={cid}
       const endpoint = pdsEndpoint ?? 'https://bsky.network'
-      const cid = blob.ref?.cid ?? blob.cid
+      // Records read over XRPC spell the reference `{ "$link": cid }`.
+      const link = (blob.ref as { $link?: string } | undefined)?.$link
+      const cid = blob.ref?.cid ?? link ?? blob.cid
 
       if (!cid) {
         throw new Error('Blob has no CID reference')

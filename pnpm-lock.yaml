@@ -291,6 +291,9 @@ importers:
       '@bsky/sdk':
         specifier: ^2.0.0
         version: 2.0.0(@atproto/lex@0.8.4)
+      '@ewanc26/bismuth':
+        specifier: workspace:*
+        version: link:../bismuth
       '@ewanc26/croft-click-core':
         specifier: workspace:*
         version: link:../croft-click-core
