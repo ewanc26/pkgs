@@ -839,3 +839,33 @@ describe('createPdsBlobResolver', () => {
     assert.match(url, /^https:\/\/pds\.example\/xrpc\/com\.atproto\.sync\.getBlob\?.*cid=bafyblob$/)
   })
 })
+
+// ─── Field names as real records spell them ──────────────────────────────────
+
+describe('blocks as published', () => {
+  for (const $type of ['pub.leaflet.blocks.website', 'blog.pckt.block.website']) {
+    it(`links ${$type} to its src`, () => {
+      const block = { $type, src: 'https://example.com/a', title: 'A' } as never
+      assert.equal(blockToMarkdown(block).markdown, '[A](https://example.com/a)')
+    })
+  }
+
+  it('links a Leaflet Bluesky embed from postRef', () => {
+    const block = {
+      $type: 'pub.leaflet.blocks.bskyPost',
+      postRef: { uri: 'at://did:plc:abc/app.bsky.feed.post/3k', cid: 'c' },
+    } as never
+    assert.equal(
+      blockToMarkdown(block).markdown,
+      '> [View Bluesky post](https://bsky.app/profile/did:plc:abc/post/3k)',
+    )
+  })
+
+  it('warns when a block is left out', async () => {
+    const r = await recordToMarkdown({
+      $type: 'app.offprint.content',
+      items: [{ $type: 'app.offprint.block.unknown' }],
+    })
+    assert.match(r.warning ?? '', /could not be converted/)
+  })
+})

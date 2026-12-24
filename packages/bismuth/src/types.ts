@@ -117,7 +117,8 @@ export interface IframeBlock {
 
 export interface WebsiteBlock {
   $type: 'pub.leaflet.blocks.website'
-  url: string
+  src?: string
+  url?: string
   title?: string
   description?: string
 }
