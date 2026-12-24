@@ -158,7 +158,7 @@ export function blockToMarkdown(block: AnyBlock): BlockResult {
         }
         return { markdown: md, footnotes: [] }
       }
-      return { markdown: url, footnotes: [] }
+      return { markdown: [url, description].filter(Boolean).join('\n\n'), footnotes: [] }
     }
 
     // ── Bluesky post ────────────────────────────────────────────────────────
@@ -313,7 +313,7 @@ function orderedListToMarkdown(
     const isLeaflet = block.$type === 'pub.leaflet.blocks.orderedList'
 
     if (isLeaflet) {
-      leafletList((block as OrderedListBlock).children, start, 0, lines, footnotes)
+      leafletList((block as OrderedListBlock).children, start, '', lines, footnotes)
     } else {
       // Offprint: children have content + children
       function processOffprintItem(item: OffprintListItem, counter: number, depth: number): void {
@@ -391,7 +391,7 @@ function bulletListToMarkdown(
     const isLeaflet = block.$type === 'pub.leaflet.blocks.unorderedList'
 
     if (isLeaflet) {
-      leafletList((block as UnorderedListBlock).children, null, 0, lines, footnotes)
+      leafletList((block as UnorderedListBlock).children, null, '', lines, footnotes)
     } else {
       // Offprint: children have content + children
       function processOffprintItem(item: OffprintListItem, depth: number): void {
@@ -460,26 +460,27 @@ function bulletListToMarkdown(
 function leafletList(
   items: ListItem[],
   start: number | null,
-  depth: number,
+  indent: string,
   lines: string[],
   footnotes: FootnoteDef[],
 ): void {
-  const indent = '  '.repeat(depth)
   items.forEach((item, i) => {
     const r = itemContentToMarkdown(item.content)
     footnotes.push(...r.footnotes)
-    lines.push(`${indent}${start === null ? '-' : `${start + i}.`} ${r.markdown}`)
+    const marker = start === null ? '-' : `${start + i}.`
+    lines.push(`${indent}${marker} ${r.markdown}`)
+    // A child sits under the parent's text, so indent by the marker's width.
+    const inner = indent + ' '.repeat(marker.length + 1)
+    const nest = (children: ListItem[], from: number | null) => {
+      // A list not starting at 1 cannot interrupt the line above it.
+      if (from !== null && from !== 1) lines.push('')
+      leafletList(children, from, inner, lines, footnotes)
+    }
     // `children` continue the same kind of list; the other two switch kind.
-    if (item.children?.length) {
-      leafletList(item.children, start === null ? null : 1, depth + 1, lines, footnotes)
-    }
+    if (item.children?.length) nest(item.children, start === null ? null : 1)
     const ordered = item.orderedListChildren
-    if (ordered?.children?.length) {
-      leafletList(ordered.children, ordered.startIndex ?? 1, depth + 1, lines, footnotes)
-    }
-    if (item.unorderedListChildren?.children?.length) {
-      leafletList(item.unorderedListChildren.children, null, depth + 1, lines, footnotes)
-    }
+    if (ordered?.children?.length) nest(ordered.children, ordered.startIndex ?? 1)
+    if (item.unorderedListChildren?.children?.length) nest(item.unorderedListChildren.children, null)
   })
 }
 

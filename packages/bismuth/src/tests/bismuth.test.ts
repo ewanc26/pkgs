@@ -926,7 +926,7 @@ describe('whole documents', () => {
         },
       ],
     } as never).markdown
-    assert.equal(md, '- top\n  3. three\n    - deep')
+    assert.equal(md, '- top\n\n  3. three\n     - deep')
   })
 
   it('keeps the description of a card with no address', () => {
@@ -945,5 +945,23 @@ describe('whole documents', () => {
     })
     assert.match(r.markdown, /Canvas page[\s\S]*hello$/)
     assert.ok(r.warning)
+  })
+})
+
+describe('dropped content stays visible', () => {
+  it('keeps the comment when there is no plain text', async () => {
+    const r = await recordToMarkdown({
+      $type: 'site.standard.document',
+      title: 't',
+      site: 's',
+      publishedAt: 'p',
+      content: { $type: 'pub.leaflet.content', pages: [{ $type: 'pub.leaflet.pages.canvas' }] },
+    })
+    assert.match(r.markdown, /Canvas page/)
+  })
+
+  it('keeps the description of a card with no title', () => {
+    const block = { $type: 'pub.leaflet.blocks.website', src: 'https://x.example', description: 'D' }
+    assert.equal(blockToMarkdown(block as never).markdown, 'https://x.example\n\nD')
   })
 })

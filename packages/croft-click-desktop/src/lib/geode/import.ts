@@ -44,6 +44,19 @@ export function readArchive(file: File, prefix: string): Promise<EmojiArchive> {
 		: readEmojiArchive(file, options);
 }
 
+function nothingWritten(plan: ImportPlan | null): ImportResult {
+	return {
+		packUri: plan?.pack.existingUri ?? '',
+		created: 0,
+		replaced: 0,
+		kept: 0,
+		conflicts: 0,
+		added: 0,
+		failed: [],
+		cancelled: false
+	};
+}
+
 /** Read what the account has now and decide what an import would write. */
 export async function planEmoji(
 	session: AtprotoSession,
@@ -97,17 +110,7 @@ export async function importEmoji(
 	});
 	// `run` writes the pack before it first looks for a stop.
 	if (!plan || callbacks.isCancelled()) {
-		return {
-			packUri: plan?.pack.existingUri ?? '',
-			created: 0,
-			replaced: 0,
-			kept: 0,
-			conflicts: 0,
-			added: 0,
-			failed: [],
-			cancelled: true,
-			signInLost
-		};
+		return { ...nothingWritten(plan), cancelled: true, signInLost };
 	}
 	const publisher = new EmojiPublisher({
 		session: watched,
@@ -116,12 +119,18 @@ export async function importEmoji(
 		retryNow: callbacks.retryNow,
 		onWait: (wait) => callbacks.onWait(wait.remainingSeconds > 0 ? wait : null)
 	});
-	const result = await publisher.run(plan, {
-		onProgress: ({ done, total }) => {
-			callbacks.onWait(null);
-			callbacks.onProgress(done, total);
-		}
-	});
+	// The pack is written outside the publisher's per-emoji error handling.
+	const result = await publisher
+		.run(plan, {
+			onProgress: ({ done, total }) => {
+				callbacks.onWait(null);
+				callbacks.onProgress(done, total);
+			}
+		})
+		.catch((error: unknown): ImportResult => {
+			if (!signInLost && !callbacks.isCancelled()) throw error;
+			return { ...nothingWritten(plan), cancelled: true };
+		});
 
 	const written = result.created + result.replaced;
 	if (written > 0 && !signInLost) {
