@@ -29,7 +29,8 @@
 			</p>
 		{:else}
 			<p class="home-account">
-				Malachite asks you to sign in. Bismuth does not. Nothing is sent anywhere until you start.
+				Malachite and Geode ask you to sign in. Bismuth does not. Nothing is sent anywhere until you
+				start.
 			</p>
 		{/if}
 	</div>
@@ -81,8 +82,8 @@
 	</div>
 
 	<p class="phase-note">
-		This is a preview. Malachite and Bismuth are included; the other tools are not wired into the
-		desktop app yet.
+		This is an unsigned, unnotarised preview that does not update itself. Malachite, Geode and
+		Bismuth are included; the other tools are not wired into the desktop app yet.
 	</p>
 </section>
 

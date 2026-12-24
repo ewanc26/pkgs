@@ -144,6 +144,19 @@ export async function saveMarkdownFolder(
 	return invoke<MarkdownWrite>('write_markdown_files', { dir, files });
 }
 
+/** Pick a ZIP of images, or one image, and read its bytes. Returns null if cancelled. */
+export async function pickEmojiArchive(): Promise<File | null> {
+	const picked = await open({
+		title: 'Choose a ZIP of images, or one image',
+		multiple: false,
+		directory: false,
+		filters: [{ name: 'ZIP or image', extensions: ['zip', 'png', 'apng', 'gif', 'webp'] }]
+	});
+	if (!picked || Array.isArray(picked)) return null;
+	const bytes = await invoke<ArrayBuffer>('read_archive_file', { path: picked });
+	return new File([bytes], picked.split(/[\\/]/).pop() || 'emoji.zip');
+}
+
 export async function copyToClipboard(text: string): Promise<boolean> {
 	try {
 		if (navigator.clipboard?.writeText) {

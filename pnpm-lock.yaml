@@ -297,6 +297,9 @@ importers:
       '@ewanc26/croft-click-core':
         specifier: workspace:*
         version: link:../croft-click-core
+      '@ewanc26/geode':
+        specifier: workspace:*
+        version: link:../geode
       '@ewanc26/landing-ui':
         specifier: workspace:*
         version: link:../landing-ui

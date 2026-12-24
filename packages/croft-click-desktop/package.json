@@ -24,6 +24,7 @@
 		"@bsky/sdk": "^2.0.0",
 		"@ewanc26/bismuth": "workspace:*",
 		"@ewanc26/croft-click-core": "workspace:*",
+		"@ewanc26/geode": "workspace:*",
 		"@ewanc26/landing-ui": "workspace:*",
 		"@lucide/svelte": "^0.575.0",
 		"@tauri-apps/api": "^2.13.0",

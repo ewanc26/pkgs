@@ -67,7 +67,7 @@ export const TOOLS: ToolDefinition[] = [
 		description: 'Turn a folder of images into a Colibri Social custom emoji pack.',
 		icon: geodeIcon,
 		accent: '#b08cf0',
-		included: false
+		included: true
 	},
 	{
 		id: 'rock-tumbl',

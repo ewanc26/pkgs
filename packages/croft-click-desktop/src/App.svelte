@@ -5,6 +5,7 @@
 	import ToolPicker from './lib/components/ToolPicker.svelte';
 	import MalachiteFlow from './lib/components/MalachiteFlow.svelte';
 	import BismuthFlow from './lib/components/BismuthFlow.svelte';
+	import GeodeFlow from './lib/components/GeodeFlow.svelte';
 	import ErrorPanel from './lib/components/ErrorPanel.svelte';
 	import brand from './lib/assets/brand/croft-click.svg';
 	import { APP_VERSION, type ToolId } from './lib/config/tools';
@@ -184,6 +185,14 @@
 			<ToolPicker onselect={(tool) => (selected = tool)} {session} />
 		{:else if selected === 'malachite'}
 			<MalachiteFlow
+				{session}
+				{appInfo}
+				onsignedin={handleSignedIn}
+				onback={() => (selected = null)}
+				onbusychange={(busy) => (flowBusy = busy)}
+			/>
+		{:else if selected === 'geode'}
+			<GeodeFlow
 				{session}
 				{appInfo}
 				onsignedin={handleSignedIn}
