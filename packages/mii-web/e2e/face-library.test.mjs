@@ -7,6 +7,7 @@ import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { test } from 'node:test';
+import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright-core';
 
 const archive = process.env.MII_FFLRES_FILE ?? '/Users/ewan/Documents/Mii-assets/FFLResHigh.dat';
@@ -17,7 +18,7 @@ const base = `http://127.0.0.1:${port}/mii`;
 
 async function startServer() {
 	const child = spawn('pnpm', ['exec', 'vite', 'dev', '--host', '127.0.0.1', '--port', String(port), '--strictPort'], {
-		cwd: new URL('..', import.meta.url).pathname,
+		cwd: fileURLToPath(new URL('..', import.meta.url)),
 		detached: true,
 		stdio: 'ignore'
 	});
