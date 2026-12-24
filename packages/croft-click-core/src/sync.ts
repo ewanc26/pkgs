@@ -246,6 +246,18 @@ function matchesWithinWindow(
  *
  * @param windowMs  Same-listen tolerance in milliseconds (default 60_000).
  */
+/**
+ * How many records a resumed import may skip by position.
+ *
+ * Once the existing records have been read and filtered out, the list holds only
+ * unpublished plays, so skipping a saved count as well would drop plays that were
+ * never written. The count only applies when the repo could not be read and the
+ * list is unfiltered.
+ */
+export function resumeOffset(savedCount: number, existingFiltered: boolean): number {
+  return existingFiltered ? 0 : savedCount;
+}
+
 export function filterNewRecords(
   records: PlayRecord[],
   existing: Map<string, ExistingRecord>,

@@ -208,7 +208,9 @@ pnpm start -i lastfm.csv --danger-zone
 ```
 
 Danger Zone may rate-limit every user on a shared PDS. The PDS still enforces
-its own limit. Leave the option unset to use fully automatic pacing.
+its own limit. Leave the option unset to use fully automatic pacing. The web app
+has the same option under import options as
+**Danger Zone → Use all observed quota**.
 
 For an unattended run, or a PDS you share, you can ask the import to stop
 instead of pausing when the next batch would use the reserved share of the
@@ -223,10 +225,8 @@ off by default, so an unattended run without the flag keeps waiting, as before.
 
 The check uses the quota the PDS reports. If the PDS reports the reserve as
 used, the import stops even when the real bucket may still have room. Leave the
-flag off if you would rather it keep going.
-
-The web app exposes the same choice under import options as
-**Danger Zone → Use all observed quota**.
+flag off if you would rather it keep going. This option is CLI only; the web app
+does not have it.
 
 ## Deduplication & sync guarantees
 
