@@ -149,6 +149,7 @@ async function fetchFallbackPage(
   pdsUrl: string,
   did: string,
   state: FallbackCursor,
+  signal?: AbortSignal,
 ): Promise<ScrobbleBatchResult> {
   const collection = TEAL_LEXICONS[state.collection];
   const params = new URLSearchParams({ repo: did, collection, limit: "100" });
@@ -156,6 +157,7 @@ async function fetchFallbackPage(
 
   const response = await fetch(
     `${pdsUrl.replace(/\/$/, "")}/xrpc/com.atproto.repo.listRecords?${params}`,
+    { signal },
   );
   if (!response.ok) throw new Error(`listRecords failed: ${response.status}`);
 
@@ -230,10 +232,15 @@ export async function* streamScrobbleBatch(
   pdsUrl: string,
   did: string,
   cursor: string | null = null,
+  {
+    signal,
+    carTimeoutMs = CAR_FETCH_TIMEOUT_MS,
+  }: { signal?: AbortSignal; carTimeoutMs?: number } = {},
 ): AsyncGenerator<ScrobbleStreamEvent> {
+  signal?.throwIfAborted();
   const fallbackCursor = decodeFallbackCursor(cursor);
   if (fallbackCursor) {
-    const result = await fetchFallbackPage(pdsUrl, did, fallbackCursor);
+    const result = await fetchFallbackPage(pdsUrl, did, fallbackCursor, signal);
     if (result.scrobbles.length > 0) {
       yield {
         type: "scrobbles",
@@ -247,7 +254,9 @@ export async function* streamScrobbleBatch(
   }
 
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), CAR_FETCH_TIMEOUT_MS);
+  const timeout = setTimeout(() => controller.abort(), carTimeoutMs);
+  const abort = () => controller.abort();
+  signal?.addEventListener("abort", abort, { once: true });
   let emitted = false;
   try {
     let batch: TealScrobble[] = [];
@@ -303,6 +312,8 @@ export async function* streamScrobbleBatch(
     yield { type: "complete", cursor: null, done: true };
     return;
   } catch (error) {
+    // A stop by the caller is not a reason to try another way.
+    signal?.throwIfAborted();
     if (emitted) throw error;
 
     // Some PDSes have very large repos and cannot produce a complete CAR
@@ -312,10 +323,15 @@ export async function* streamScrobbleBatch(
       "[tourmaline] CAR export unavailable; falling back to listRecords",
       error,
     );
-    const result = await fetchFallbackPage(pdsUrl, did, {
-      collection: 0,
-      cursor: null,
-    });
+    const result = await fetchFallbackPage(
+      pdsUrl,
+      did,
+      {
+        collection: 0,
+        cursor: null,
+      },
+      signal,
+    );
     if (result.scrobbles.length > 0) {
       yield {
         type: "scrobbles",
@@ -327,6 +343,7 @@ export async function* streamScrobbleBatch(
     yield { type: "complete", cursor: result.cursor, done: result.done };
   } finally {
     clearTimeout(timeout);
+    signal?.removeEventListener("abort", abort);
     controller.abort();
   }
 }
