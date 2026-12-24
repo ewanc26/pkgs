@@ -810,6 +810,22 @@ describe('recordToMarkdown', () => {
     assert.match(r.warning ?? '', /plain text/)
   })
 
+  it('falls back to plain text when the content converts to nothing', async () => {
+    const r = await recordToMarkdown(doc({ $type: 'blog.pckt.content', items: [] }, 'plain'))
+    assert.equal(r.markdown, 'plain')
+    assert.match(r.warning ?? '', /plain text/)
+  })
+
+  it('warns about a Leaflet page it does not know', async () => {
+    const r = await recordToMarkdown({ $type: 'pub.leaflet.content', pages: [{ $type: 'x.page' }] })
+    assert.match(r.warning ?? '', /could not be converted/)
+  })
+
+  it('unwraps a saved getRecord response', async () => {
+    const r = await recordToMarkdown({ uri: 'at://x', cid: 'c', value: doc(undefined, 'plain') })
+    assert.equal(r.markdown, 'plain')
+  })
+
   it('rejects Pckt blob content without a resolver', async () => {
     await assert.rejects(
       recordToMarkdown({ $type: 'blog.pckt.content', blob: { $type: 'blob' } }),

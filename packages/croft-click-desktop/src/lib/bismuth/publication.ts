@@ -28,6 +28,15 @@ function text(value: unknown): string {
 	return typeof value === 'string' ? value : '';
 }
 
+/** Different record keys can give one file name, and some disks ignore case. */
+function uniqueName(rkey: string, taken: Set<string>): string {
+	const base = markdownFileName(rkey);
+	let name = base;
+	for (let n = 2; taken.has(name.toLowerCase()); n++) name = base.replace(/\.md$/, `-${n}.md`);
+	taken.add(name.toLowerCase());
+	return name;
+}
+
 /** The account's standard.site publications. Public data; no sign-in. */
 export async function listPublications(pds: string, did: string): Promise<Publication[]> {
 	const records = await listRecords(pds, did, 'site.standard.publication');
@@ -48,6 +57,7 @@ export async function convertPublication(
 	const records = await listRecords(pds, did, 'site.standard.document');
 	const blobResolver = createPdsBlobResolver(pds);
 	const result: PublicationDocuments = { converted: [], failed: [] };
+	const names = new Set<string>();
 
 	for (const record of records) {
 		if (record.value.site !== publicationUri) continue;
@@ -59,7 +69,7 @@ export async function convertPublication(
 				sourceDid: did,
 				blobResolver
 			});
-			result.converted.push({ fileName: markdownFileName(rkey), title, markdown, warning });
+			result.converted.push({ fileName: uniqueName(rkey, names), title, markdown, warning });
 		} catch (error) {
 			result.failed.push({ title, reason: error instanceof Error ? error.message : String(error) });
 		}

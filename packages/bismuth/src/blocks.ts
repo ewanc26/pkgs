@@ -147,6 +147,9 @@ export function blockToMarkdown(block: AnyBlock): BlockResult {
       const url = link.src ?? link.url ?? link.href ?? ''
       const title = b.title
       const description = 'description' in b ? b.description : undefined
+      if (!url) {
+        return { markdown: `${title ?? ''} <!-- Unsupported block: ${type} without an address -->`.trim(), footnotes: [] }
+      }
       if (title) {
         let md = `[${title}](${url})`
         if (description) {

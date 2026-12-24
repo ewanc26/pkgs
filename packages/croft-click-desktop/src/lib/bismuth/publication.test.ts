@@ -54,6 +54,22 @@ describe('convertPublication', () => {
 	});
 });
 
+describe('duplicate names', () => {
+	it('numbers documents whose keys give the same file name', async () => {
+		stubRecords([
+			{ rkey: 'a:b', value: doc('One') },
+			{ rkey: 'a_b', value: doc('Two') },
+			{ rkey: 'A_B', value: doc('Three') }
+		]);
+		const result = await convertPublication('https://pds.example', DID, PUB, false);
+		expect(result.converted.map((entry) => entry.fileName)).toEqual([
+			'a_b.md',
+			'a_b-2.md',
+			'A_B-3.md'
+		]);
+	});
+});
+
 describe('markdownFileName', () => {
 	it('keeps a record key that is already safe', () => {
 		expect(markdownFileName('3mfyq5mpohw25')).toBe('3mfyq5mpohw25.md');

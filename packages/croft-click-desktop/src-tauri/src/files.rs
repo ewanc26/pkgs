@@ -212,12 +212,26 @@ pub fn write_markdown_files(dir: String, files: Vec<MarkdownFile>) -> Result<Mar
         let path = dir.join(&file.name);
         match fs::OpenOptions::new().write(true).create_new(true).open(&path) {
             Ok(mut out) => {
-                out.write_all(file.contents.as_bytes())
-                    .map_err(|err| format!("could not save {}: {err}", path.display()))?;
+                if let Err(err) = out.write_all(file.contents.as_bytes()) {
+                    // A part-written file would be skipped, not repaired, next time.
+                    drop(out);
+                    let _ = fs::remove_file(&path);
+                    return Err(format!(
+                        "could not save {} ({} files were saved before it): {err}",
+                        path.display(),
+                        result.written.len()
+                    ));
+                }
                 result.written.push(file.name);
             }
             Err(err) if err.kind() == ErrorKind::AlreadyExists => result.skipped.push(file.name),
-            Err(err) => return Err(format!("could not save {}: {err}", path.display())),
+            Err(err) => {
+                return Err(format!(
+                    "could not save {} ({} files were saved before it): {err}",
+                    path.display(),
+                    result.written.len()
+                ))
+            }
         }
     }
     Ok(result)

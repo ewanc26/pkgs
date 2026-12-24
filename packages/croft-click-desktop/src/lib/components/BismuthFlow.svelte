@@ -9,7 +9,8 @@
 		type Publication,
 		type PublicationDocuments
 	} from '../bismuth/publication';
-	import { buildDiagnostics, describeError, type UiError } from '../diagnostics/report';
+	import { describeBismuthError } from '../bismuth/error';
+	import { buildDiagnostics, type UiError } from '../diagnostics/report';
 	import {
 		copyToClipboard,
 		pickJsonRecord,
@@ -59,7 +60,7 @@
 		} catch (cause) {
 			status = '';
 			error = {
-				error: describeError(cause, 'Bismuth'),
+				error: describeBismuthError(cause),
 				diagnostics: buildDiagnostics({
 					appVersion: appInfo.version,
 					platform: [appInfo.os, appInfo.arch].filter(Boolean).join(' ') || 'unknown',

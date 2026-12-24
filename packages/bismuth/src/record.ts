@@ -33,11 +33,11 @@ async function body(content: Typed, opts: RecordOptions): Promise<string | null>
       return offprintContentToMarkdown(content as OffprintContent, opts)
     case 'blog.pckt.content': {
       const pckt = content as PcktContent
-      if (!pckt.items && pckt.blob) {
+      if (!pckt.items?.length && pckt.blob) {
         if (!opts.blobResolver || !opts.sourceDid) {
           throw new Error('This Pckt content is stored in a separate blob, which needs its account to download.')
         }
-        const items = await resolvePcktContent(pckt, opts.sourceDid, opts.blobResolver)
+        const items = await resolvePcktContent({ ...pckt, items: undefined }, opts.sourceDid, opts.blobResolver)
         return pcktContentToMarkdown({ ...pckt, items }, opts.sourceDid, opts)
       }
       return pcktContentToMarkdown({ ...pckt, items: pckt.items ?? [] }, opts.sourceDid, opts)
@@ -53,7 +53,11 @@ async function body(content: Typed, opts: RecordOptions): Promise<string | null>
  */
 export async function recordToMarkdown(value: unknown, opts: RecordOptions = {}): Promise<RecordResult> {
   if (!value || typeof value !== 'object') throw new Error('This is not a JSON object.')
-  const record = value as Record<string, unknown>
+  let record = value as Record<string, unknown>
+  // A saved `getRecord` response wraps the record in `value`.
+  if (!record.$type && typeof record.uri === 'string' && record.value && typeof record.value === 'object') {
+    record = record.value as Record<string, unknown>
+  }
 
   const isDocument =
     record.$type === 'site.standard.document' ||
@@ -75,14 +79,14 @@ export async function recordToMarkdown(value: unknown, opts: RecordOptions = {})
 
   let warning: string | undefined
   const converted = doc.content ? await body(doc.content as Typed, opts) : null
-  if (converted !== null) {
+  if (converted?.trim()) {
     parts.push(converted)
   } else if (doc.textContent) {
     parts.push(doc.textContent)
-    if (doc.content) warning = 'Unknown content type: only the plain text was kept.'
+    if (doc.content) warning = 'The content could not be converted: only the plain text was kept.'
   } else {
     warning = doc.content
-      ? 'Unknown content type and no plain text: the file has no body.'
+      ? 'The content could not be converted and there is no plain text: the file has no body.'
       : 'This document has no content.'
   }
 
@@ -91,7 +95,7 @@ export async function recordToMarkdown(value: unknown, opts: RecordOptions = {})
 
 /** Block converters mark what they drop with a comment; say so. */
 function result(markdown: string, warning?: string): RecordResult {
-  const dropped = /<!-- (Unsupported|Canvas page|Bluesky post embed \()/.test(markdown)
+  const dropped = /<!-- (Unsupported|Unknown page type|Canvas page|Bluesky post embed \()/.test(markdown)
   return {
     markdown,
     warning: warning ?? (dropped ? 'Some blocks could not be converted: the file marks them with comments.' : undefined),

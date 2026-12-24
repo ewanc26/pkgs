@@ -103,7 +103,6 @@ The app and footer say: "Everything runs locally on this computer. No analytics,
   - Opal: its record keys are undecided ([#236](https://github.com/ewanc26/pkgs/issues/236)).
   - Jasper, Geode and rock-tumbl: they write to the PDS, so need sandbox testing, and read ZIP or binary files, which the Rust reader does not do.
   - Tourmaline: it is a web app with no library entry point.
-- Tourmaline: first local version, using its library code directly (no CLI).
 - For any tool that only has a CLI entry point, extract a minimal programmatic API in that package without changing CLI behaviour, with tests.
 - Shared tool flows: file/folder pickers and drag/drop for tools that accept uploads, progress and clean-batch stop, resume where the CLI supports it, readable logs. Decide per-tool scope with the maintainer before building.
 - Phase 2 extras from #124: tray/background behaviour, hide on close while running, auto-resume, start on login, notifications. Keep these opt-in and accessible; privacy wording stays truthful when background mode is off.
