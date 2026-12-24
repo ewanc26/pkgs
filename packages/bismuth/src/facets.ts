@@ -184,13 +184,15 @@ export function applyFacets(
       if (normalized?.type !== 'footnote') continue
       const index = shared ? ++shared.count : footnotes.length + 1
       footnotes.push({ index, id: normalized.id, content: normalized.content })
-      const end = facet.index.byteEnd
+      // Keep a reference whose span ends inside a character or outside the text.
+      let end = Math.min(Math.max(facet.index.byteEnd, 0), bytes.length)
+      while (end < bytes.length && (bytes[end]! & 0xc0) === 0x80) end++
       references.set(end, [...(references.get(end) ?? []), `[^${index}]`])
     }
   }
 
   // Build the output string, walking through the UTF-8 bytes.
-  let result = ''
+  let result = (references.get(0) ?? []).join('')
   let bytePos = 0
 
   while (bytePos <= bytes.length) {

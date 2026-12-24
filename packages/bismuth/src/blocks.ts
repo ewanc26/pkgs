@@ -296,9 +296,8 @@ function imageToMarkdown(
 /** A list item from any platform, ready to print. */
 interface ListNode {
   text: string
-  /** Further paragraphs belonging to the same item. */
-  extra: string[]
-  lists: NestedList[]
+  /** Further paragraphs and nested lists, in the order they were written. */
+  children: (string | NestedList)[]
 }
 
 interface NestedList {
@@ -349,18 +348,26 @@ function renderList({ start, items }: NestedList, indent: string): string {
   const lines: string[] = []
   items.forEach((item, i) => {
     const marker = start === null ? '-' : `${start + i}.`
-    lines.push(`${indent}${marker} ${item.text}`)
     // A child sits under the parent's text, so indent by the marker's width.
     const inner = indent + ' '.repeat(marker.length + 1)
-    for (const paragraph of item.extra) {
-      lines.push('', ...paragraph.split('\n').map((line) => inner + line))
-    }
-    for (const list of item.lists) {
-      if (!list.items.length) continue
-      // A list not starting at 1 cannot interrupt a line of text. After a bare
-      // marker a blank line would instead end the parent item.
-      if (list.start !== null && list.start !== 1 && item.text) lines.push('')
-      lines.push(renderList(list, inner))
+    const indented = (text: string) => text.split('\n').map((line) => inner + line)
+    const [first = '', ...rest] = item.text.split('\n')
+    lines.push(`${indent}${marker} ${first}`, ...rest.map((line) => inner + line))
+    // Whether the line above is text, which some list openings would run into.
+    let afterText = item.text !== ''
+    for (const child of item.children) {
+      if (typeof child === 'string') {
+        lines.push('', ...indented(child))
+        afterText = true
+      } else if (child.items.length) {
+        // A list not starting at 1 cannot interrupt text, and a bare `-` under
+        // text makes it a heading. After a bare marker a blank line would
+        // instead end the parent item.
+        const opensBadly = (child.start !== null && child.start !== 1) || !child.items[0].text
+        if (afterText && opensBadly) lines.push('')
+        lines.push(renderList(child, inner))
+        afterText = true
+      }
     }
   })
   return lines.join('\n')
@@ -383,7 +390,7 @@ function leafletNodes(items: ListItem[], ordered: boolean, footnotes: FootnoteDe
     if (bullets?.children?.length) {
       lists.push({ start: null, items: leafletNodes(bullets.children, false, footnotes) })
     }
-    return { text: r.markdown, extra: [], lists }
+    return { text: r.markdown, children: lists }
   })
 }
 
@@ -395,28 +402,27 @@ function offprintNodes(items: OffprintListItem[], ordered: boolean, footnotes: F
     const lists = item.children?.length
       ? [{ start: ordered ? 1 : null, items: offprintNodes(item.children, ordered, footnotes) }]
       : []
-    return { text: r.text, extra: [], lists }
+    return { text: r.text, children: lists }
   })
 }
 
 /** Pckt: each item is a run of blocks, any of which may be a list. */
 function pcktNodes(items: PcktListItem[], footnotes: FootnoteDef[]): ListNode[] {
   return items.map((item) => {
-    const node: ListNode = { text: '', extra: [], lists: [] }
-    let hasText = false
+    const node: ListNode = { text: '', children: [] }
     for (const child of item.content) {
       if (child.$type === 'blog.pckt.block.orderedList') {
         const list = child as PcktOrderedListBlock
-        node.lists.push({ start: list.start ?? 1, items: pcktNodes(list.content, footnotes) })
+        node.children.push({ start: list.start ?? 1, items: pcktNodes(list.content, footnotes) })
       } else if (child.$type === 'blog.pckt.block.bulletList') {
         const list = child as PcktBulletListBlock
-        node.lists.push({ start: null, items: pcktNodes(list.content, footnotes) })
+        node.children.push({ start: null, items: pcktNodes(list.content, footnotes) })
       } else {
         const r = blockToMarkdown(child)
         footnotes.push(...r.footnotes)
-        if (hasText) node.extra.push(r.markdown)
-        else node.text = r.markdown
-        hasText = true
+        if (!r.markdown) continue
+        if (!node.text && !node.children.length) node.text = r.markdown
+        else node.children.push(r.markdown)
       }
     }
     return node
