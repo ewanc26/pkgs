@@ -148,6 +148,8 @@ export function applyFacets(
   const before = new Map<number, string[]>()
   const after = new Map<number, string[]>()
   const footnotes: FootnoteDef[] = []
+  // Reference markers, kept apart so they follow any formatting closed there.
+  const references = new Map<number, string[]>()
 
   const addBefore = (pos: number, s: string): void => {
     if (!before.has(pos)) before.set(pos, [])
@@ -169,8 +171,21 @@ export function applyFacets(
     for (const feature of facet.features) {
       const normalized = normalizeFeature(feature)
       if (normalized) {
-        applyFeature(normalized, byteStart, byteEnd, bytes, footnotes, addBefore, addAfter)
+        applyFeature(normalized, byteStart, byteEnd, bytes, addBefore, addAfter)
       }
+    }
+  }
+
+  // Footnotes are numbered in reading order, not in the order of the spans.
+  const inReadingOrder = [...facets].sort((a, b) => a.index.byteEnd - b.index.byteEnd)
+  for (const facet of inReadingOrder) {
+    for (const feature of facet.features) {
+      const normalized = normalizeFeature(feature)
+      if (normalized?.type !== 'footnote') continue
+      const index = shared ? ++shared.count : footnotes.length + 1
+      footnotes.push({ index, id: normalized.id, content: normalized.content })
+      const end = facet.index.byteEnd
+      references.set(end, [...(references.get(end) ?? []), `[^${index}]`])
     }
   }
 
@@ -197,6 +212,7 @@ export function applyFacets(
     if (afters) {
       for (const s of [...afters].reverse()) result += s
     }
+    for (const s of references.get(bytePos) ?? []) result += s
   }
 
   return { text: result, footnotes }
@@ -236,7 +252,6 @@ function applyFeature(
   byteStart: number,
   byteEnd: number,
   bytes: Uint8Array,
-  footnotes: FootnoteDef[],
   addBefore: (pos: number, s: string) => void,
   addAfter: (pos: number, s: string) => void,
 ): void {
@@ -302,18 +317,6 @@ function applyFeature(
       addAfter(byteEnd, `](${feature.uri})`)
       break
 
-    case 'footnote': {
-      const fnIdx = shared ? ++shared.count : footnotes.length + 1
-      footnotes.push({
-        index: fnIdx,
-        id: feature.id,
-        content: feature.content,
-      })
-      // Append the reference marker after the anchor span.
-      addAfter(byteEnd, `[^${fnIdx}]`)
-      break
-    }
-
     case 'mention':
       // Offprint mention can have a handle; append as a link after the text
       if (feature.handle) {
@@ -334,6 +337,8 @@ function applyFeature(
     }
 
     // atMention and id have no Markdown equivalent — leave text as-is.
+    // Footnotes are numbered by the caller, in reading order.
+    case 'footnote':
     case 'atMention':
     case 'id':
       break

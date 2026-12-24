@@ -95,7 +95,7 @@ export async function recordToMarkdown(value: unknown, opts: RecordOptions = {})
   } else {
     if (converted?.includes('<!--')) parts.push(converted)
     warning = doc.content
-      ? 'The content could not be converted and there is no plain text: the file has no body.'
+      ? 'The content could not be converted and there is no plain text: the file has no readable body.'
       : 'This document has no content.'
   }
 
