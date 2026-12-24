@@ -11,7 +11,13 @@ export function describeToolError(error: unknown, tool: string): UiError {
 	// Anchored, so that a file or folder name cannot match.
 	if (
 		isSessionError(error) ||
-		/^(could not find that account|failed to fetch$|load failed|networkerror)/i.test(message)
+		/^(could not find that account|keychain unavailable|could not (read from|save to|remove from) the keychain)/i.test(
+			message
+		) ||
+		// The lex client puts its own words in front of a network failure.
+		/^(unexpected fetchhandler\(\) error: )?(failed to fetch$|load failed|networkerror)/i.test(
+			message
+		)
 	) {
 		return described;
 	}

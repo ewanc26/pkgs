@@ -90,11 +90,15 @@ export async function importEmoji(
 		}
 	};
 
-	const plan = await planEmoji(watched, archive, options, callbacks);
+	// A stop during a rate-limit wait makes the read throw.
+	const plan = await planEmoji(watched, archive, options, callbacks).catch((error: unknown) => {
+		if (callbacks.isCancelled()) return null;
+		throw error;
+	});
 	// `run` writes the pack before it first looks for a stop.
-	if (callbacks.isCancelled()) {
+	if (!plan || callbacks.isCancelled()) {
 		return {
-			packUri: plan.pack.existingUri ?? '',
+			packUri: plan?.pack.existingUri ?? '',
 			created: 0,
 			replaced: 0,
 			kept: 0,
