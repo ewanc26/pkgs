@@ -152,3 +152,37 @@ describe('resume does not double-skip filtered records (#283)', () => {
     assert.deepEqual(published.flat().map(r => r.trackName), records.map(r => r.trackName));
   });
 });
+
+describe('a session that cannot be renewed', () => {
+  const originalStateDir = process.env.EWANC26_STATE_DIR;
+
+  beforeEach(() => {
+    process.env.EWANC26_STATE_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'malachite-state-dir-'));
+  });
+
+  afterEach(() => {
+    if (originalStateDir === undefined) delete process.env.EWANC26_STATE_DIR;
+    else process.env.EWANC26_STATE_DIR = originalStateDir;
+  });
+
+  it('stops at the first batch without recording it', async () => {
+    const records = Array.from({ length: 600 }, (_, n) => record(n + 1));
+    const state = createImportState('/tmp/export.csv', 'lastfm', records.length, false);
+
+    let calls = 0;
+    const client: any = {
+      assertDid: 'did:plc:test',
+      xrpc: async () => {
+        calls++;
+        throw Object.assign(new Error('Token has expired'), { status: 400, error: 'ExpiredToken' });
+      },
+    };
+
+    await assert.rejects(
+      publishRecordsWithApplyWrites(client, records, 0, 0, config, false, false, state, false, false),
+      /sign in again/i,
+    );
+    assert.equal(calls, 1);
+    assert.equal(state.processedRecords, 0);
+  });
+});

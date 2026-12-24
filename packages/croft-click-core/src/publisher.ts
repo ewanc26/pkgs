@@ -18,6 +18,7 @@ import { estimateImportDuration, formatImportEstimate } from './import-estimate.
 import { DynamicBatchCalculator } from './dynamic-batch-calculator.js';
 import { retryWithBackoff } from './retry-helper.js';
 import { generateTIDFromISO } from './tid.js';
+import { isSessionError, SESSION_LOST_MESSAGE } from './session-error.js';
 import { errorHeaders, isRateLimitError } from './rate-limit-headers.js';
 import { sanitizePlayRecordMusicBrainzIds } from './mbid.js';
 
@@ -411,6 +412,10 @@ export async function publishRecords(
             );
           }
           continue; // the top of the loop sits out the block, then retries
+        }
+        if (isSessionError(e)) {
+          rl.refund(batchPoints);
+          throw new Error(SESSION_LOST_MESSAGE, { cause: e });
         }
         // Only real failures shrink the batch; a 429 says nothing about its size.
         calculator.recordFailure(batch.length, batchDuration);
