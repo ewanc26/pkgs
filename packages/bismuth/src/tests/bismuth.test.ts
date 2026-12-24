@@ -965,3 +965,54 @@ describe('dropped content stays visible', () => {
     assert.equal(blockToMarkdown(block as never).markdown, 'https://x.example\n\nD')
   })
 })
+
+describe('nested lists and footnote order', () => {
+  const t = (plaintext: string) => ({ $type: 'blog.pckt.block.text', plaintext })
+  const li = (text: string, ...lists: unknown[]) => ({ $type: 'blog.pckt.block.listItem', content: [t(text), ...lists] })
+  const list = (type: string, ...content: unknown[]) => ({ $type: `blog.pckt.block.${type}`, content })
+  const md = (block: unknown) => blockToMarkdown(block as never).markdown
+
+  it('keeps every depth and every nested Pckt list', () => {
+    const block = list(
+      'orderedList',
+      li('one', list('bulletList', li('a', list('bulletList', li('deep')))), list('orderedList', li('b'))),
+    )
+    assert.equal(md(block), '1. one\n   - a\n     - deep\n   1. b')
+  })
+
+  it('keeps numbered Pckt items below bullets', () => {
+    const block = list('bulletList', li('one', list('orderedList', li('a', list('orderedList', li('deep'))))))
+    assert.equal(md(block), '- one\n  1. a\n     1. deep')
+  })
+
+  it('keeps a second paragraph in a Pckt item', () => {
+    const block = list('bulletList', { $type: 'blog.pckt.block.listItem', content: [t('first'), t('second')] })
+    assert.equal(md(block), '- first\n\n  second')
+  })
+
+  it('indents Offprint children under numbers by the marker width', () => {
+    const item = (plaintext: string, children?: unknown[]) => ({ content: { plaintext }, children })
+    const block = { $type: 'app.offprint.block.orderedList', start: 10, children: [item('parent', [item('child')])] }
+    assert.equal(md(block), '10. parent\n    1. child')
+  })
+
+  it('keeps a later-numbered list under an item with no text', () => {
+    const text = (plaintext: string) => ({ $type: 'pub.leaflet.blocks.text', plaintext })
+    const block = {
+      $type: 'pub.leaflet.blocks.unorderedList',
+      children: [{ content: text(''), orderedListChildren: { startIndex: 3, children: [{ content: text('three') }] } }],
+    }
+    assert.equal(md(block), '- \n  3. three')
+  })
+
+  it('numbers footnotes in one block in reading order', () => {
+    const note = (byteStart: number, byteEnd: number, footnoteId: string) => ({
+      index: { byteStart, byteEnd },
+      features: [{ $type: 'pub.leaflet.richtext.facet#footnote', footnoteId, contentPlaintext: footnoteId }],
+    })
+    const bold = { index: { byteStart: 0, byteEnd: 2 }, features: [{ $type: 'pub.leaflet.richtext.facet#bold' }] }
+    const { text, footnotes } = applyFacets('ab longer', [note(3, 9, 'second'), note(0, 2, 'first'), bold] as never)
+    assert.equal(text, '**ab**[^1] longer[^2]')
+    assert.deepEqual(footnotes.map((f) => [f.index, f.id]), [[1, 'first'], [2, 'second']])
+  })
+})

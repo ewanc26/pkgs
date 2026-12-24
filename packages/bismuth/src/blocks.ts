@@ -293,11 +293,24 @@ function imageToMarkdown(
 // List handlers
 // ─────────────────────────────────────────────────────────────────────────────
 
+/** A list item from any platform, ready to print. */
+interface ListNode {
+  text: string
+  /** Further paragraphs belonging to the same item. */
+  extra: string[]
+  lists: NestedList[]
+}
+
+interface NestedList {
+  /** The first number of an ordered list; `null` makes a bullet list. */
+  start: number | null
+  items: ListNode[]
+}
+
 function orderedListToMarkdown(
   block: OrderedListBlock | PcktOrderedListBlock | OffprintOrderedListBlock,
 ): BlockResult {
   const footnotes: FootnoteDef[] = []
-  const lines: string[] = []
 
   // Get start index
   const start =
@@ -307,180 +320,106 @@ function orderedListToMarkdown(
         ? (block.start ?? 1)
         : 1
 
-  // Determine item structure
-  if ('children' in block) {
-    // Leaflet or Offprint style
-    const isLeaflet = block.$type === 'pub.leaflet.blocks.orderedList'
+  const items =
+    'children' in block
+      ? block.$type === 'pub.leaflet.blocks.orderedList'
+        ? leafletNodes((block as OrderedListBlock).children, true, footnotes)
+        : offprintNodes((block as OffprintOrderedListBlock).children, true, footnotes)
+      : pcktNodes((block as PcktOrderedListBlock).content, footnotes)
 
-    if (isLeaflet) {
-      leafletList((block as OrderedListBlock).children, start, '', lines, footnotes)
-    } else {
-      // Offprint: children have content + children
-      function processOffprintItem(item: OffprintListItem, counter: number, depth: number): void {
-        const indent = '  '.repeat(depth)
-        const r = applyFacets(item.content.plaintext, item.content.facets)
-        footnotes.push(...r.footnotes)
-        lines.push(`${indent}${counter}. ${r.text}`)
-
-        if (item.children && item.children.length > 0) {
-          item.children.forEach((child, i) => processOffprintItem(child, i + 1, depth + 1))
-        }
-      }
-      ;(block as OffprintOrderedListBlock).children.forEach((item, i) =>
-        processOffprintItem(item, start + i, 0),
-      )
-    }
-  } else {
-    // Pckt style: content is listItem array, each with content array
-    function processPcktItem(item: PcktListItem, counter: number, depth: number): void {
-      const indent = '  '.repeat(depth)
-      // First item in content array is the text
-      const textBlock = item.content.find((c) => c.$type === 'blog.pckt.block.text') as
-        | PcktTextBlock
-        | undefined
-      if (textBlock) {
-        const r = applyFacets(textBlock.plaintext, textBlock.facets)
-        footnotes.push(...r.footnotes)
-        lines.push(`${indent}${counter}. ${r.text}`)
-      }
-
-      // Find nested lists
-      const nestedOrdered = item.content.find(
-        (c) => c.$type === 'blog.pckt.block.orderedList',
-      ) as PcktOrderedListBlock | undefined
-      const nestedBullet = item.content.find(
-        (c) => c.$type === 'blog.pckt.block.bulletList',
-      ) as PcktBulletListBlock | undefined
-
-      if (nestedOrdered) {
-        const nestedStart = nestedOrdered.start ?? 1
-        nestedOrdered.content.forEach((child, i) =>
-          processPcktItem(child, nestedStart + i, depth + 1),
-        )
-      } else if (nestedBullet) {
-        nestedBullet.content.forEach((child) => {
-          const nestedIndent = '  '.repeat(depth + 1)
-          const childTextBlock = child.content.find(
-            (c) => c.$type === 'blog.pckt.block.text',
-          ) as PcktTextBlock | undefined
-          if (childTextBlock) {
-            const r = applyFacets(childTextBlock.plaintext, childTextBlock.facets)
-            footnotes.push(...r.footnotes)
-            lines.push(`${nestedIndent}- ${r.text}`)
-          }
-        })
-      }
-    }
-    ;(block as PcktOrderedListBlock).content.forEach((item, i) =>
-      processPcktItem(item, start + i, 0),
-    )
-  }
-
-  return { markdown: lines.join('\n'), footnotes }
+  return { markdown: renderList({ start, items }, ''), footnotes }
 }
 
 function bulletListToMarkdown(
   block: UnorderedListBlock | PcktBulletListBlock | OffprintBulletListBlock,
 ): BlockResult {
   const footnotes: FootnoteDef[] = []
-  const lines: string[] = []
 
-  // Determine item structure
-  if ('children' in block) {
-    // Leaflet or Offprint style
-    const isLeaflet = block.$type === 'pub.leaflet.blocks.unorderedList'
+  const items =
+    'children' in block
+      ? block.$type === 'pub.leaflet.blocks.unorderedList'
+        ? leafletNodes((block as UnorderedListBlock).children, false, footnotes)
+        : offprintNodes((block as OffprintBulletListBlock).children, false, footnotes)
+      : pcktNodes((block as PcktBulletListBlock).content, footnotes)
 
-    if (isLeaflet) {
-      leafletList((block as UnorderedListBlock).children, null, '', lines, footnotes)
-    } else {
-      // Offprint: children have content + children
-      function processOffprintItem(item: OffprintListItem, depth: number): void {
-        const indent = '  '.repeat(depth)
-        const r = applyFacets(item.content.plaintext, item.content.facets)
-        footnotes.push(...r.footnotes)
-        lines.push(`${indent}- ${r.text}`)
-
-        if (item.children && item.children.length > 0) {
-          item.children.forEach((child) => processOffprintItem(child, depth + 1))
-        }
-      }
-      ;(block as OffprintBulletListBlock).children.forEach((item) =>
-        processOffprintItem(item, 0),
-      )
-    }
-  } else {
-    // Pckt style: content is listItem array
-    function processPcktBulletItem(item: PcktListItem, depth: number): void {
-      const indent = '  '.repeat(depth)
-      const textBlock = item.content.find((c) => c.$type === 'blog.pckt.block.text') as
-        | PcktTextBlock
-        | undefined
-      if (textBlock) {
-        const r = applyFacets(textBlock.plaintext, textBlock.facets)
-        footnotes.push(...r.footnotes)
-        lines.push(`${indent}- ${r.text}`)
-      }
-
-      // Find nested lists
-      const nestedOrdered = item.content.find(
-        (c) => c.$type === 'blog.pckt.block.orderedList',
-      ) as PcktOrderedListBlock | undefined
-      const nestedBullet = item.content.find(
-        (c) => c.$type === 'blog.pckt.block.bulletList',
-      ) as PcktBulletListBlock | undefined
-
-      if (nestedOrdered) {
-        const nestedStart = nestedOrdered.start ?? 1
-        nestedOrdered.content.forEach((child, i) => {
-          const nestedIndent = '  '.repeat(depth + 1)
-          const childTextBlock = child.content.find(
-            (c) => c.$type === 'blog.pckt.block.text',
-          ) as PcktTextBlock | undefined
-          if (childTextBlock) {
-            const r = applyFacets(childTextBlock.plaintext, childTextBlock.facets)
-            footnotes.push(...r.footnotes)
-            lines.push(`${nestedIndent}${nestedStart + i}. ${r.text}`)
-          }
-        })
-      } else if (nestedBullet) {
-        nestedBullet.content.forEach((child) =>
-          processPcktBulletItem(child, depth + 1),
-        )
-      }
-    }
-    ;(block as PcktBulletListBlock).content.forEach((item) =>
-      processPcktBulletItem(item, 0),
-    )
-  }
-
-  return { markdown: lines.join('\n'), footnotes }
+  return { markdown: renderList({ start: null, items }, ''), footnotes }
 }
 
-/** A Leaflet list. `start` numbers an ordered list; `null` makes a bullet list. */
-function leafletList(
-  items: ListItem[],
-  start: number | null,
-  indent: string,
-  lines: string[],
-  footnotes: FootnoteDef[],
-): void {
+function renderList({ start, items }: NestedList, indent: string): string {
+  const lines: string[] = []
   items.forEach((item, i) => {
-    const r = itemContentToMarkdown(item.content)
-    footnotes.push(...r.footnotes)
     const marker = start === null ? '-' : `${start + i}.`
-    lines.push(`${indent}${marker} ${r.markdown}`)
+    lines.push(`${indent}${marker} ${item.text}`)
     // A child sits under the parent's text, so indent by the marker's width.
     const inner = indent + ' '.repeat(marker.length + 1)
-    const nest = (children: ListItem[], from: number | null) => {
-      // A list not starting at 1 cannot interrupt the line above it.
-      if (from !== null && from !== 1) lines.push('')
-      leafletList(children, from, inner, lines, footnotes)
+    for (const paragraph of item.extra) {
+      lines.push('', ...paragraph.split('\n').map((line) => inner + line))
     }
-    // `children` continue the same kind of list; the other two switch kind.
-    if (item.children?.length) nest(item.children, start === null ? null : 1)
-    const ordered = item.orderedListChildren
-    if (ordered?.children?.length) nest(ordered.children, ordered.startIndex ?? 1)
-    if (item.unorderedListChildren?.children?.length) nest(item.unorderedListChildren.children, null)
+    for (const list of item.lists) {
+      if (!list.items.length) continue
+      // A list not starting at 1 cannot interrupt a line of text. After a bare
+      // marker a blank line would instead end the parent item.
+      if (list.start !== null && list.start !== 1 && item.text) lines.push('')
+      lines.push(renderList(list, inner))
+    }
+  })
+  return lines.join('\n')
+}
+
+/** Leaflet: `children` continue the same kind of list; the other two switch kind. */
+function leafletNodes(items: ListItem[], ordered: boolean, footnotes: FootnoteDef[]): ListNode[] {
+  return items.map((item) => {
+    const r = itemContentToMarkdown(item.content)
+    footnotes.push(...r.footnotes)
+    const lists: NestedList[] = []
+    if (item.children?.length) {
+      lists.push({ start: ordered ? 1 : null, items: leafletNodes(item.children, ordered, footnotes) })
+    }
+    const numbered = item.orderedListChildren
+    if (numbered?.children?.length) {
+      lists.push({ start: numbered.startIndex ?? 1, items: leafletNodes(numbered.children, true, footnotes) })
+    }
+    const bullets = item.unorderedListChildren
+    if (bullets?.children?.length) {
+      lists.push({ start: null, items: leafletNodes(bullets.children, false, footnotes) })
+    }
+    return { text: r.markdown, extra: [], lists }
+  })
+}
+
+/** Offprint: each item has its text and, optionally, children of the same kind. */
+function offprintNodes(items: OffprintListItem[], ordered: boolean, footnotes: FootnoteDef[]): ListNode[] {
+  return items.map((item) => {
+    const r = applyFacets(item.content.plaintext, item.content.facets)
+    footnotes.push(...r.footnotes)
+    const lists = item.children?.length
+      ? [{ start: ordered ? 1 : null, items: offprintNodes(item.children, ordered, footnotes) }]
+      : []
+    return { text: r.text, extra: [], lists }
+  })
+}
+
+/** Pckt: each item is a run of blocks, any of which may be a list. */
+function pcktNodes(items: PcktListItem[], footnotes: FootnoteDef[]): ListNode[] {
+  return items.map((item) => {
+    const node: ListNode = { text: '', extra: [], lists: [] }
+    let hasText = false
+    for (const child of item.content) {
+      if (child.$type === 'blog.pckt.block.orderedList') {
+        const list = child as PcktOrderedListBlock
+        node.lists.push({ start: list.start ?? 1, items: pcktNodes(list.content, footnotes) })
+      } else if (child.$type === 'blog.pckt.block.bulletList') {
+        const list = child as PcktBulletListBlock
+        node.lists.push({ start: null, items: pcktNodes(list.content, footnotes) })
+      } else {
+        const r = blockToMarkdown(child)
+        footnotes.push(...r.footnotes)
+        if (hasText) node.extra.push(r.markdown)
+        else node.text = r.markdown
+        hasText = true
+      }
+    }
+    return node
   })
 }
 
