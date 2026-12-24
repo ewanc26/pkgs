@@ -10,14 +10,14 @@
 
 import type { Client } from '@atproto/lex'
 import type { PlayRecord } from './types.js'
-import { applyWritesWithHeaders } from './apply-writes.js';
+import { applyWritesWithHeaders, isAlreadyExistsError } from './apply-writes.js';
 import { RECORD_TYPE, MAX_PDS_BATCH_SIZE, POINTS_PER_RECORD } from './config.js';
 import { RateLimiter, type PermitWaitInfo } from './rate-limiter.js';
 import { ProactiveRatePacer } from './proactive-rate-pacer.js';
 import { estimateImportDuration, formatImportEstimate } from './import-estimate.js';
 import { DynamicBatchCalculator } from './dynamic-batch-calculator.js';
 import { retryWithBackoff } from './retry-helper.js';
-import { generateTIDFromISO } from './tid.js';
+import { chronologicalRkeys } from './tid.js';
 import { errorHeaders, isRateLimitError } from './rate-limit-headers.js';
 import { sanitizePlayRecordMusicBrainzIds } from './mbid.js';
 
@@ -121,6 +121,9 @@ export async function publishRecords(
     if (total > 5) onLog('info', `  ...and ${total - 5} more`);
     return { successCount: total, errorCount: 0, cancelled: false };
   }
+
+  // Same rkeys on every attempt, so a re-sent batch can't duplicate.
+  const rkeys = chronologicalRkeys(records.map((record) => record.playedTime));
 
   // Abort controller so in-flight fetches are cancelled immediately on stop.
   const ac = new AbortController();
@@ -239,10 +242,10 @@ export async function publishRecords(
       batchCounter++;
       const pct = ((i / total) * 100).toFixed(1);
 
-      const writes = batch.map((record) => ({
+      const writes = batch.map((record, offset) => ({
         $type: 'com.atproto.repo.applyWrites#create',
         collection: target.collection,
-        rkey: generateTIDFromISO(record.playedTime, context),
+        rkey: rkeys[i + offset],
         value: target.toValue(sanitizePlayRecordMusicBrainzIds(record, { allowUnresolvedApple })),
       }));
 
@@ -412,11 +415,18 @@ export async function publishRecords(
           }
           continue; // the top of the loop sits out the block, then retries
         }
-        // Only real failures shrink the batch; a 429 says nothing about its size.
-        calculator.recordFailure(batch.length, batchDuration);
-        rl.refund(batchPoints); // batch failed before actually costing any quota
-        errorCount += batch.length;
-        onLog('error', `Batch ${batchCounter} failed: ${e?.message ?? e}`);
+        if (isAlreadyExistsError(e)) {
+          // The response got lost, but an earlier attempt landed.
+          calculator.recordSuccess(batch.length, batchDuration);
+          successCount += batch.length;
+          onLog('info', `Batch ${batchCounter}: ${batch.length} records already on the PDS, skipping`);
+        } else {
+          // Only real failures shrink the batch; a 429 says nothing about its size.
+          calculator.recordFailure(batch.length, batchDuration);
+          rl.refund(batchPoints); // batch failed before actually costing any quota
+          errorCount += batch.length;
+          onLog('error', `Batch ${batchCounter} failed: ${e?.message ?? e}`);
+        }
         i += batch.length;
       }
 

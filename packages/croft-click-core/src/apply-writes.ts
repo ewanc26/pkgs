@@ -25,3 +25,12 @@ export async function applyWritesWithHeaders(
   });
   return { results: response.body?.results, headers: normalizeHeaders(response.headers) };
 }
+
+/**
+ * A `create` whose rkey already exists in the repo. The PDS signals this as a
+ * 409 or with an "already exists" message; the exact shape is not verified
+ * against a live PDS.
+ */
+export function isAlreadyExistsError(err: any): boolean {
+  return err?.status === 409 || /already exists/i.test(String(err?.message ?? ''));
+}
