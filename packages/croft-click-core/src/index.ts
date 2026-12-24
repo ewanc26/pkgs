@@ -43,6 +43,7 @@ export * from './record-rate-cap.js';
 export * from './polish.js';
 export * from './publisher.js';
 export * from './retry-helper.js';
+export * from './session-error.js';
 export * from './rate-limit-headers.js';
 export * from './rate-limiter.js';
 export * from './rocksky.js';
