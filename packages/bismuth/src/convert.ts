@@ -9,7 +9,7 @@
 import { blockToMarkdown } from './blocks.js'
 import { resolvePcktContent } from './blob.js'
 import type { BlobResolver } from './blob.js'
-import type { FootnoteDef } from './facets.js'
+import { numberFootnotesAcross, type FootnoteDef } from './facets.js'
 import type {
   LeafletContent,
   LinearDocumentPage,
@@ -82,6 +82,7 @@ export function contentToMarkdown(
   const sep = opts.pageBreak ?? '\n\n---\n\n'
   const pageParts: string[] = []
 
+  return numberFootnotesAcross(() => {
   for (const page of content.pages) {
     if (page.$type === 'pub.leaflet.pages.canvas') {
       pageParts.push('<!-- Canvas page: spatial layout cannot be represented in Markdown -->')
@@ -98,7 +99,8 @@ export function contentToMarkdown(
     pageParts.push(linearPageToMarkdown(page))
   }
 
-  return pageParts.join(sep)
+    return pageParts.join(sep)
+  })
 }
 
 function linearPageToMarkdown(page: LinearDocumentPage): string {
@@ -127,7 +129,7 @@ export async function pcktContentToMarkdown(
     )
   }
 
-  return blocksToMarkdown(blocks)
+  return numberFootnotesAcross(() => blocksToMarkdown(blocks))
 }
 
 // ─── offprintContentToMarkdown ────────────────────────────────────────────────
@@ -139,7 +141,7 @@ export function offprintContentToMarkdown(
   content: OffprintContent,
   _opts: ConvertOptions = {},
 ): string {
-  return blocksToMarkdown(content.items)
+  return numberFootnotesAcross(() => blocksToMarkdown(content.items))
 }
 
 // ─── documentToMarkdown ───────────────────────────────────────────────────────

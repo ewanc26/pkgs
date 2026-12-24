@@ -115,6 +115,20 @@ function normalizeFeature(
 
 type AnyFacet = Facet | PcktFacet | OffprintFacet
 
+/** Set while a whole document converts, so footnote numbers do not restart. */
+let shared: { count: number } | null = null
+
+/** Number footnotes across every `applyFacets` call made by `convert`. */
+export function numberFootnotesAcross<T>(convert: () => T): T {
+  const outer = shared
+  shared = outer ?? { count: 0 }
+  try {
+    return convert()
+  } finally {
+    shared = outer
+  }
+}
+
 export function applyFacets(
   plaintext: string,
   facets: AnyFacet[] | undefined,
@@ -289,7 +303,7 @@ function applyFeature(
       break
 
     case 'footnote': {
-      const fnIdx = footnotes.length + 1
+      const fnIdx = shared ? ++shared.count : footnotes.length + 1
       footnotes.push({
         index: fnIdx,
         id: feature.id,

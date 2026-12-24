@@ -148,7 +148,8 @@ export function blockToMarkdown(block: AnyBlock): BlockResult {
       const title = b.title
       const description = 'description' in b ? b.description : undefined
       if (!url) {
-        return { markdown: `${title ?? ''} <!-- Unsupported block: ${type} without an address -->`.trim(), footnotes: [] }
+        const note = `${title ?? ''} <!-- Unsupported block: ${type} without an address -->`.trim()
+        return { markdown: [note, description].filter(Boolean).join('\n\n'), footnotes: [] }
       }
       if (title) {
         let md = `[${title}](${url})`
@@ -312,20 +313,7 @@ function orderedListToMarkdown(
     const isLeaflet = block.$type === 'pub.leaflet.blocks.orderedList'
 
     if (isLeaflet) {
-      // Leaflet: children have content + nested children
-      function processLeafletItem(item: ListItem, counter: number, depth: number): void {
-        const indent = '  '.repeat(depth)
-        const r = itemContentToMarkdown(item.content)
-        footnotes.push(...r.footnotes)
-        lines.push(`${indent}${counter}. ${r.markdown}`)
-
-        if (item.children && item.children.length > 0) {
-          item.children.forEach((child, i) => processLeafletItem(child, i + 1, depth + 1))
-        }
-      }
-      ;(block as OrderedListBlock).children.forEach((item, i) =>
-        processLeafletItem(item, start + i, 0),
-      )
+      leafletList((block as OrderedListBlock).children, start, 0, lines, footnotes)
     } else {
       // Offprint: children have content + children
       function processOffprintItem(item: OffprintListItem, counter: number, depth: number): void {
@@ -403,20 +391,7 @@ function bulletListToMarkdown(
     const isLeaflet = block.$type === 'pub.leaflet.blocks.unorderedList'
 
     if (isLeaflet) {
-      // Leaflet: children have content + nested children
-      function processLeafletItem(item: ListItem, depth: number): void {
-        const indent = '  '.repeat(depth)
-        const r = itemContentToMarkdown(item.content)
-        footnotes.push(...r.footnotes)
-        lines.push(`${indent}- ${r.markdown}`)
-
-        if (item.children && item.children.length > 0) {
-          item.children.forEach((child) => processLeafletItem(child, depth + 1))
-        }
-      }
-      ;(block as UnorderedListBlock).children.forEach((item) =>
-        processLeafletItem(item, 0),
-      )
+      leafletList((block as UnorderedListBlock).children, null, 0, lines, footnotes)
     } else {
       // Offprint: children have content + children
       function processOffprintItem(item: OffprintListItem, depth: number): void {
@@ -479,6 +454,33 @@ function bulletListToMarkdown(
   }
 
   return { markdown: lines.join('\n'), footnotes }
+}
+
+/** A Leaflet list. `start` numbers an ordered list; `null` makes a bullet list. */
+function leafletList(
+  items: ListItem[],
+  start: number | null,
+  depth: number,
+  lines: string[],
+  footnotes: FootnoteDef[],
+): void {
+  const indent = '  '.repeat(depth)
+  items.forEach((item, i) => {
+    const r = itemContentToMarkdown(item.content)
+    footnotes.push(...r.footnotes)
+    lines.push(`${indent}${start === null ? '-' : `${start + i}.`} ${r.markdown}`)
+    // `children` continue the same kind of list; the other two switch kind.
+    if (item.children?.length) {
+      leafletList(item.children, start === null ? null : 1, depth + 1, lines, footnotes)
+    }
+    const ordered = item.orderedListChildren
+    if (ordered?.children?.length) {
+      leafletList(ordered.children, ordered.startIndex ?? 1, depth + 1, lines, footnotes)
+    }
+    if (item.unorderedListChildren?.children?.length) {
+      leafletList(item.unorderedListChildren.children, null, depth + 1, lines, footnotes)
+    }
+  })
 }
 
 function taskListToMarkdown(block: OffprintTaskListBlock): BlockResult {
