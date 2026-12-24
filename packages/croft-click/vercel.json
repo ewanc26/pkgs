@@ -103,5 +103,16 @@
 			"destination": "/tourmaline/",
 			"permanent": true
 		}
+	],
+	"headers": [
+		{
+			"source": "/oauth/:client/callback",
+			"headers": [
+				{ "key": "Cache-Control", "value": "no-store" },
+				{ "key": "Referrer-Policy", "value": "no-referrer" },
+				{ "key": "Content-Security-Policy", "value": "frame-ancestors 'none'" },
+				{ "key": "X-Content-Type-Options", "value": "nosniff" }
+			]
+		}
 	]
 }

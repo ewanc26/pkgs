@@ -1,0 +1,30 @@
+{
+  "lexicon": 1,
+  "id": "click.croft.oauth.putCallback",
+  "defs": {
+    "main": {
+      "type": "procedure",
+      "description": "Deposit an authorisation server's reply for a console to collect. Called by the croft.click callback page. Send either code or error, never both. The first deposit for a state wins.",
+      "input": {
+        "encoding": "application/json",
+        "schema": {
+          "type": "object",
+          "required": ["state", "iss"],
+          "properties": {
+            "state": { "type": "string", "minLength": 16, "maxLength": 128 },
+            "iss": {
+              "type": "string",
+              "format": "uri",
+              "maxLength": 255,
+              "description": "The issuer, an https URL."
+            },
+            "code": { "type": "string", "minLength": 1, "maxLength": 512 },
+            "error": { "type": "string", "minLength": 1, "maxLength": 64 },
+            "error_description": { "type": "string", "maxLength": 512 }
+          }
+        }
+      },
+      "errors": [{ "name": "AlreadyDeposited" }]
+    }
+  }
+}
