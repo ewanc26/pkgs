@@ -140,7 +140,7 @@
 					throw cause;
 				})
 				.finally(() => (wait = null));
-			if (!plan) {
+			if (!plan || stopRequested) {
 				status = 'Stopped. Nothing has been written.';
 				return;
 			}

@@ -93,6 +93,7 @@ export async function recordToMarkdown(value: unknown, opts: RecordOptions = {})
     parts.push(doc.textContent)
     if (doc.content) warning = 'The content could not be converted: only the plain text was kept.'
   } else {
+    if (converted?.includes('<!--')) parts.push(converted)
     warning = doc.content
       ? 'The content could not be converted and there is no plain text: the file has no body.'
       : 'This document has no content.'

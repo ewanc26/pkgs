@@ -90,6 +90,27 @@ describe('importEmoji', () => {
 		expect(outcome.cancelled).toBe(true);
 	});
 
+	it('reports a stop during the pack write as stopped', async () => {
+		let limited = false;
+		const fake: AtprotoSession = {
+			did: 'did:plc:abc',
+			fetchHandler: async (path) => {
+				if (path.includes('listRecords')) return Response.json({ records: [] });
+				limited = true;
+				return Response.json(
+					{ error: 'RateLimitExceeded' },
+					{ status: 429, headers: { 'retry-after': '3600' } }
+				);
+			}
+		};
+		const outcome = await importEmoji(fake, archive, options, {
+			...callbacks,
+			isCancelled: () => limited
+		});
+		expect(outcome.cancelled).toBe(true);
+		expect(outcome.created).toBe(0);
+	});
+
 	it('carries on past a failure that is not the sign-in', async () => {
 		const { fake, uploads } = session(400);
 		const outcome = await importEmoji(fake, archive, options, callbacks);
