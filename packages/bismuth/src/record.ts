@@ -1,0 +1,90 @@
+/** Convert any record Bismuth knows to Markdown, chosen by its `$type`. Runs in the browser. */
+
+import { resolvePcktContent, type BlobResolver } from './blob.js'
+import {
+  contentToMarkdown,
+  documentToMarkdown,
+  offprintContentToMarkdown,
+  pcktContentToMarkdown,
+  type ConvertOptions,
+} from './convert.js'
+import type { LeafletContent, OffprintContent, PcktContent, StandardDocument } from './types.js'
+
+export interface RecordOptions extends ConvertOptions {
+  /** Whose repository Pckt blob content comes from. */
+  sourceDid?: string
+  /** How to fetch Pckt blob content. Without one, such content is an error. */
+  blobResolver?: BlobResolver
+}
+
+export interface RecordResult {
+  markdown: string
+  /** Set when some or all of the content could not be converted. */
+  warning?: string
+}
+
+type Typed = { $type?: unknown }
+
+async function body(content: Typed, opts: RecordOptions): Promise<string | null> {
+  switch (content.$type) {
+    case 'pub.leaflet.content':
+      return contentToMarkdown(content as LeafletContent, opts)
+    case 'app.offprint.content':
+      return offprintContentToMarkdown(content as OffprintContent, opts)
+    case 'blog.pckt.content': {
+      const pckt = content as PcktContent
+      if (!pckt.items && pckt.blob) {
+        if (!opts.blobResolver || !opts.sourceDid) {
+          throw new Error('This Pckt content is stored in a separate blob, which needs its account to download.')
+        }
+        const items = await resolvePcktContent(pckt, opts.sourceDid, opts.blobResolver)
+        return pcktContentToMarkdown({ ...pckt, items }, opts.sourceDid, opts)
+      }
+      return pcktContentToMarkdown({ ...pckt, items: pckt.items ?? [] }, opts.sourceDid, opts)
+    }
+    default:
+      return null
+  }
+}
+
+/**
+ * Convert a `site.standard.document` (whatever platform wrote its content) or a
+ * bare Leaflet, Pckt or Offprint content object.
+ */
+export async function recordToMarkdown(value: unknown, opts: RecordOptions = {}): Promise<RecordResult> {
+  if (!value || typeof value !== 'object') throw new Error('This is not a JSON object.')
+  const record = value as Record<string, unknown>
+
+  const isDocument =
+    record.$type === 'site.standard.document' ||
+    (!record.$type && typeof record.title === 'string' && typeof record.site === 'string')
+
+  if (!isDocument) {
+    const markdown = await body(record, opts)
+    if (markdown === null) {
+      throw new Error('Bismuth has no converter for this record type.')
+    }
+    return { markdown }
+  }
+
+  const doc = record as unknown as StandardDocument
+  const parts: string[] = []
+  if (opts.frontmatter) {
+    parts.push(documentToMarkdown({ ...doc, content: undefined, textContent: undefined }, opts))
+  }
+
+  let warning: string | undefined
+  const converted = doc.content ? await body(doc.content as Typed, opts) : null
+  if (converted !== null) {
+    parts.push(converted)
+  } else if (doc.textContent) {
+    parts.push(doc.textContent)
+    if (doc.content) warning = 'Unknown content type: only the plain text was kept.'
+  } else {
+    warning = doc.content
+      ? 'Unknown content type and no plain text: the file has no body.'
+      : 'This document has no content.'
+  }
+
+  return { markdown: parts.join('\n\n'), warning }
+}

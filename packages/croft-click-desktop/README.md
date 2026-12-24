@@ -2,7 +2,7 @@
 
 A native desktop wrapper for the croft.click tools, built with Tauri 2 (Rust shell) and Svelte. It is private to this monorepo and is not published to npm.
 
-**Status: Phase 1 preview.** The shell, shared sign-in and the complete Malachite flow (Last.fm CSV and Spotify JSON, with progress, stop and resume) are in place. The other tools are listed in the picker as Phase 2 work. Unsigned preview builds are published on GitHub Releases with a signed Tauri updater manifest; OS code signing and notarisation are not enabled yet. See [Signing and release](#signing-and-release).
+**Status: preview.** The shell, shared sign-in and the complete Malachite flow (Last.fm CSV and Spotify JSON, with progress, stop and resume) are in place, and Bismuth is included on the main branch (not yet in a release). The other tools are listed in the picker as Phase 2 work. Unsigned preview builds are published on GitHub Releases with a signed Tauri updater manifest; OS code signing and notarisation are not enabled yet. See [Signing and release](#signing-and-release).
 
 ## Why this exists
 
@@ -18,7 +18,8 @@ packages/croft-click-desktop/
 │   ├── App.svelte            shell, session restore, header, privacy footer
 │   └── lib/
 │       ├── assets/           croft.click brand + tool icons copied from packages/croft-click
-│       ├── components/       ToolPicker, SignInPanel, ErrorPanel, MalachiteFlow
+│       ├── components/       ToolPicker, SignInPanel, ErrorPanel, MalachiteFlow, BismuthFlow
+│       ├── bismuth/          publication listing and conversion, safe file names
 │       ├── config/           OAuth client metadata and tool list
 │       ├── diagnostics/      plain-language errors + redacted support report
 │       ├── files/            native dialog, drag/drop reading, save log, clipboard
@@ -39,6 +40,15 @@ The webview runs the browser-compatible TypeScript tools straight from `@ewanc26
 - Malachite uses the core parsers, converters, deduplication, CAR sync check, `publishRecords` and Rocksky cross-post helpers. The desktop layer only adds file loading through the Rust shell and the UI orchestration.
 - Native pieces are minimal Rust commands: keychain get/set/delete, reading text export files with extension and size limits, writing a saved log, and the loopback OAuth listener.
 - No CLI behaviour or web app was refactored for Phase 1. If a Phase 2 tool has only a CLI entry point, a minimal programmatic API will be extracted in its own package first, keeping CLI behaviour unchanged and tests green.
+
+### Bismuth
+
+- No sign-in and no writes: it reads public records from the account's own PDS. Account lookup uses the same identity resolution as sign-in (so did:web and the sandbox variables work).
+- **A publication:** enter a handle or DID, pick one of its `site.standard.publication` records, then save every document that points at it as `{rkey}.md` into a folder you choose. Existing files are never replaced; they are listed as skipped.
+- **A JSON file:** one `site.standard.document`, or Leaflet, Pckt or Offprint content, converted with a preview, save and copy.
+- Limits: images are not downloaded, and Leaflet and Offprint images come out with empty links. Pckt content stored in a blob only works in the publication option. Documents whose `site` is a web address, not a publication record, are not listed. There is no drag and drop, pasting, or stop button.
+- Unlike bismuth-web, no `click.croft.toolkit.use` record is written.
+- The conversion comes from `@ewanc26/bismuth/browser`, which leaves the Node file writing in the CLI out.
 
 ### OAuth and identity
 
@@ -88,7 +98,11 @@ The app and footer say: "Everything runs locally on this computer. No analytics,
 
 ### Phase 2 (after Phase 1 review)
 
-- Add Opal, Jasper, Bismuth, Geode, rock-tumbl and Tourmaline behind the same shell.
+- Bismuth: done, see [Bismuth](#bismuth).
+- Still to add behind the same shell:
+  - Opal: its record keys are undecided ([#236](https://github.com/ewanc26/pkgs/issues/236)).
+  - Jasper, Geode and rock-tumbl: they write to the PDS, so need sandbox testing, and read ZIP or binary files, which the Rust reader does not do.
+  - Tourmaline: it is a web app with no library entry point.
 - Tourmaline: first local version, using its library code directly (no CLI).
 - For any tool that only has a CLI entry point, extract a minimal programmatic API in that package without changing CLI behaviour, with tests.
 - Shared tool flows: file/folder pickers and drag/drop for tools that accept uploads, progress and clean-batch stop, resume where the CLI supports it, readable logs. Decide per-tool scope with the maintainer before building.
@@ -174,7 +188,7 @@ It also attaches the Tauri updater artefacts (macOS `.app.tar.gz`, Windows NSIS 
 - **Resume:** existing-records filtering plus a local progress record, no positional slicing (avoids double-skipping). The CLI's confirmation flag is not needed because the desktop flow is interactive and skips what is already in the repo.
 - **Stop:** gated to finish the current write batch, then stop cleanly.
 - **No analytics, no tracking, no server storage**; logs are local, copied or saved only on request.
-- **Phase 1 picker:** the other six tools are visible but disabled with a "Phase 2" badge so the home screen is complete without pretending they work.
+- **Picker:** tools that are not wired in are visible but disabled with a "Phase 2" badge so the home screen is complete without pretending they work.
 - **Dev builds:** OS signing and notarisation are still pending; Tauri updater signing and manifests are configured for tagged releases.
 
 ## Development

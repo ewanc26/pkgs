@@ -96,6 +96,54 @@ export async function saveLogFile(contents: string, defaultName: string): Promis
 	return path;
 }
 
+export interface MarkdownWrite {
+	written: string[];
+	skipped: string[];
+}
+
+/** Read one JSON record the user picks. Returns null if they cancel. */
+export async function pickJsonRecord(): Promise<{ name: string; text: string } | null> {
+	const picked = await open({
+		title: 'Choose a JSON record',
+		multiple: false,
+		directory: false,
+		filters: [{ name: 'JSON record', extensions: ['json'] }]
+	});
+	if (!picked || Array.isArray(picked)) return null;
+	const [entry] = await invoke<ExportFileEntry[]>('read_export_files', {
+		paths: [picked],
+		extensions: ['json']
+	});
+	return entry ? { name: entry.name, text: entry.text } : null;
+}
+
+export async function saveMarkdownFile(
+	contents: string,
+	defaultName: string
+): Promise<string | null> {
+	const path = await save({
+		title: 'Save Markdown',
+		defaultPath: defaultName,
+		filters: [{ name: 'Markdown', extensions: ['md'] }]
+	});
+	if (!path) return null;
+	await invoke<void>('write_text_file', { path, contents });
+	return path;
+}
+
+/** Ask for a folder, then write the files into it without replacing any. */
+export async function saveMarkdownFolder(
+	files: { name: string; contents: string }[]
+): Promise<MarkdownWrite | null> {
+	const dir = await open({
+		title: 'Choose a folder for the Markdown files',
+		multiple: false,
+		directory: true
+	});
+	if (!dir || Array.isArray(dir)) return null;
+	return invoke<MarkdownWrite>('write_markdown_files', { dir, files });
+}
+
 export async function copyToClipboard(text: string): Promise<boolean> {
 	try {
 		if (navigator.clipboard?.writeText) {

@@ -202,16 +202,12 @@ export interface SignInOptions {
 	onAuthUrl?: (url: string) => void;
 }
 
-export async function signIn(
-	identifier: string,
-	options: SignInOptions = {}
-): Promise<DesktopSession> {
-	const input = identifier.trim().replace(/^@/, '');
-	if (!input) throw new Error('Enter your handle or DID.');
-
-	let identity: { did: string; handle?: string };
+/** Find an account's DID, handle and PDS. Needs no sign-in. */
+export async function resolveAccount(
+	input: string
+): Promise<{ did: string; handle: string; pds: string }> {
 	try {
-		identity = await resolveIdentity(input, {
+		return await resolveIdentity(input, {
 			plcUrl: identityConfig.plcUrl,
 			handleResolver: identityConfig.handleResolver,
 			resolverBase: hasCustomIdentity() ? null : undefined
@@ -223,6 +219,16 @@ export async function signIn(
 			{ cause: error }
 		);
 	}
+}
+
+export async function signIn(
+	identifier: string,
+	options: SignInOptions = {}
+): Promise<DesktopSession> {
+	const input = identifier.trim().replace(/^@/, '');
+	if (!input) throw new Error('Enter your handle or DID.');
+
+	const identity = await resolveAccount(input);
 
 	const handle = identity.handle && identity.handle !== identity.did ? identity.handle : undefined;
 	const authClient = getOAuthClient();

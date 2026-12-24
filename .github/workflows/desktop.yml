@@ -4,6 +4,7 @@ on:
   pull_request:
     paths:
       - .github/workflows/desktop.yml
+      - packages/bismuth/**
       - packages/croft-click-desktop/**
       - packages/croft-click-core/**
       - packages/landing-ui/**
