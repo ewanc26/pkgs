@@ -31,12 +31,20 @@ export function selfCommand(
 }
 
 /**
- * The restart command: the same program and flags, with `--yes` so the person
- * is not asked to confirm again. The person already said yes to this publish.
+ * The restart command: the same program and flags, carrying on the saved import
+ * with `--yes`, as the person already said yes to this publish. `limitLeft` is
+ * what remains of `--limit`, so a restart does not start the count again.
  */
 export function restartArgv(
   argv: readonly string[],
   self: readonly string[],
+  limitLeft?: number,
 ): string[] {
-  return [...self, ...argv.filter((arg) => arg !== '--yes'), '--yes']
+  const kept = argv.filter((arg, i) => {
+    if (arg === '--yes' || arg === '--resume') return false
+    if (limitLeft === undefined) return true
+    return arg !== '--limit' && argv[i - 1] !== '--limit' && !arg.startsWith('--limit=')
+  })
+  const limit = limitLeft === undefined ? [] : ['--limit', String(limitLeft)]
+  return [...self, ...kept, ...limit, '--resume', '--yes']
 }
