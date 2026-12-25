@@ -56,6 +56,7 @@ import {
   formatImportStateSummary,
   hashExportContents,
 } from "./lib/import-state.js";
+import { progressKey, renameOldStoryKeys } from "./lib/progress-key.js";
 import { selectPosts } from "./lib/select-posts.js";
 import path from "path";
 import fs from "fs";
@@ -186,6 +187,7 @@ async function runImport(options: {
   log.success(`Found ${found} posts`);
   log.blank();
 
+  if (importState) renameOldStoryKeys(importState, posts);
   posts = selectPosts(posts, importState, { reverse: options.reverse });
   if (importState) {
     // Older runs with --limit saved the limited count.
@@ -362,17 +364,17 @@ async function runImport(options: {
     // Stopping mid-request is not a failure: leave the post for the resume.
     if (status === "failed" && cancellation.isCancelled()) return;
 
-    const timestamp = post.createdAt.toISOString();
+    const key = progressKey(post);
     // A post tried again leaves the failed list until it fails again.
-    importState.failedTimestamps = importState.failedTimestamps.filter((t) => t !== timestamp);
+    importState.failedTimestamps = importState.failedTimestamps.filter((t) => t !== key);
     if (status === "imported") {
-      importState.importedTimestamps.push(timestamp);
+      importState.importedTimestamps.push(key);
       importState.dailyImported++;
       importState.lastImportAt = new Date().toISOString();
     } else if (status === "skipped") {
-      importState.skippedTimestamps.push(timestamp);
+      importState.skippedTimestamps.push(key);
     } else {
-      importState.failedTimestamps.push(timestamp);
+      importState.failedTimestamps.push(key);
     }
 
     // Save after every post, so a crash cannot lose imported posts from the checkpoint.
@@ -418,7 +420,7 @@ async function runImport(options: {
             : loadMediaFromPath(media.path),
         measureImage: async (data) => {
           const validation = await validateImage(data);
-          if (!validation.valid) throw new Error(`Invalid image: ${validation.error}`);
+          if (!validation.valid) throw new Error(validation.error);
           const dims = await imageUtils.getImageDimensions(data);
           return imageUtils.calculateAspectRatio(dims.width, dims.height);
         },

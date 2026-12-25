@@ -5,7 +5,7 @@
 
 import type { Client } from '@atproto/lex';
 import type { ParsedMedia, ParsedPost, SparkAspectRatio } from "../core/types.js";
-import { readSparkMedia } from "./spark-media.js";
+import { checkSparkShape, readSparkMedia } from "./spark-media.js";
 import { publishSparkPost } from "./spark-publisher.js";
 import { publishSparkStory, publishSparkVideoStory } from "./spark-story-publisher.js";
 import { publishSparkVideoPost, uploadSparkVideo } from "./spark-video-publisher.js";
@@ -24,6 +24,7 @@ export async function publishSparkEntry(
 ): Promise<{ success: boolean; error?: string }> {
   const createdAt = post.createdAt.toISOString();
   try {
+    checkSparkShape(post);
     // Everything is read and checked before anything is uploaded.
     const loaded: ParsedMedia[] = [];
     for (const item of post.media) {
