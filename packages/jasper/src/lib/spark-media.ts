@@ -39,6 +39,19 @@ function isMp4(data: Uint8Array): boolean {
   return ascii(data, 4, 8) === "ftyp" && ascii(data, 8, 12) !== "qt  ";
 }
 
+/** The rules that need no media bytes, so a refused post is never read. */
+export function checkSparkShape(post: ParsedPost): void {
+  const count = post.media.length;
+  if (post.isStory && count !== 1) {
+    throw new Error("A Spark story holds one photo or video.");
+  }
+  if (post.media.some((media) => media.type === "video")) {
+    if (count !== 1) throw new Error("A Spark post holds one video, or photos, not both.");
+  } else if (count > MAX_IMAGES) {
+    throw new Error(`A Spark post holds at most ${MAX_IMAGES} photos; this one has ${count}.`);
+  }
+}
+
 export async function readSparkMedia(
   post: ParsedPost,
   alt: string,
@@ -48,14 +61,9 @@ export async function readSparkMedia(
     if (!media.data) throw new Error(`Media missing: ${media.originalUri}`);
     return { ...media, data: media.data };
   });
-  if (post.isStory && found.length !== 1) {
-    throw new Error("A Spark story holds one photo or video.");
-  }
+  checkSparkShape(post);
 
   if (found.some((media) => media.type === "video")) {
-    if (found.length !== 1) {
-      throw new Error("A Spark post holds one video, or photos, not both.");
-    }
     const { data } = found[0]!;
     if (data.size > MAX_VIDEO_BYTES) throw new Error("The video is over Spark's 300 MB limit.");
     if (!isMp4(new Uint8Array(await data.slice(0, 12).arrayBuffer()))) {
@@ -64,9 +72,6 @@ export async function readSparkMedia(
     return { kind: "video", data };
   }
 
-  if (found.length > MAX_IMAGES) {
-    throw new Error(`A Spark post holds at most ${MAX_IMAGES} photos; this one has ${found.length}.`);
-  }
   const images: SparkImage[] = [];
   for (const media of found) {
     if (media.data.size > MAX_IMAGE_BYTES) throw new Error("A photo is over Spark's 5 MB limit.");

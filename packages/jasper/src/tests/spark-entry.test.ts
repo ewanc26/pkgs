@@ -95,3 +95,26 @@ test('media that cannot be read fails the whole post', async () => {
   assert.equal(result.success, false);
   assert.equal(written.length, 0);
 });
+
+test('a post of the wrong shape is refused before any media is read', async () => {
+  const { client } = account();
+  const entries = [
+    post(Array.from({ length: 13 }, (_, i) => `${i}.jpg`)),
+    post(['v.mp4', 'a.jpg']),
+    post(['a.jpg', 'b.jpg'], true),
+  ];
+  let loads = 0;
+  for (const entry of entries) {
+    const result = await publishSparkEntry(client, entry, {
+      alt: '',
+      load: async () => {
+        loads++;
+        return BYTES.jpg!;
+      },
+      measureImage: async () => ({ width: 1, height: 1 }),
+      measureVideo: async () => ({ width: 1, height: 1 }),
+    });
+    assert.equal(result.success, false);
+  }
+  assert.equal(loads, 0);
+});
