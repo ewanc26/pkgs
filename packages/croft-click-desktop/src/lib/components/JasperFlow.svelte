@@ -1,21 +1,35 @@
 <script lang="ts">
 	import { onDestroy } from 'svelte';
-	import { ArrowLeft } from '@lucide/svelte';
+	import { ArrowLeft, Square, Upload } from '@lucide/svelte';
+	import { isSessionError, type PermitWaitInfo } from '@ewanc26/croft-click-core';
 	import jasperIcon from '../assets/tools/jasper.svg';
-	import { buildDiagnostics, type UiError } from '../diagnostics/report';
+	import { buildDiagnostics, describeError, type UiError } from '../diagnostics/report';
 	import { describeToolError } from '../diagnostics/tool-error';
+	import { openExternalUrl } from '../files/read';
+	import {
+		countProgress,
+		forgetProgress,
+		importExport,
+		savedProgress,
+		type ImportOutcome
+	} from '../jasper/import';
 	import { previewInstagramExport, type ExportPreview } from '../jasper/preview';
 	import { compareWithAccount, type AccountComparison, type Target } from '../jasper/account';
-	import { resolveAccount } from '../oauth/client';
+	import { cancelSignIn, resolveAccount, signIn, type DesktopSession } from '../oauth/client';
 	import { untilStopped } from '../tourmaline/listening';
 	import ErrorPanel from './ErrorPanel.svelte';
+	import SignInPanel from './SignInPanel.svelte';
 
 	let {
+		session,
 		appInfo,
+		onsignedin,
 		onback,
 		onbusychange
 	}: {
+		session: DesktopSession | null;
 		appInfo: { version: string; os: string; arch: string };
+		onsignedin: (session: DesktopSession) => void;
 		onback: () => void;
 		onbusychange: (busy: boolean) => void;
 	} = $props();
@@ -33,15 +47,42 @@
 
 	let controller = $state.raw<AbortController | null>(null);
 
+	let file = $state.raw<File | null>(null);
+	let importing = $state(false);
+	let stopRequested = $state(false);
+	let retryRequested = false;
+	let progress = $state.raw<{ done: number; total: number } | null>(null);
+	let wait = $state.raw<PermitWaitInfo | null>(null);
+	let problems = $state.raw<string[]>([]);
+	let outcome = $state.raw<(ImportOutcome & { stopped: boolean; target: Target }) | null>(null);
+	// Bumped when saved progress changes, as local storage is not reactive.
+	let progressVersion = $state(0);
+
+	let signInBusy = $state(false);
+	let authUrl = $state<string | null>(null);
+	let signInInfo = $state('');
+
+	const SIGN_IN_LOST =
+		'Your server no longer accepts this sign-in. Sign out, sign in and import again to carry on.';
+
+	const saved = $derived.by(() => {
+		void progressVersion;
+		return file && session ? savedProgress(file, session.did, target) : null;
+	});
+	const counts = $derived(saved ? countProgress(saved) : null);
+	const undated = $derived(preview?.items.filter((item) => item.createdAt === null).length ?? 0);
+
 	onDestroy(() => {
 		controller?.abort();
+		// Leaving the screen ends a run after the post being written.
+		stopRequested = true;
 		onbusychange(false);
 	});
 
 	async function read(event: Event & { currentTarget: HTMLInputElement }): Promise<void> {
 		const input = event.currentTarget;
-		const file = input.files?.[0];
-		if (!file || busy) return;
+		const chosen = input.files?.[0];
+		if (!chosen || busy) return;
 		// Choosing the same file again should read it again.
 		input.value = '';
 		busy = true;
@@ -49,10 +90,14 @@
 		error = null;
 		preview = null;
 		comparison = null;
-		fileName = file.name;
+		outcome = null;
+		problems = [];
+		file = null;
+		fileName = chosen.name;
 		status = 'Reading the export...';
 		try {
-			preview = await previewInstagramExport(file);
+			preview = await previewInstagramExport(chosen);
+			file = chosen;
 			status = 'Done. Nothing was sent anywhere.';
 		} catch (cause) {
 			fail(cause, 'read export');
@@ -62,10 +107,12 @@
 		}
 	}
 
-	function fail(cause: unknown, step: string): void {
+	function fail(cause: unknown, step: string, plain?: UiError): void {
+		const described = plain ?? describeToolError(cause, 'Jasper');
 		status = '';
 		error = {
-			error: describeToolError(cause, 'Jasper'),
+			// A sign-in failure passes its own wording; nobody is signed in to sign out of.
+			error: !plain && isSessionError(cause) ? { ...described, plain: SIGN_IN_LOST } : described,
 			diagnostics: buildDiagnostics({
 				appVersion: appInfo.version,
 				platform: [appInfo.os, appInfo.arch].filter(Boolean).join(' ') || 'unknown',
@@ -110,6 +157,81 @@
 		}
 	}
 
+	async function startImport(): Promise<void> {
+		const chosen = file;
+		const current = session;
+		const to = target;
+		if (!chosen || !current || busy) return;
+		busy = true;
+		importing = true;
+		onbusychange(true);
+		error = null;
+		outcome = null;
+		problems = [];
+		progress = null;
+		stopRequested = false;
+		retryRequested = false;
+		status = 'Checking what the account already holds...';
+		try {
+			const result = await importExport(current.client, chosen, to, {
+				onLog: (level, message) => {
+					if (level !== 'info') problems = [...problems, message].slice(-50);
+				},
+				onProgress: (done, total) => {
+					status = 'Importing...';
+					progress = { done, total };
+				},
+				onWait: (next) => (wait = next),
+				isCancelled: () => stopRequested,
+				retryNow: () => {
+					const now = retryRequested;
+					retryRequested = false;
+					return now;
+				}
+			});
+			outcome = { ...result, stopped: stopRequested, target: to };
+			comparison = null;
+			status = '';
+			if (result.sessionError) fail(result.sessionError, 'import');
+		} catch (cause) {
+			fail(cause, 'import');
+		} finally {
+			wait = null;
+			progressVersion++;
+			importing = false;
+			busy = false;
+			onbusychange(false);
+		}
+	}
+
+	function startOver(): void {
+		forgetProgress();
+		progressVersion++;
+	}
+
+	async function handleSignIn(identifier: string): Promise<void> {
+		signInBusy = true;
+		signInInfo = '';
+		error = null;
+		try {
+			onsignedin(await signIn(identifier, { onAuthUrl: (url) => (authUrl = url) }));
+		} catch (cause) {
+			if (/cancelled/i.test(cause instanceof Error ? cause.message : String(cause))) {
+				signInInfo = 'Sign-in was cancelled. You can try again when you are ready.';
+			} else {
+				fail(cause, 'sign-in', describeError(cause, 'Jasper'));
+			}
+		} finally {
+			signInBusy = false;
+			authUrl = null;
+		}
+	}
+
+	async function openAuthUrl(): Promise<void> {
+		if (!authUrl) return;
+		await openExternalUrl(authUrl).catch((cause) => fail(cause, 'open sign-in page'));
+	}
+
 	const number = (value: number) => value.toLocaleString('en-GB');
 </script>
 
@@ -122,16 +244,15 @@
 		<img src={jasperIcon} alt="" width="30" height="30" />
 		<div>
 			<h1>Jasper</h1>
-			<p>Check an Instagram export</p>
+			<p>Instagram export to Grain or Spark</p>
 		</div>
 	</div>
 
 	<p class="intro">
-		This is a preview only: it shows what a ZIP of your Instagram data (in JSON format) holds. It
-		does not sign in or import anything. To import to Grain or Spark, use the web version at
-		croft.click/jasper or the command-line tool. If Instagram split your export into several ZIP
-		files, media held in another part is counted as missing. Only posts_1.json and one stories file
-		are read, as when importing.
+		Choose a ZIP of your Instagram data (in JSON format) to see what it holds. Choosing and
+		comparing send nothing to your account; importing is a separate step that asks you to sign in.
+		If Instagram split your export into several ZIP files, media held in another part is counted as
+		missing. Only posts_1.json and one stories file are read.
 	</p>
 
 	<label for="jasper-zip">Instagram export (.zip)</label>
@@ -208,6 +329,83 @@
 				<dt>No date, so not matched</dt>
 				<dd>{number(comparison.undated)}</dd>
 			</dl>
+		{/if}
+
+		<h2>Import into your account</h2>
+		{#if undated}
+			<p class="intro">
+				{number(undated)} entries in this export have no date. Jasper finds duplicates by date, so importing
+				them twice would post them twice. The app does not import this export.
+			</p>
+		{:else if !session}
+			<SignInPanel
+				tool="Jasper"
+				signingIn={signInBusy}
+				waiting={authUrl !== null}
+				{authUrl}
+				info={signInInfo}
+				onsignin={handleSignIn}
+				onopenurl={openAuthUrl}
+				oncancel={() => void cancelSignIn().catch((cause) => fail(cause, 'cancel sign-in'))}
+			/>
+		{:else}
+			<p class="intro">
+				Publishes to {session.handle ?? session.did}, publicly, on {target === 'grain'
+					? 'Grain (one gallery per post; photos only)'
+					: 'Spark'}, chosen above. Posts already there are skipped. At most about 800 are imported
+				a day. It also writes one public croft.click usage record (a count and a time). The app does
+				not delete what it has imported.
+			</p>
+			{#if counts?.done}
+				<p class="intro">
+					An earlier run of this file imported {number(counts.done)} posts. They are not checked again.
+					<button type="button" onclick={startOver} disabled={busy}>Check them all again</button>
+				</p>
+			{/if}
+			<button type="button" class="action" onclick={startImport} disabled={busy}>
+				<Upload size={13} aria-hidden="true" />
+				{counts?.done && counts.left > 0 ? 'Carry on importing' : 'Import into my account'}
+			</button>
+		{/if}
+
+		{#if wait}
+			<p class="intro" role="status">
+				Your server asked us to slow down. Waiting {Math.ceil(wait.remainingSeconds)} seconds.
+			</p>
+			<button type="button" class="action" onclick={() => (retryRequested = true)}>Try now</button>
+		{/if}
+		{#if importing}
+			{#if progress}
+				<progress value={progress.done} max={progress.total}></progress>
+				<p class="intro">{number(progress.done)} of {number(progress.total)}</p>
+			{/if}
+			<button
+				type="button"
+				class="action"
+				onclick={() => (stopRequested = true)}
+				disabled={stopRequested}
+			>
+				<Square size={13} aria-hidden="true" />
+				{stopRequested ? 'Stopping...' : 'Stop'}
+			</button>
+		{/if}
+		{#if outcome}
+			<p role="status">
+				{outcome.sessionError ? 'Sign-in lost.' : outcome.stopped ? 'Stopped.' : 'Finished.'}
+				{number(outcome.imported)}
+				{outcome.target === 'grain' ? 'photos' : 'posts and stories'} imported,
+				{number(outcome.failed)} failed.
+				{#if outcome.dailyLimitReached}
+					The daily limit is reached; carry on tomorrow.
+				{/if}
+			</p>
+		{/if}
+		{#if problems.length}
+			<ul>
+				{#each problems as message, index (index)}
+					<li>{message}</li>
+				{/each}
+			</ul>
 		{/if}
 	{/if}
 </div>

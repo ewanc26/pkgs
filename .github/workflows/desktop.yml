@@ -252,7 +252,7 @@ jobs:
           cat > release-notes.md <<EOF
           Unsigned preview builds of the croft.click desktop app, version ${VERSION}, for macOS, Windows and Linux.
 
-          This preview includes Malachite (Last.fm CSV and Spotify JSON imports to Teal), Bismuth (standard.site writing to Markdown), Geode (a ZIP of images to a Colibri Social emoji pack) and Tourmaline (basic Teal.fm listening figures), plus a Jasper preview of an Instagram export (no importing). Opal and rock-tumbl are shown as placeholders.
+          This preview includes Malachite (Last.fm CSV and Spotify JSON imports to Teal), Bismuth (standard.site writing to Markdown), Geode (a ZIP of images to a Colibri Social emoji pack) and Tourmaline (basic Teal.fm listening figures), plus Jasper (an Instagram export preview and import to Grain or Spark). Opal and rock-tumbl are shown as placeholders.
 
           These builds are **unsigned**:
 

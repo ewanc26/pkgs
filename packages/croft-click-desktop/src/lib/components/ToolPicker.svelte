@@ -29,8 +29,8 @@
 			</p>
 		{:else}
 			<p class="home-account">
-				Malachite and Geode ask you to sign in. Bismuth, Tourmaline and Jasper do not. Nothing is
-				sent anywhere until you start.
+				Malachite, Geode and Jasper importing ask you to sign in. Bismuth and Tourmaline do not.
+				Nothing is written to your account until you start.
 			</p>
 		{/if}
 	</div>
@@ -82,8 +82,8 @@
 	</div>
 
 	<p class="phase-note">
-		This is an unsigned, unnotarised preview that does not update itself. Malachite, Geode, Bismuth
-		and Tourmaline are included, and Jasper can preview an export; the rest is not in the app yet.
+		This is an unsigned, unnotarised preview that does not update itself. Malachite, Geode, Jasper,
+		Bismuth and Tourmaline are included; the rest is not in the app yet.
 	</p>
 </section>
 

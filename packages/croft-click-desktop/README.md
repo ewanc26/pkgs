@@ -2,7 +2,7 @@
 
 A native desktop wrapper for the croft.click tools, built with Tauri 2 (Rust shell) and Svelte. It is private to this monorepo and is not published to npm.
 
-**Status: preview.** The shell, shared sign-in and the complete Malachite flow (Last.fm CSV and Spotify JSON, with progress, stop and resume) are in place, and Bismuth, Geode, Tourmaline and a Jasper export preview are included on the main branch (not yet in a release). The other tools are listed in the picker as Phase 2 work. Unsigned preview builds are published on GitHub Releases with a signed Tauri updater manifest; OS code signing and notarisation are not enabled yet. See [Signing and release](#signing-and-release).
+**Status: preview.** The shell, shared sign-in and the complete Malachite flow (Last.fm CSV and Spotify JSON, with progress, stop and resume) are in place, and Bismuth, Geode, Tourmaline and Jasper are included on the main branch (not yet in a release). The other tools are listed in the picker as Phase 2 work. Unsigned preview builds are published on GitHub Releases with a signed Tauri updater manifest; OS code signing and notarisation are not enabled yet. See [Signing and release](#signing-and-release).
 
 ## Why this exists
 
@@ -21,7 +21,7 @@ packages/croft-click-desktop/
 │       ├── components/       ToolPicker, SignInPanel, ErrorPanel, MalachiteFlow, BismuthFlow, GeodeFlow, JasperFlow, TourmalineFlow
 │       ├── bismuth/          publication listing and conversion, safe file names
 │       ├── geode/            emoji preview and import over the Geode library
-│       ├── jasper/           Instagram export preview over Jasper's parser
+│       ├── jasper/           Instagram export preview, account comparison and import
 │       ├── tourmaline/       reads and counts Teal plays with Tourmaline's code
 │       ├── config/           OAuth client metadata and tool list
 │       ├── diagnostics/      plain-language errors + redacted support report
@@ -63,10 +63,11 @@ The webview runs the browser-compatible TypeScript tools straight from `@ewanc26
 
 ### Jasper
 
-- A preview only. Choose one Instagram export ZIP (JSON format) and it counts posts, stories, photos, videos, posts left out for missing media and the date range.
-- It does not sign in, upload or write anything, and it does not unpack the photos or videos.
+- Choose one Instagram export ZIP (JSON format) and it counts posts, stories, photos, videos, posts left out for missing media and the date range. This unpacks no photo or video and sends nothing.
 - Optionally, enter a handle to see how many of those posts are already on Grain or Spark, matched by date and time from the account's public records.
-- The parsing is `previewExport` from `@ewanc26/jasper/browser`. Importing stays on the web and in the command-line tool.
+- Signed in, it imports to Grain or Spark with `runImport` from `@ewanc26/jasper/browser`: posts already there are skipped, a Grain post goes in as one commit, Stop keeps what is done, and running the same file again on the same account carries on. At most about 800 are imported a day.
+- An export with undated entries is not imported, as they could not be recognised as duplicates later.
+- The content security policy allows `blob:` images and media, which Jasper needs to measure them.
 
 ### Tourmaline
 
@@ -127,7 +128,6 @@ The app and footer say: "Everything runs locally on this computer. No analytics,
 - Bismuth, Geode and a first Tourmaline: done, see [Bismuth](#bismuth), [Geode](#geode) and [Tourmaline](#tourmaline).
 - Still to add behind the same shell:
   - Opal: its record keys are undecided ([#236](https://github.com/ewanc26/pkgs/issues/236)).
-  - Jasper importing: the browser library can publish, but its resume state is not tied to an account and a stop between a gallery and its photos can leave the gallery empty. Those need fixing before the app writes, then sandbox testing.
   - rock-tumbl: its archive reader works on file system paths, which a webview does not have.
 - For any tool that only has a CLI entry point, extract a minimal programmatic API in that package without changing CLI behaviour, with tests.
 - Shared tool flows: file/folder pickers and drag/drop for tools that accept uploads, progress and clean-batch stop, resume where the CLI supports it, readable logs. Decide per-tool scope with the maintainer before building.
