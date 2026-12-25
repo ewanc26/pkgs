@@ -65,7 +65,7 @@ The webview runs the browser-compatible TypeScript tools straight from `@ewanc26
 
 - Choose one Instagram export ZIP (JSON format) and it counts posts, stories, photos, videos, posts left out for missing media and the date range. This unpacks no photo or video and sends nothing.
 - Optionally, enter a handle to see how many of those posts are already on Grain or Spark, matched by date and time from the account's public records.
-- Signed in, it imports to Grain (not Spark, where the shared importer can drop media from a post) with `runImport` from `@ewanc26/jasper/browser`: posts already there are skipped, a Grain post goes in as one commit, Stop keeps what is done, and running the same file again on the same account carries on. At most about 800 photos are imported a day from one file. A photo over 1 MB is not imported. The whole export is unpacked first, and Stop takes effect after that.
+- Signed in, it imports to Grain or Spark with `runImport` from `@ewanc26/jasper/browser`: posts already there are skipped, a Grain post goes in as one commit, Stop keeps what is done, and running the same file again on the same account carries on. At most about 800 are imported a day from one file, counted per target. A photo over 1 MB is not imported to Grain. A Spark post that will not fit whole (more than 12 photos, video with photos, two videos, a non-MP4 video, a photo over 5 MB, a video over 300 MB) is not imported at all. The whole export is unpacked first, and Stop takes effect after that.
 - An export with undated entries is not imported, as they could not be recognised as duplicates later.
 - The content security policy allows `blob:` images and media, which Jasper needs to measure them.
 
