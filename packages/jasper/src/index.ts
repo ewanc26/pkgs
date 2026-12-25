@@ -66,6 +66,7 @@ import {
   formatImportStateSummary,
   hashExportContents,
 } from "./lib/import-state.js";
+import { dailyLimitHit, selectPosts } from "./lib/select-posts.js";
 import path from "path";
 import fs from "fs";
 import { com } from '@bsky/sdk/lexicons'
@@ -192,30 +193,12 @@ async function runImport(options: {
   // Filter to image-only posts
   posts = posts.filter((p) => !p.skipped);
 
-  // Sort by date (oldest first by default)
-  if (options.reverse) {
-    posts.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
-  } else {
-    posts.sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
-  }
-
-  // Apply limit
-  if (options.limit && options.limit > 0) {
-    posts = posts.slice(0, options.limit);
-  }
-
-  log.success(`Found ${posts.length} posts`);
+  const found = posts.length;
+  log.success(`Found ${found} posts`);
   log.blank();
 
-  // Filter out already imported posts if resuming
+  posts = selectPosts(posts, importState, options);
   if (importState) {
-    const importedSet = new Set([
-      ...importState.importedTimestamps,
-      ...importState.skippedTimestamps,
-    ]);
-    // The failed list wins, as a post and a story can share a time.
-    for (const failed of importState.failedTimestamps) importedSet.delete(failed);
-    posts = posts.filter((p) => !importedSet.has(p.createdAt.toISOString()));
     log.info(`${posts.length} posts remaining to import`);
     log.blank();
   }
@@ -240,8 +223,10 @@ async function runImport(options: {
 
   // Preview
   if (posts.length > 0) {
+    // Failed posts come last, so the ends of the list are not the date range.
+    const times = posts.map((post) => post.createdAt.getTime());
     log.info(
-      `Posts range from ${posts[0].createdAt.toLocaleDateString()} to ${posts[posts.length - 1].createdAt.toLocaleDateString()}`,
+      `Posts range from ${new Date(Math.min(...times)).toLocaleDateString()} to ${new Date(Math.max(...times)).toLocaleDateString()}`,
     );
     log.blank();
 
@@ -354,7 +339,7 @@ async function runImport(options: {
       options.target,
       "",
       "",
-      posts.length,
+      found,
       dailyLimit,
     );
     importState.did = agent.assertDid;
@@ -729,7 +714,8 @@ async function runImport(options: {
     if (remaining > 0) {
       log.blank();
       log.info(`Remaining: ${remaining} posts`);
-      log.info(`Run \`jasper --resume\` tomorrow to continue.`);
+      const when = dailyLimitHit(importState, dailyLimit) ? " tomorrow" : "";
+      log.info(`Run \`jasper --resume\`${when} to continue.`);
     }
   }
 }
