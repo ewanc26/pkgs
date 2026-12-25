@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { streamScrobbleBatch } from '../../../../tourmaline/src/lib/server/scrobbles';
 import { readPlays, summarise, untilStopped } from './listening';
 
 const play = (trackName: string, playedTime?: string) => ({
@@ -139,6 +140,56 @@ describe('a page that fails', () => {
 	it('is not waited for when the server asks for over five minutes', async () => {
 		stubReplies(busy(429, { 'retry-after': '3600' }));
 		await expect(read()).rejects.toThrow('429');
+	});
+
+	it('waits as told on a rate limit, and longer when not told', async () => {
+		stubReplies(busy(429, { 'retry-after': '0.004' }), busy(429));
+		const waits: [number, string][] = [];
+		await readPlays('https://pds.example', 'did:plc:abc', () => {}, new AbortController().signal, {
+			onWait: (seconds, reason) => waits.push([seconds, reason]),
+			retryBaseMs: 2000 / 1000
+		});
+		expect(waits).toEqual([
+			[1, 'limit'],
+			[0, 'limit'],
+			[1, 'limit'],
+			[0, 'limit']
+		]);
+		expect(vi.mocked(console.warn)).toHaveBeenCalled();
+	});
+
+	it('ignores a rate limit reset sent with a server fault', async () => {
+		const reset = String(Math.ceil(Date.now() / 1000) + 3600);
+		stubReplies(busy(502, { 'ratelimit-reset': reset }));
+		expect(await read()).toEqual([]);
+	});
+
+	it('is not retried unless retries are asked for', async () => {
+		stubReplies(busy(429));
+		const events = streamScrobbleBatch('https://pds.example', 'did:plc:abc');
+		await expect(events.next()).rejects.toThrow('429');
+	});
+
+	it('is tried again after 55 seconds without an answer', async () => {
+		vi.useFakeTimers();
+		stubReplies();
+		let asked = 0;
+		vi.mocked(fetch).mockImplementation((input, init) => {
+			if (!String(input).includes('listRecords')) {
+				return Promise.resolve(new Response('', { status: 500 }));
+			}
+			if (asked++) return Promise.resolve(Response.json({ records: [] }));
+			// Rejects as some webviews do, ignoring the reason given.
+			return new Promise((_, reject) =>
+				init?.signal?.addEventListener('abort', () =>
+					reject(new DOMException('aborted', 'AbortError'))
+				)
+			);
+		});
+		const result = read();
+		await vi.advanceTimersByTimeAsync(56_000);
+		expect(await result).toEqual([]);
+		expect(asked).toBe(3);
 	});
 
 	it('can be stopped during the wait', async () => {

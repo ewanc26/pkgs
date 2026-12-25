@@ -66,7 +66,7 @@ The webview runs the browser-compatible TypeScript tools straight from `@ewanc26
 - Uses Tourmaline's own fetching (repository export, falling back to record pages), deduplication and aggregation, imported from `packages/tourmaline/src/lib`.
 - Shows totals, top artists, tracks and albums, days listened, longest run of days, busiest hour and date range, for all time only.
 - Not included: artist lookups and therefore genres, mood, era, obscurity and personality; charts, comparisons, date ranges and share images. Those stay on the web.
-- Stop cancels the download. Minutes are estimated (3.5 for a play with no length, at most an hour). A record page that hits a rate limit, server fault or dropped connection is retried up to five times, pausing longer each time, and never for more than five minutes at once. A page gets 55 seconds to answer. The export gives way to record pages after 55 seconds with nothing received.
+- Stop cancels the download. Minutes are estimated (3.5 for a play with no length, at most an hour). A record page that hits a rate limit, server fault or dropped connection is retried up to five times, waiting as long as the server asks or else backing off, and never for more than five minutes at once. A page gets 55 seconds to answer. The export gives way to record pages after 55 seconds with nothing received.
 
 ### OAuth and identity
 
