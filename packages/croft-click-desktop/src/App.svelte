@@ -209,7 +209,9 @@
 			/>
 		{:else if selected === 'jasper'}
 			<JasperFlow
+				{session}
 				{appInfo}
+				onsignedin={handleSignedIn}
 				onback={() => (selected = null)}
 				onbusychange={(busy) => (flowBusy = busy)}
 			/>
