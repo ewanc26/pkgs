@@ -199,18 +199,13 @@ export async function validateImage(
 /**
  * Get video dimensions from an MP4 buffer
  *
- * Parses the mp4 box structure to find the track header (tkhd) box
- * which contains width and height. Falls back to 16:9 if parsing fails.
+ * Reads the first track header (tkhd) box that has a size, as sound tracks have
+ * none, turned as its matrix says. Falls back to 16:9 if parsing fails.
  */
 export async function getVideoDimensions(
   buffer: Uint8Array,
 ): Promise<{ width: number; height: number }> {
   try {
-    // Try to find tkhd box in the MP4 container
-    // tkhd structure: version (1) + flags (3) + creation_time (4) + modification_time (4)
-    //   + track_id (4) + reserved (4) + duration (4) + reserved (4+4)
-    //   + layer (2) + alternate_group (2) + volume (2) + reserved (2)
-    //   + matrix (36) + width (4, fixed-point 16.16) + height (4, fixed-point 16.16)
     const view = new DataView(
       buffer.buffer,
       buffer.byteOffset,
@@ -219,31 +214,21 @@ export async function getVideoDimensions(
 
     // Search for 'tkhd' box type (0x746B6864)
     for (let i = 0; i < buffer.length - 8; i++) {
-      if (
-        view.getUint32(i + 4) === 0x746b6864 // 'tkhd'
-      ) {
-        // Skip past the box header (8 bytes) and the version/flags (4 bytes)
-        // and the rest of the fixed fields until width/height
-        // In version 0: offset from box start = 8 (header) + 4 (ver/flags) + 4+4 (times) + 4 (track_id) + 4 (reserved) + 4 (duration) + 8 (reserved) + 2+2+2+2 (layer/group/volume/reserved) + 36 (matrix) = 84
-        const version = view.getUint8(i + 8);
-        const widthOffset =
-          version === 0
-            ? i + 8 + 4 + 4 + 4 + 4 + 4 + 4 + 8 + 2 + 2 + 2 + 2 + 36 // = i + 84
-            : i + 8 + 4 + 8 + 8 + 4 + 4 + 8 + 2 + 2 + 2 + 2 + 36; // version 1: = i + 88
+      if (view.getUint32(i + 4) !== 0x746b6864) continue;
 
-        if (widthOffset + 8 <= buffer.length) {
-          const widthFixed = view.getUint32(widthOffset);
-          const heightFixed = view.getUint32(widthOffset + 4);
-          // Fixed-point 16.16 format — shift right by 16
-          const width = widthFixed >> 16;
-          const height = heightFixed >> 16;
+      // The matrix follows the box header, version and flags, times, track id,
+      // duration, layer and volume. Version 1 has wider times and duration.
+      const matrix = i + (view.getUint8(i + 8) === 0 ? 48 : 60);
+      if (matrix + 44 > buffer.length) continue;
 
-          if (width > 0 && height > 0) {
-            return { width, height };
-          }
-        }
-        break; // Only check first tkhd
-      }
+      // Width and height follow the matrix, as 16.16 fixed point.
+      const width = view.getUint32(matrix + 36) >>> 16;
+      const height = view.getUint32(matrix + 40) >>> 16;
+      if (width === 0 || height === 0) continue;
+
+      // A quarter turn has no scale terms (a and d), only the shear ones.
+      const turned = view.getInt32(matrix) === 0 && view.getInt32(matrix + 16) === 0;
+      return turned ? { width: height, height: width } : { width, height };
     }
   } catch {
     // Parsing failed, use fallback
