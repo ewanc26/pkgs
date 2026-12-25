@@ -1044,4 +1044,20 @@ describe('nested lists and footnote order', () => {
     }
     assert.equal(applyFacets('abc', [facet] as never).text, '[^1]abc')
   })
+
+  it('keeps the text of an item that starts with an empty list', () => {
+    const block = list('bulletList', { $type: 'blog.pckt.block.listItem', content: [list('bulletList'), t('B')] })
+    assert.equal(md(block), '- B')
+  })
+
+  it('counts a lone number as a body', async () => {
+    const content = { $type: 'blog.pckt.content', items: [t('2024.')] }
+    const { markdown } = await recordToMarkdown({ $type: 'site.standard.document', content, textContent: 'plain' })
+    assert.equal(markdown, '2024.')
+  })
+
+  it('indents the later lines of a task', () => {
+    const block = { $type: 'app.offprint.block.taskList', children: [{ content: { plaintext: 'a\n\nb' } }] }
+    assert.equal(md(block), '- [ ] a\n  \n  b')
+  })
 })

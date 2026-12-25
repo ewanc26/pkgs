@@ -359,7 +359,7 @@ function renderList({ start, items }: NestedList, indent: string): string {
       if (typeof child === 'string') {
         lines.push('', ...indented(child))
         afterText = true
-      } else if (child.items.length) {
+      } else {
         // A list not starting at 1 cannot interrupt text, and a bare `-` under
         // text makes it a heading. After a bare marker a blank line would
         // instead end the parent item.
@@ -413,10 +413,12 @@ function pcktNodes(items: PcktListItem[], footnotes: FootnoteDef[]): ListNode[] 
     for (const child of item.content) {
       if (child.$type === 'blog.pckt.block.orderedList') {
         const list = child as PcktOrderedListBlock
-        node.children.push({ start: list.start ?? 1, items: pcktNodes(list.content, footnotes) })
+        const items = pcktNodes(list.content, footnotes)
+        if (items.length) node.children.push({ start: list.start ?? 1, items })
       } else if (child.$type === 'blog.pckt.block.bulletList') {
         const list = child as PcktBulletListBlock
-        node.children.push({ start: null, items: pcktNodes(list.content, footnotes) })
+        const items = pcktNodes(list.content, footnotes)
+        if (items.length) node.children.push({ start: null, items })
       } else {
         const r = blockToMarkdown(child)
         footnotes.push(...r.footnotes)
@@ -439,7 +441,8 @@ function taskListToMarkdown(block: OffprintTaskListBlock): BlockResult {
       const r = applyFacets(item.content.plaintext, item.content.facets)
       footnotes.push(...r.footnotes)
       const checkbox = item.checked ? '[x]' : '[ ]'
-      lines.push(`${indent}- ${checkbox} ${r.text}`)
+      const [first = '', ...rest] = r.text.split('\n')
+      lines.push(`${indent}- ${checkbox} ${first}`, ...rest.map((line) => `${indent}  ${line}`))
       if (item.children && item.children.length > 0) {
         processItems(item.children, depth + 1)
       }
