@@ -216,9 +216,13 @@ export async function getVideoDimensions(
     for (let i = 0; i < buffer.length - 8; i++) {
       if (view.getUint32(i + 4) !== 0x746b6864) continue;
 
+      // Media data can spell "tkhd" too: a real header's size fits its version.
+      const version = view.getUint8(i + 8);
+      if (version > 1 || view.getUint32(i) !== (version === 0 ? 92 : 104)) continue;
+
       // The matrix follows the box header, version and flags, times, track id,
       // duration, layer and volume. Version 1 has wider times and duration.
-      const matrix = i + (view.getUint8(i + 8) === 0 ? 48 : 60);
+      const matrix = i + (version === 0 ? 48 : 60);
       if (matrix + 44 > buffer.length) continue;
 
       // Width and height follow the matrix, as 16.16 fixed point.
@@ -226,8 +230,9 @@ export async function getVideoDimensions(
       const height = view.getUint32(matrix + 40) >>> 16;
       if (width === 0 || height === 0) continue;
 
-      // A quarter turn has no scale terms (a and d), only the shear ones.
-      const turned = view.getInt32(matrix) === 0 && view.getInt32(matrix + 16) === 0;
+      // A quarter turn has the shear terms (b and c) and no scale ones (a and d).
+      const [a, b, c, d] = [0, 4, 12, 16].map((at) => view.getInt32(matrix + at));
+      const turned = a === 0 && d === 0 && b !== 0 && c !== 0;
       return turned ? { width: height, height: width } : { width, height };
     }
   } catch {
