@@ -14,7 +14,6 @@ import type {
   SparkAspectRatio,
 } from "../core/types.js";
 import { SPARK_POST_COLLECTION, SPARK_MEDIA_IMAGES } from "../core/config.js";
-import { log } from "../utils/logger.js";
 import { buildSparkCaption } from "./spark-caption.js";
 import { com } from '@bsky/sdk/lexicons'
 
@@ -241,8 +240,10 @@ export async function getExistingSparkPosts(
       cursor = result.cursor;
     } while (cursor);
   } catch (error) {
-    log.warn(
-      "Could not fetch existing Spark posts (continuing without deduplication)",
+    // Carrying on would publish everything already there a second time.
+    throw new Error(
+      `Could not check the Spark posts already on this account, so nothing was imported: ${error instanceof Error ? error.message : String(error)}`,
+      { cause: error },
     );
   }
 

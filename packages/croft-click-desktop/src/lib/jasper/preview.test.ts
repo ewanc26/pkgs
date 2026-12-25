@@ -38,7 +38,10 @@ describe('previewInstagramExport', () => {
 			'media/posts/b.mp4': 'b',
 			'top/media/stories/c.jpg': 'c'
 		});
-		expect(await previewInstagramExport(file)).toEqual({
+		const { items, ...preview } = await previewInstagramExport(file);
+		expect(items.map((item) => item.createdAt !== null)).toEqual([true, false, true]);
+		expect(items[0].hasVideo).toBe(true);
+		expect(preview).toEqual({
 			posts: 2,
 			stories: 1,
 			photos: 3,

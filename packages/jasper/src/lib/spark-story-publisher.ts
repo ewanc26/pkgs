@@ -211,8 +211,10 @@ export async function getExistingSparkStories(
       cursor = result.cursor;
     } while (cursor);
   } catch (error) {
-    log.warn(
-      "Could not fetch existing Spark stories (continuing without deduplication)",
+    // Carrying on would publish everything already there a second time.
+    throw new Error(
+      `Could not check the Spark stories already on this account, so nothing was imported: ${error instanceof Error ? error.message : String(error)}`,
+      { cause: error },
     );
   }
 
