@@ -50,12 +50,16 @@ function cidStr(cid: CID): string {
 const textDecoder = new TextDecoder();
 
 /** Convert a Fetch response body to the AsyncIterable CAR expects. */
-async function* responseChunks(body: ReadableStream<Uint8Array>): AsyncIterable<Uint8Array> {
+async function* responseChunks(
+  body: ReadableStream<Uint8Array>,
+  onData?: () => void,
+): AsyncIterable<Uint8Array> {
   const reader = body.getReader();
   try {
     while (true) {
       const { done, value } = await reader.read();
       if (done) return;
+      onData?.();
       if (value) yield value;
     }
   } finally {
@@ -248,6 +252,8 @@ export async function* iterateRepoCollectionsViaCAR(
   collections: readonly string[],
   signal?: AbortSignal,
   token?: string,
+  /** Called when the response starts and after every chunk, to spot a stall. */
+  onData?: () => void,
 ): AsyncGenerator<CARCollectionRecord> {
   const uniqueCollections = [...new Set(collections)];
   if (uniqueCollections.length === 0) return;
@@ -269,7 +275,12 @@ export async function* iterateRepoCollectionsViaCAR(
   }
 
   if (!response.body) throw new Error('CAR fetch returned an empty response body');
-  yield* iterateCARCollectionsFromIterable(responseChunks(response.body), did, uniqueCollections);
+  onData?.();
+  yield* iterateCARCollectionsFromIterable(
+    responseChunks(response.body, onData),
+    did,
+    uniqueCollections,
+  );
 }
 
 /**

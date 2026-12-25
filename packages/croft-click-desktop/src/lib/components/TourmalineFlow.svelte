@@ -5,7 +5,12 @@
 	import { buildDiagnostics, type UiError } from '../diagnostics/report';
 	import { describeToolError } from '../diagnostics/tool-error';
 	import { resolveAccount } from '../oauth/client';
-	import { readPlays, summarise, type ListeningSummary } from '../tourmaline/listening';
+	import {
+		readPlays,
+		summarise,
+		untilStopped,
+		type ListeningSummary
+	} from '../tourmaline/listening';
 	import ErrorPanel from './ErrorPanel.svelte';
 
 	let {
@@ -42,17 +47,17 @@
 		summary = null;
 		status = 'Looking up the account...';
 		try {
-			const account = await resolveAccount(input);
+			const account = await untilStopped(resolveAccount(input), current.signal);
 			status = 'Fetching plays. A large history can take a few minutes...';
-			if (current.signal.aborted) {
-				status = 'Stopped.';
-				return;
-			}
 			const plays = await readPlays(
 				account.pds,
 				account.did,
-				(count) => (status = `Read ${count.toLocaleString('en-GB')} plays...`),
-				current.signal
+				(count) => (status = `Read ${number(count)} ${count === 1 ? 'play' : 'plays'}...`),
+				current.signal,
+				{
+					onWait: (seconds) =>
+						(status = `The server is busy. Trying again in ${seconds} seconds...`)
+				}
 			);
 			if (!plays) {
 				status = 'Stopped.';

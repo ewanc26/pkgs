@@ -144,24 +144,94 @@ function decodeFallbackCursor(cursor: string | null): FallbackCursor | null {
   }
 }
 
+export interface FetchOptions {
+  signal?: AbortSignal;
+  /** Total time allowed for the CAR export before giving up on it. */
+  carTimeoutMs?: number;
+  /** Longest wait for the CAR export to start, or between two of its chunks. */
+  carIdleMs?: number;
+  /** First pause before retrying a page; it doubles each time. */
+  retryBaseMs?: number;
+  /** Told how long a pause before a retry will be. */
+  onRetry?: (waitMs: number) => void;
+}
+
+const MAX_RETRIES = 5;
+const RETRY_BASE_MS = 2_000;
+const MAX_RETRY_WAIT_MS = 5 * 60 * 1000;
+
+/** How long the server asked us to wait, or 0 if it did not say. */
+function requestedWait(headers: Headers): number {
+  const after = headers.get("retry-after");
+  if (after) {
+    const seconds = Number(after);
+    const wait = Number.isNaN(seconds)
+      ? Date.parse(after) - Date.now()
+      : seconds * 1000;
+    if (wait > 0) return wait;
+  }
+  const reset = Number(headers.get("ratelimit-reset"));
+  return reset > 0 ? Math.max(reset * 1000 - Date.now(), 0) : 0;
+}
+
+function pause(ms: number, signal?: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    signal?.throwIfAborted();
+    const stop = () => {
+      clearTimeout(timer);
+      reject(signal?.reason);
+    };
+    const timer = setTimeout(() => {
+      signal?.removeEventListener("abort", stop);
+      resolve();
+    }, ms);
+    signal?.addEventListener("abort", stop, { once: true });
+  });
+}
+
+/** Get one page, waiting and trying again after a rate limit or server fault. */
+async function fetchPage(
+  url: string,
+  { signal, retryBaseMs = RETRY_BASE_MS, onRetry }: FetchOptions,
+): Promise<ListRecordsResponse> {
+  for (let attempt = 0; ; attempt++) {
+    let failure: unknown;
+    let asked = 0;
+    try {
+      const response = await fetch(url, { signal });
+      if (response.ok) return (await response.json()) as ListRecordsResponse;
+      failure = new Error(`listRecords failed: ${response.status}`);
+      if (response.status !== 429 && response.status < 500) throw failure;
+      asked = requestedWait(response.headers);
+    } catch (error) {
+      signal?.throwIfAborted();
+      // `fetch` reports a dropped connection as a TypeError. Anything else,
+      // including a refused request above, is final.
+      if (!(error instanceof TypeError)) throw error;
+      failure = error;
+    }
+    const wait = Math.max(asked, retryBaseMs * 2 ** attempt);
+    if (attempt >= MAX_RETRIES || wait > MAX_RETRY_WAIT_MS) throw failure;
+    onRetry?.(wait);
+    await pause(wait, signal);
+  }
+}
+
 /** Fetch one bounded listRecords page when a PDS cannot produce a CAR export. */
 async function fetchFallbackPage(
   pdsUrl: string,
   did: string,
   state: FallbackCursor,
-  signal?: AbortSignal,
+  options: FetchOptions,
 ): Promise<ScrobbleBatchResult> {
   const collection = TEAL_LEXICONS[state.collection];
   const params = new URLSearchParams({ repo: did, collection, limit: "100" });
   if (state.cursor) params.set("cursor", state.cursor);
 
-  const response = await fetch(
+  const data = await fetchPage(
     `${pdsUrl.replace(/\/$/, "")}/xrpc/com.atproto.repo.listRecords?${params}`,
-    { signal },
+    options,
   );
-  if (!response.ok) throw new Error(`listRecords failed: ${response.status}`);
-
-  const data = (await response.json()) as ListRecordsResponse;
   const records = Array.isArray(data.records) ? data.records : [];
   const source: "legacy" | "stable" =
     state.collection === 0 ? "legacy" : "stable";
@@ -232,15 +302,18 @@ export async function* streamScrobbleBatch(
   pdsUrl: string,
   did: string,
   cursor: string | null = null,
-  {
-    signal,
-    carTimeoutMs = CAR_FETCH_TIMEOUT_MS,
-  }: { signal?: AbortSignal; carTimeoutMs?: number } = {},
+  options: FetchOptions = {},
 ): AsyncGenerator<ScrobbleStreamEvent> {
+  const { signal, carTimeoutMs = CAR_FETCH_TIMEOUT_MS, carIdleMs } = options;
   signal?.throwIfAborted();
   const fallbackCursor = decodeFallbackCursor(cursor);
   if (fallbackCursor) {
-    const result = await fetchFallbackPage(pdsUrl, did, fallbackCursor, signal);
+    const result = await fetchFallbackPage(
+      pdsUrl,
+      did,
+      fallbackCursor,
+      options,
+    );
     if (result.scrobbles.length > 0) {
       yield {
         type: "scrobbles",
@@ -257,6 +330,16 @@ export async function* streamScrobbleBatch(
   const timeout = setTimeout(() => controller.abort(), carTimeoutMs);
   const abort = () => controller.abort();
   signal?.addEventListener("abort", abort, { once: true });
+  let idle: ReturnType<typeof setTimeout> | undefined;
+  const waitForData = () => {
+    if (!carIdleMs) return;
+    clearTimeout(idle);
+    idle = setTimeout(
+      () => controller.abort(new Error("The download of plays stalled.")),
+      carIdleMs,
+    );
+  };
+  waitForData();
   let emitted = false;
   try {
     let batch: TealScrobble[] = [];
@@ -267,6 +350,8 @@ export async function* streamScrobbleBatch(
       did,
       TEAL_LEXICONS,
       controller.signal,
+      undefined,
+      waitForData,
     )) {
       if (!record.value || typeof record.value !== "object") continue;
 
@@ -323,6 +408,7 @@ export async function* streamScrobbleBatch(
       "[tourmaline] CAR export unavailable; falling back to listRecords",
       error,
     );
+    clearTimeout(idle);
     const result = await fetchFallbackPage(
       pdsUrl,
       did,
@@ -330,7 +416,7 @@ export async function* streamScrobbleBatch(
         collection: 0,
         cursor: null,
       },
-      signal,
+      options,
     );
     if (result.scrobbles.length > 0) {
       yield {
@@ -343,6 +429,7 @@ export async function* streamScrobbleBatch(
     yield { type: "complete", cursor: result.cursor, done: result.done };
   } finally {
     clearTimeout(timeout);
+    clearTimeout(idle);
     signal?.removeEventListener("abort", abort);
     controller.abort();
   }
