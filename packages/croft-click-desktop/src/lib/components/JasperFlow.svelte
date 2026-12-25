@@ -54,7 +54,7 @@
 	let progress = $state.raw<{ done: number; total: number } | null>(null);
 	let wait = $state.raw<PermitWaitInfo | null>(null);
 	let problems = $state.raw<string[]>([]);
-	let outcome = $state.raw<(ImportOutcome & { stopped: boolean }) | null>(null);
+	let outcome = $state.raw<(ImportOutcome & { stopped: boolean; target: Target }) | null>(null);
 	// Bumped when saved progress changes, as local storage is not reactive.
 	let progressVersion = $state(0);
 
@@ -67,12 +67,14 @@
 
 	const saved = $derived.by(() => {
 		void progressVersion;
-		return file && session ? savedProgress(file, session.did) : null;
+		return file && session ? savedProgress(file, session.did, target) : null;
 	});
 	const counts = $derived(saved ? countProgress(saved) : null);
+	// Grain never takes stories or videos, so theirs do not matter there.
 	const undated = $derived(
-		preview?.items.filter((item) => item.createdAt === null && !item.isStory && !item.hasVideo)
-			.length ?? 0
+		preview?.items.filter(
+			(item) => item.createdAt === null && (target === 'spark' || (!item.isStory && !item.hasVideo))
+		).length ?? 0
 	);
 
 	onDestroy(() => {
@@ -163,6 +165,7 @@
 	async function startImport(): Promise<void> {
 		const chosen = file;
 		const current = session;
+		const to = target;
 		if (!chosen || !current || busy) return;
 		busy = true;
 		importing = true;
@@ -175,7 +178,7 @@
 		retryRequested = false;
 		status = 'Checking what the account already holds...';
 		try {
-			const result = await importExport(current.client, chosen, {
+			const result = await importExport(current.client, chosen, to, {
 				onLog: (level, message) => {
 					if (level !== 'info') problems = [...problems, message].slice(-50);
 				},
@@ -191,7 +194,7 @@
 					return now;
 				}
 			});
-			outcome = { ...result, stopped: stopRequested };
+			outcome = { ...result, stopped: stopRequested, target: to };
 			comparison = null;
 			status = '';
 			if (result.sessionError) fail(result.sessionError, 'import');
@@ -207,7 +210,7 @@
 	}
 
 	function startOver(): void {
-		recheckAll();
+		if (file && session) recheckAll(file, session.did, target);
 		progressVersion++;
 	}
 
@@ -246,7 +249,7 @@
 		<img src={jasperIcon} alt="" width="30" height="30" />
 		<div>
 			<h1>Jasper</h1>
-			<p>Instagram export to Grain</p>
+			<p>Instagram export to Grain or Spark</p>
 		</div>
 	</div>
 
@@ -333,7 +336,12 @@
 			</dl>
 		{/if}
 
-		<h2>Import into Grain</h2>
+		<h2>Import into your account</h2>
+		<label for="jasper-import-target">Import to</label>
+		<select id="jasper-import-target" bind:value={target} disabled={busy}>
+			<option value="grain">Grain (photos)</option>
+			<option value="spark">Spark (photos, videos and stories)</option>
+		</select>
 		{#if undated}
 			<p class="intro">
 				{number(undated)} entries in this export have no date. Jasper finds duplicates by date, so importing
@@ -352,11 +360,12 @@
 			/>
 		{:else}
 			<p class="intro">
-				Publishes to {session.handle ?? session.did}, publicly, on Grain: one gallery per post,
-				photos only. For Spark, use croft.click/jasper or the command-line tool. Posts already there
-				are skipped, and a photo over 1 MB is not imported. At most about 800 photos are imported a
-				day from one file. It also writes one public croft.click usage record (a count and a time).
-				The app does not delete what it has imported.
+				Publishes to {session.handle ?? session.did}, publicly, on {target === 'grain'
+					? 'Grain: one gallery per post, photos only. A photo over 1 MB is not imported'
+					: 'Spark. A post with more than 12 photos, video mixed with photos, two videos, a video that is not MP4, a photo over 5 MB or a video over 300 MB is not imported at all'}.
+				Posts already there are skipped. At most about 800 are imported a day from one file. It also
+				writes one public croft.click usage record (a count and a time). The app does not delete
+				what it has imported.
 			</p>
 			{#if counts?.done}
 				<p class="intro">
@@ -395,7 +404,7 @@
 			<p role="status">
 				{outcome.sessionError ? 'Sign-in lost.' : outcome.stopped ? 'Stopped.' : 'Finished.'}
 				{number(outcome.imported)}
-				photos imported,
+				{outcome.target === 'grain' ? 'photos' : 'posts and stories'} imported,
 				{number(outcome.failed)} failed.
 				{#if outcome.dailyLimitReached}
 					The daily limit is reached; carry on tomorrow.
