@@ -47,8 +47,7 @@ export function withRateLimitRetry(
     while (true) {
       const waited = limiter.isBlocked();
       await limiter.waitOutBlock(hooks.isCancelled, hooks.onWait, hooks.retryNow);
-      // A stop only abandons requests the server is refusing. Others still go,
-      // so a post already half written (its gallery made) gets finished.
+      // A stop only abandons requests the server is refusing. Others still go.
       if (hooks.isCancelled?.() && limiter.isBlocked()) throw new Error('Import cancelled');
       if (waited) hooks.onResume?.();
       try {

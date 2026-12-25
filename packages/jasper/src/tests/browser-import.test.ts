@@ -173,3 +173,23 @@ test('a stop during the duplicate check keeps the saved progress', async () => {
   const result = await run(client, file, { state: saved, hooks: { isCancelled: () => true } });
   assert.equal(result.state, saved);
 });
+
+test('a resume tries a failed post again', async () => {
+  const file = await exportOf(['1.jpg']);
+  let saved: BrowserImportState | undefined;
+  await run(account('did:plc:a', { failUpload: 1 }).client, file, { onState: (state) => (saved = state) });
+  assert.equal(saved?.failedTimestamps.length, 1);
+
+  const again = account('did:plc:a');
+  const result = await run(again.client, file, { state: saved });
+  assert.equal(again.commits.length, 1);
+  assert.equal(result.state?.failedTimestamps.length, 0);
+});
+
+test('a Spark import saves its progress', async () => {
+  let saved: BrowserImportState | undefined;
+  await runImport(account('did:plc:a').client, await exportOf(['1.jpg']), false, null, 800, undefined,
+    undefined, () => {}, undefined, (state) => (saved = state), 'spark');
+  assert.equal(saved?.did, 'did:plc:a');
+  assert.equal(saved?.importedTimestamps.length, 1);
+});

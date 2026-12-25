@@ -24,7 +24,6 @@ import {
 import { validateImage } from "./lib/image-utils.js";
 import { oauth } from "./lib/auth.js";
 import { getExistingPhotos } from "./lib/publisher.js";
-import { stateBelongsTo } from "./lib/browser-import-state.js";
 import {
   getExistingSparkPosts,
   publishSparkPost,
@@ -143,6 +142,9 @@ async function runImport(options: {
       throw new Error("The export has changed since this import started. Start a new import to begin again.");
     }
     log.success("Export verified");
+    if (new Date() >= new Date(importState.dailyResetAt)) {
+      importState = updateForNewDay(importState);
+    }
     log.blank();
 
     log.info("Resuming previous import:");
@@ -269,10 +271,14 @@ async function runImport(options: {
   const account = await signIn(oauth, spec.name, options.handle);
   let agent = account.client;
 
-  if (importState && !stateBelongsTo(importState, agent.assertDid!)) {
+  if (importState?.did && importState.did !== agent.assertDid) {
     throw new Error(
-      "This saved import was made on another account, or before Jasper recorded which. Run it again without --resume: posts already on this account are still skipped.",
+      "This saved import was made on another account. Run it again and start afresh (without --resume, answering no if asked): posts already on this account are still skipped.",
     );
+  }
+  if (importState && !importState.did) {
+    log.warn("This saved import does not record its account, so it is taken to be this one.");
+    importState.did = agent.assertDid;
   }
 
   // Made first, so the duplicate check sits out a rate limit like the writes do.
@@ -377,7 +383,7 @@ async function runImport(options: {
     await saveImportState(importState);
   };
 
-  // Ctrl+C finishes the current post and saves.
+  // Ctrl+C stops between posts, or drops the one being uploaded, and saves.
   try {
   for (let i = 0; i < postsToImport; i++) {
     if (cancellation.isCancelled()) break;
