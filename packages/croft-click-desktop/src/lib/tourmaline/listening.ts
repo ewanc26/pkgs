@@ -4,7 +4,10 @@
  * so nothing is asked of third-party services.
  */
 
-import { streamScrobbleBatch } from '../../../../tourmaline/src/lib/server/scrobbles';
+import {
+	streamScrobbleBatch,
+	type RetryReason
+} from '../../../../tourmaline/src/lib/server/scrobbles';
 import { Aggregator } from '../../../../tourmaline/src/lib/analysis/aggregator';
 import { collapseCrossSource } from '../../../../tourmaline/src/lib/analysis/cross-source-dedupe';
 import { deduplicateScrobbles } from '../../../../tourmaline/src/lib/analysis/migrated-dedupe';
@@ -12,6 +15,8 @@ import type { TealScrobble } from '../../../../tourmaline/src/lib/types';
 
 const CAR_TIMEOUT_MS = 10 * 60 * 1000;
 const CAR_IDLE_MS = 55_000;
+const PAGE_TIMEOUT_MS = 55_000;
+const PAGE_RETRIES = 5;
 
 /** `task`, but give up waiting on it as soon as the person stops. */
 export function untilStopped<T>(task: Promise<T>, signal: AbortSignal): Promise<T> {
@@ -52,7 +57,10 @@ export async function readPlays(
 	did: string,
 	onProgress: (count: number) => void,
 	signal: AbortSignal,
-	{ onWait, retryBaseMs }: { onWait?: (seconds: number) => void; retryBaseMs?: number } = {}
+	{
+		onWait,
+		retryBaseMs
+	}: { onWait?: (seconds: number, reason: RetryReason) => void; retryBaseMs?: number } = {}
 ): Promise<TealScrobble[] | null> {
 	const plays: TealScrobble[] = [];
 	let cursor: string | null = null;
@@ -65,8 +73,10 @@ export async function readPlays(
 				signal,
 				carTimeoutMs: CAR_TIMEOUT_MS,
 				carIdleMs: CAR_IDLE_MS,
+				pageTimeoutMs: PAGE_TIMEOUT_MS,
+				maxRetries: PAGE_RETRIES,
 				retryBaseMs,
-				onRetry: (ms: number) => onWait?.(Math.ceil(ms / 1000))
+				onRetry: (ms: number, reason: RetryReason) => onWait?.(Math.ceil(ms / 1000), reason)
 			};
 			for await (const event of streamScrobbleBatch(pds, did, cursor, options)) {
 				if (event.type === 'scrobbles') {

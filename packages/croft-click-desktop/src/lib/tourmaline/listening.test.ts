@@ -35,6 +35,7 @@ function stubPds() {
 }
 
 afterEach(() => {
+	vi.useRealTimers();
 	vi.unstubAllGlobals();
 	vi.restoreAllMocks();
 });
@@ -169,7 +170,6 @@ describe('a stalled export', () => {
 		);
 		await vi.advanceTimersByTimeAsync(55_000);
 		expect(await result).toEqual([]);
-		vi.useRealTimers();
 	});
 });
 

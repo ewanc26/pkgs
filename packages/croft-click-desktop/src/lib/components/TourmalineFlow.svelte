@@ -55,8 +55,14 @@
 				(count) => (status = `Read ${number(count)} ${count === 1 ? 'play' : 'plays'}...`),
 				current.signal,
 				{
-					onWait: (seconds) =>
-						(status = `The server is busy. Trying again in ${seconds} seconds...`)
+					onWait: (seconds, reason) => {
+						const cause = {
+							limit: 'The server asked for a pause.',
+							fault: 'The server had a problem.',
+							network: 'The server could not be reached.'
+						}[reason];
+						status = seconds ? `${cause} Trying again in ${seconds} seconds...` : 'Trying again...';
+					}
 				}
 			);
 			if (!plays) {
