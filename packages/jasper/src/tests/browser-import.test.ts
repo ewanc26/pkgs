@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import { beforeEach, test } from 'node:test';
 import type { Client } from '@atproto/lex';
-import { BlobWriter, TextReader, ZipWriter, configure } from '@zip.js/zip.js';
+import { BlobWriter, TextReader, Uint8ArrayReader, ZipWriter, configure } from '@zip.js/zip.js';
 import { organizeOrphanPhotos, runImport } from '../lib/browser.js';
-import { getBrowserRemainingPosts } from '../lib/browser-import-state.js';
+import { clearBrowserImportState, getBrowserRemainingPosts, loadBrowserImportStateFor } from '../lib/browser-import-state.js';
 import type { BrowserImportState } from '../lib/browser-import-state.js';
 
 configure({ useWebWorkers: false });
@@ -16,6 +16,20 @@ Object.assign(globalThis, {
     getItem: (key: string) => stored.get(key) ?? null,
     setItem: (key: string, value: string) => void stored.set(key, value),
     removeItem: (key: string) => void stored.delete(key),
+  },
+  // Stands in for the <video> element that measures a video.
+  document: {
+    createElement: () => {
+      const video = {
+        videoWidth: 4,
+        videoHeight: 4,
+        onloadedmetadata: undefined as (() => void) | undefined,
+        set src(_: string) {
+          queueMicrotask(() => video.onloadedmetadata?.());
+        },
+      };
+      return video;
+    },
   },
   Image: class {
     naturalWidth = 4;
@@ -66,6 +80,101 @@ function account(did: string, { failUpload = 0 } = {}) {
   return { client: client as unknown as Client, commits };
 }
 
+const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 0]);
+const MP4 = new TextEncoder().encode('\0\0\0 ftypisom\0\0');
+const MOV = new TextEncoder().encode('\0\0\0 ftypqt  \0\0');
+const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+
+/** A file's bytes go by its name: `.png`, `.mp4`, `.mov`, else JPEG. */
+const bytes = (uri: string) =>
+  uri.endsWith('.png') ? PNG : uri.endsWith('.mp4') ? MP4 : uri.endsWith('.mov') ? MOV : JPEG;
+
+async function sparkExport(posts: string[][], stories: string[][] = []): Promise<File> {
+  const writer = new ZipWriter(new BlobWriter());
+  const entries = (list: string[][]) =>
+    list.map((uris, i) => ({
+      creation_timestamp: 1_735_900_000 + i * 100,
+      title: `post ${i}`,
+      media: uris.map((uri) => ({ uri, creation_timestamp: 1_735_900_000 + i * 100 })),
+    }));
+  await writer.add('posts_1.json', new TextReader(JSON.stringify(entries(posts))));
+  if (stories.length) await writer.add('content/stories_1.json', new TextReader(JSON.stringify(entries(stories))));
+  for (const uri of [...posts, ...stories].flat()) await writer.add(uri, new Uint8ArrayReader(bytes(uri)));
+  return new File([await writer.close()], 'spark.zip', { lastModified: 1 });
+}
+
+const spark = (client: Client, file: File, { hooks = {}, state }: { hooks?: Parameters<typeof runImport>[13]; state?: BrowserImportState } = {}) =>
+  runImport(client, file, false, null, 800, undefined, undefined, () => {}, state, undefined, 'spark', false, undefined, hooks);
+
+const records = (commits: Write[][]) => commits.flat().map((write) => write.value as any);
+
+test('a Spark image story holds one image, not a list', async () => {
+  const { client, commits } = account('did:plc:a');
+  await spark(client, await sparkExport([], [['s.jpg']]));
+  assert.equal(records(commits)[0].media.$type, 'so.sprk.media.image');
+});
+
+test('a Spark post keeps the type of each image', async () => {
+  const { client, commits } = account('did:plc:a');
+  const types: string[] = [];
+  const upload = (client as any).uploadBlob;
+  (client as any).uploadBlob = async (_data: unknown, options: { encoding: string }) => {
+    types.push(options.encoding);
+    return upload();
+  };
+  await spark(client, await sparkExport([['1.png', '2.jpg']]));
+  assert.deepEqual(types, ['image/png', 'image/jpeg']);
+  assert.equal(commits.length, 1);
+});
+
+for (const [name, media] of [
+  ['more than 12 images', Array.from({ length: 13 }, (_, i) => `${i}.jpg`)],
+  ['a video among photos', ['v.mp4', '1.jpg']],
+  ['two videos', ['a.mp4', 'b.mp4']],
+  ['a QuickTime video', ['v.mov']],
+] as const) {
+  test(`a Spark post with ${name} fails whole`, async () => {
+    const { client, commits } = account('did:plc:a');
+    const result = await spark(client, await sparkExport([[...media]]));
+    assert.equal(commits.length, 0);
+    assert.equal(result.errors, 1);
+    assert.equal(result.state!.importedTimestamps.length, 0);
+  });
+}
+
+test('a Spark post and story at one time are tracked apart', async () => {
+  const { client } = account('did:plc:a', { failUpload: 2 });
+  const file = await sparkExport([['1.jpg']], [['s.jpg']]);
+  const first = await spark(client, file);
+  assert.equal(getBrowserRemainingPosts(first.state!), 1);
+  const next = await spark(client, file, { state: first.state });
+  assert.equal(next.photosImported, 1);
+});
+
+test('a stop during a Spark upload is not a failure', async () => {
+  const { client, commits } = account('did:plc:a');
+  let stop = false;
+  (client as any).uploadBlob = async () => {
+    stop = true;
+    throw new Error('dropped');
+  };
+  const result = await spark(client, await sparkExport([['1.jpg']]), { hooks: { isCancelled: () => stop } });
+  assert.equal(commits.length, 0);
+  assert.equal(result.errors, 0);
+});
+
+test('Spark and Grain keep their own progress', async () => {
+  const { client } = account('did:plc:a');
+  const file = await sparkExport([['1.jpg'], ['2.jpg']]);
+  await runImport(client, file, false, null, 800, undefined, undefined, () => {}, undefined, undefined, 'grain', false, 1);
+  await spark(client, file);
+  assert.equal(loadBrowserImportStateFor('grain', 'did:plc:a')!.importedTimestamps.length, 1);
+  assert.equal(loadBrowserImportStateFor('spark', 'did:plc:a')!.importedTimestamps.length, 2);
+  assert.equal(loadBrowserImportStateFor('spark', 'did:plc:b'), null);
+  clearBrowserImportState();
+  assert.equal(loadBrowserImportStateFor('grain', 'did:plc:a'), null);
+});
+
 async function exportOf(...posts: string[][]): Promise<File> {
   const writer = new ZipWriter(new BlobWriter());
   const json = posts.map((uris, i) => ({
@@ -74,7 +183,7 @@ async function exportOf(...posts: string[][]): Promise<File> {
     media: uris.map((uri) => ({ uri, creation_timestamp: 1_735_900_000 + i * 100 })),
   }));
   await writer.add('posts_1.json', new TextReader(JSON.stringify(json)));
-  for (const uri of posts.flat()) await writer.add(uri, new TextReader('jpg'));
+  for (const uri of posts.flat()) await writer.add(uri, new Uint8ArrayReader(JPEG));
   return new File([await writer.close()], 'export.zip');
 }
 
@@ -230,13 +339,6 @@ test('a failure sharing its time with an imported post is tried again', async ()
   assert.equal(again.photosImported, 1);
 });
 
-test('a Spark import does not replace unfinished Grain progress', async () => {
-  const { client } = account('did:plc:a', { failUpload: 1 });
-  const file = await exportOf(['1.jpg']);
-  await run(client, file);
-  await runImport(client, file, false, null, 800, undefined, undefined, () => {}, undefined, undefined, 'spark');
-  assert.equal(savedFor({}).target, 'grain');
-});
 
 test('orphan photos are added after the gallery items already there', async () => {
   const positions: number[] = [];
@@ -259,13 +361,6 @@ test('orphan photos are added after the gallery items already there', async () =
   assert.deepEqual(positions, [4, 5]);
 });
 
-test('a Spark import with a chosen gallery also spares Grain progress', async () => {
-  const { client } = account('did:plc:a', { failUpload: 1 });
-  const file = await exportOf(['1.jpg']);
-  await run(client, file);
-  await runImport(client, file, false, 'at://did:plc:a/social.grain.gallery/g', 800, undefined, undefined, () => {}, undefined, undefined, 'spark');
-  assert.equal(savedFor({}).target, 'grain');
-});
 
 test('a photo over the Grain size limit fails its post instead of being uploaded', async () => {
   const { client, commits } = account('did:plc:a');

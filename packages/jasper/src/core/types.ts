@@ -296,7 +296,7 @@ export interface SparkPostRecord {
 export interface SparkStoryPostRecord {
   $type: "so.sprk.story.post";
   createdAt: string;
-  media: SparkPostMedia;
+  media: SparkMediaImage | SparkMediaVideo;
   sound?: {
     $type: "blob";
     ref: { $link: string };

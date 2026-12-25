@@ -7,14 +7,12 @@ import type { Client } from '@atproto/lex';
 import { generateTID } from "@ewanc26/tid";
 import type {
   SparkMediaImage,
-  SparkMediaImages,
   SparkMediaVideo,
   SparkStoryPostRecord,
   SparkAspectRatio,
 } from "../core/types.js";
 import {
   SPARK_STORY_COLLECTION,
-  SPARK_MEDIA_IMAGES,
   SPARK_MEDIA_IMAGE,
   SPARK_MEDIA_VIDEO,
 } from "../core/config.js";
@@ -78,22 +76,15 @@ export async function publishSparkStory(
     return { success: true, uri: "dry-run", cid: "dry-run" };
   }
 
+  // The story lexicon takes a single image, not a list of them.
+  const [img, ...more] = images;
+  if (!img || more.length > 0) {
+    return { success: false, error: "A Spark story holds one photo or video." };
+  }
+
   try {
-    // Upload all image blobs
-    const mediaImages: SparkMediaImage[] = [];
-
-    for (const img of images) {
-      const blob = await uploadBlob(client, img.data, img.mimeType);
-      mediaImages.push(
-        buildMediaImage(blob, img.size, img.alt, img.aspectRatio),
-      );
-    }
-
-    // Build the media union
-    const media: SparkMediaImages = {
-      $type: SPARK_MEDIA_IMAGES,
-      images: mediaImages,
-    };
+    const blob = await uploadBlob(client, img.data, img.mimeType);
+    const media = buildMediaImage(blob, img.size, img.alt, img.aspectRatio);
 
     // Build the record
     const record: SparkStoryPostRecord = {

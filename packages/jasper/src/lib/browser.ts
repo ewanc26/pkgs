@@ -39,8 +39,10 @@ import {
   galleryDescriptionForPost,
 } from "../core/gallery.js";
 import { getExistingSparkPosts, publishSparkPost } from "./spark-publisher.js";
+import { readSparkMedia } from "./spark-media.js";
 import {
   publishSparkStory,
+  publishSparkVideoStory,
   getExistingSparkStories,
 } from "./spark-story-publisher.js";
 import {
@@ -49,7 +51,7 @@ import {
 } from "./spark-video-publisher.js";
 import type { Client } from '@atproto/lex';
 import { com } from '@bsky/sdk/lexicons';
-import type { Target, SparkAspectRatio } from "../core/types.js";
+import type { Target } from "../core/types.js";
 import { config, GRAIN_GALLERY_ITEM_COLLECTION } from "../core/config.js";
 import {
   getImageDimensionsBrowser,
@@ -59,6 +61,7 @@ import type { BrowserImportState } from "./browser-import-state.js";
 import {
   saveBrowserImportState,
   loadBrowserImportState,
+  loadBrowserImportStateFor,
   clearBrowserImportState,
   fileMatchesState,
   createBrowserImportState,
@@ -73,6 +76,7 @@ import {
 export {
   saveBrowserImportState,
   loadBrowserImportState,
+  loadBrowserImportStateFor,
   clearBrowserImportState,
   fileMatchesState,
   createBrowserImportState,
@@ -573,10 +577,10 @@ export async function organizeOrphanPhotos(
   return { success, errors };
 }
 
-/** Progress is kept in one place, so a Spark import must not write over it. */
-function hasUnfinishedGrainState(): boolean {
-  const saved = loadBrowserImportState();
-  return saved?.target === "grain" && getBrowserRemainingPosts(saved) > 0;
+/** A post and a story can share a time, so progress keeps them apart. */
+function progressKey(post: ParsedPost): string {
+  const time = post.createdAt.toISOString();
+  return post.isStory ? `story:${time}` : time;
 }
 
 /** The position after the last item already in a gallery. */
@@ -648,10 +652,17 @@ export async function runImport(
     : log;
 
   // Progress saved for one account says nothing about another.
+  const fits = (saved: BrowserImportState) =>
+    stateBelongsTo(saved, client.assertDid!) &&
+    (saved.target ?? "grain") === target &&
+    saved.galleryUri === (galleryUri ?? "");
+  const kept = loadBrowserImportStateFor(target, client.assertDid!);
   const resumable =
-    existingState && stateBelongsTo(existingState, client.assertDid!)
+    existingState && fits(existingState)
       ? existingState
-      : undefined;
+      : kept && fits(kept) && fileMatchesState(file, kept)
+        ? kept
+        : undefined;
 
   const rateLimiter = new RateLimiter();
   client = withRateLimitRetry(client, rateLimiter, {
@@ -707,11 +718,7 @@ export async function runImport(
     // selected gallery creates one gallery per Instagram post.
     const perPostGalleries = target === "grain" && !galleryUri;
 
-    if (
-      resumable &&
-      resumable.target === target &&
-      resumable.galleryUri === (galleryUri ?? "")
-    ) {
+    if (resumable) {
       state = resumable;
       galleryTitle = resumable.galleryTitle;
 
@@ -747,7 +754,7 @@ export async function runImport(
       const gallery = galleries.find((g) => g.uri === galleryUri);
       galleryTitle = gallery?.title || "Unknown Gallery";
 
-      if (!dryRun && !(target === "spark" && hasUnfinishedGrainState())) {
+      if (!dryRun) {
         state = createBrowserImportState(
           file,
           galleryUri,
@@ -759,10 +766,7 @@ export async function runImport(
         );
         saveBrowserImportState(state);
       }
-    } else if (
-      (perPostGalleries || (target === "spark" && !hasUnfinishedGrainState())) &&
-      !dryRun
-    ) {
+    } else if ((perPostGalleries || target === "spark") && !dryRun) {
       galleryTitle = "";
       state = createBrowserImportState(
         file,
@@ -786,9 +790,7 @@ export async function runImport(
         ...state.skippedTimestamps,
       ]);
       for (const failed of state.failedTimestamps) processedSet.delete(failed);
-      postsToProcess = validPosts.filter(
-        (p) => !processedSet.has(p.createdAt.toISOString()),
-      );
+      postsToProcess = validPosts.filter((p) => !processedSet.has(progressKey(p)));
       logger.info(`${postsToProcess.length} posts remaining to import`);
     }
 
@@ -801,7 +803,7 @@ export async function runImport(
     // Untried posts go first, so ones that keep failing cannot fill a limit.
     if (state) {
       const failed = new Set(state.failedTimestamps);
-      const rank = (p: ParsedPost) => Number(failed.has(p.createdAt.toISOString()));
+      const rank = (p: ParsedPost) => Number(failed.has(progressKey(p)));
       postsToProcess = [...postsToProcess].sort((x, y) => rank(x) - rank(y));
     }
 
@@ -862,13 +864,14 @@ export async function runImport(
       }
       const post = postsToProcess[i];
       const timestamp = post.createdAt.toISOString();
+      const key = progressKey(post);
 
       // Skip duplicates (check against the right dedup set)
       const isStory = post.isStory ?? false;
       const dedupSet =
         target === "spark" && isStory ? existingStories : existingPhotos;
       if (dedupSet.has(timestamp)) {
-        trackProgress(timestamp, "skipped");
+        trackProgress(key, "skipped");
         logger.info(
           `Skipping duplicate ${isStory ? "story" : "post"}: ${timestamp}`,
         );
@@ -877,7 +880,7 @@ export async function runImport(
 
       // Skip stories for Grain (not supported)
       if (target === "grain" && isStory) {
-        trackProgress(timestamp, "skipped");
+        trackProgress(key, "skipped");
         logger.info(
           `Skipping story (Grain does not support stories): ${timestamp}`,
         );
@@ -886,7 +889,7 @@ export async function runImport(
 
       // Skip video posts for Grain (not supported)
       if (target === "grain" && post.media.some((m) => m.type === "video")) {
-        trackProgress(timestamp, "skipped");
+        trackProgress(key, "skipped");
         logger.info(
           `Skipping video post (Grain does not support videos): ${timestamp}`,
         );
@@ -916,177 +919,45 @@ export async function runImport(
       hooks.onResume?.();
       if (hooks.isCancelled?.()) break;
 
+      if (target === "spark") {
+        try {
+          const media = await readSparkMedia(post, getAltText(post.caption));
+          let result: { success: boolean; error?: string };
+          if (media.kind === "images") {
+            result = isStory
+              ? await publishSparkStory(client, media.images, timestamp, dryRun)
+              : await publishSparkPost(client, media.images, timestamp, post.caption, dryRun);
+          } else {
+            // A dry run sends nothing to the account, video included.
+            const upload = dryRun
+              ? { success: true, blob: {} as never, error: undefined }
+              : await uploadSparkVideo(client, new Uint8Array(await media.data.arrayBuffer()), "video/mp4");
+            if (!upload.success || !upload.blob) throw new Error(upload.error);
+            const aspectRatio = await getVideoDimensionsBrowser(media.data);
+            result = isStory
+              ? await publishSparkVideoStory(client, upload.blob, getAltText(post.caption), aspectRatio, timestamp, dryRun)
+              : await publishSparkVideoPost(client, upload.blob, getAltText(post.caption), aspectRatio, timestamp, post.caption, dryRun);
+          }
+          if (!result.success) throw new Error(result.error);
+          photosImported++;
+          batchCount++;
+          trackProgress(key, "imported");
+        } catch (error) {
+          // A stop or a lost sign-in leaves the post for the next run.
+          if (hooks.isCancelled?.()) break;
+          errors++;
+          trackProgress(key, "failed");
+          logger.error(`Failed to publish ${isStory ? "story" : "post"} ${timestamp}: ${error}`);
+        }
+        continue;
+      }
+
       // Photos for this post only, so a gallery can be created before they
       // enter the shared applyWrites batch.
       const grainPostPhotos: PhotoInput[] = [];
       let unreadablePhoto = false;
 
       for (const media of post.media) {
-        if (target === "spark") {
-          // Spark: handle stories, videos, and image posts
-
-          // Check for video media
-          const videoMedia = post.media.find(
-            (m) => m.type === "video" && m.data,
-          );
-
-          if (videoMedia?.data) {
-            // Video post/story
-            try {
-              const videoData = new Uint8Array(
-                await videoMedia.data!.arrayBuffer(),
-              );
-              // A dry run sends nothing to the account, video included.
-              const uploadResult = dryRun
-                ? { success: true, blob: {} as never, error: undefined }
-                : await uploadSparkVideo(
-                    client,
-                    videoData,
-                    videoMedia.data!.type || "video/mp4",
-                  );
-
-              if (!uploadResult.success || !uploadResult.blob) {
-                errors++;
-                trackProgress(timestamp, "failed");
-                logger.error(`Failed to upload video: ${uploadResult.error}`);
-                break;
-              }
-
-              // Get video dimensions
-              const videoDims = await getVideoDimensionsBrowser(
-                videoMedia.data!,
-              );
-              const aspectRatio = {
-                width: videoDims.width,
-                height: videoDims.height,
-              };
-
-              if (isStory) {
-                const { publishSparkVideoStory } =
-                  await import("./spark-story-publisher.js");
-                const result = await publishSparkVideoStory(
-                  client,
-                  uploadResult.blob,
-                  getAltText(post.caption),
-                  aspectRatio,
-                  timestamp,
-                  dryRun,
-                );
-
-                if (result.success) {
-                  photosImported++;
-                  batchCount++;
-                  trackProgress(timestamp, "imported");
-                } else {
-                  errors++;
-                  trackProgress(timestamp, "failed");
-                  logger.error(
-                    `Failed to publish video story: ${result.error}`,
-                  );
-                }
-              } else {
-                const result = await publishSparkVideoPost(
-                  client,
-                  uploadResult.blob,
-                  getAltText(post.caption),
-                  aspectRatio,
-                  timestamp,
-                  post.caption,
-                  dryRun,
-                );
-
-                if (result.success) {
-                  photosImported++;
-                  batchCount++;
-                  trackProgress(timestamp, "imported");
-                } else {
-                  errors++;
-                  trackProgress(timestamp, "failed");
-                  logger.error(`Failed to publish video post: ${result.error}`);
-                }
-              }
-            } catch (error) {
-              errors++;
-              trackProgress(timestamp, "failed");
-              logger.error(`Error processing video: ${error}`);
-            }
-            break; // Process all media for this post in one go
-          }
-
-          // Image-only post/story
-          if (media.type === "image" && media.data) {
-            // Collect all images for this post, then publish as one Spark post/story
-            const imageItems: Array<{
-              data: Uint8Array;
-              mimeType: string;
-              size: number;
-              alt: string;
-              aspectRatio?: SparkAspectRatio;
-            }> = [];
-
-            for (const m of post.media) {
-              if (m.type === "image" && m.data) {
-                try {
-                  const dims = await getImageDimensionsFromBlob(m.data);
-                  imageItems.push({
-                    data: new Uint8Array(await m.data.arrayBuffer()),
-                    mimeType: m.data.type || "image/jpeg",
-                    size: m.data.size,
-                    alt: getAltText(post.caption),
-                    aspectRatio: dims,
-                  });
-                } catch (error) {
-                  logger.error(`Error loading image: ${error}`);
-                }
-              }
-            }
-
-            if (imageItems.length === 0) {
-              errors++;
-              trackProgress(timestamp, "failed");
-              break;
-            }
-
-            try {
-              let result;
-              if (isStory) {
-                result = await publishSparkStory(
-                  client,
-                  imageItems.slice(0, 12),
-                  timestamp,
-                  dryRun,
-                );
-              } else {
-                result = await publishSparkPost(
-                  client,
-                  imageItems.slice(0, 12),
-                  timestamp,
-                  post.caption,
-                  dryRun,
-                );
-              }
-
-              if (result.success) {
-                photosImported++;
-                batchCount++;
-                trackProgress(timestamp, "imported");
-              } else {
-                errors++;
-                trackProgress(timestamp, "failed");
-                logger.error(
-                  `Failed to publish ${isStory ? "story" : "post"}: ${result.error}`,
-                );
-              }
-            } catch (error) {
-              errors++;
-              trackProgress(timestamp, "failed");
-              logger.error(
-                `Error publishing Spark ${isStory ? "story" : "post"}: ${error}`,
-              );
-            }
-            break; // Process all media for this post in one go
-          }
-        } else {
           // Grain: batch-collect photo for applyWrites
           if (media.type === "image" && media.data && media.data.size > config.MAX_IMAGE_SIZE) {
             // Nothing here can resize it; the command-line tool does.
@@ -1108,7 +979,6 @@ export async function runImport(
               logger.error(`Error processing image: ${error}`);
             }
           }
-        }
       }
 
       // Grain treats a gallery as a post, so each imported post gets its own
@@ -1118,7 +988,7 @@ export async function runImport(
       if (target === "grain" && (grainPostPhotos.length > 0 || unreadablePhoto)) {
         if (unreadablePhoto) {
           errors += post.media.length;
-          trackProgress(timestamp, "failed");
+          trackProgress(key, "failed");
           continue;
         }
         const title = galleryTitleForPost(post.caption, post.createdAt);
@@ -1135,11 +1005,11 @@ export async function runImport(
         } catch (error) {
           if (hooks.isCancelled?.()) break;
           errors += grainPostPhotos.length;
-          trackProgress(timestamp, "failed");
+          trackProgress(key, "failed");
           logger.error(`Failed to publish post: ${error}`);
           continue;
         }
-        for (let n = 0; n < grainPostPhotos.length; n++) trackProgress(timestamp, "imported");
+        for (let n = 0; n < grainPostPhotos.length; n++) trackProgress(key, "imported");
         galleryPosition += grainPostPhotos.length;
         photosImported += grainPostPhotos.length;
         galleryItemsCreated += grainPostPhotos.length;
