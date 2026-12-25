@@ -8,8 +8,11 @@ import { withRateLimitRetry } from "./pds.js";
 import { getTui, waitCallbacks } from "@ewanc26/tui/session";
 import {
   publishPhoto,
+  publishGrainPost,
   createGallery,
   createGalleryItem,
+  type PhotoInput,
+  type PostGallery,
   type PublishResult,
   type GalleryResult,
 } from "./publisher.js";
@@ -144,6 +147,22 @@ export class RateLimitedPublisher {
       alt,
       this.dryRun,
     );
+  }
+
+  /** Publish one post, gallery and all, in a single commit. */
+  async publishPost(
+    photos: PhotoInput[],
+    gallery: PostGallery,
+    createdAt: string,
+  ): Promise<void> {
+    await this.waitForQuota(
+      photos.length * (OPERATION_POINTS.PHOTO + OPERATION_POINTS.GALLERY_ITEM) +
+        OPERATION_POINTS.GALLERY,
+    );
+    await publishGrainPost(this.client, photos, gallery, createdAt, {
+      dryRun: this.dryRun,
+      isCancelled: () => this.isCancelled(),
+    });
   }
 
   /**

@@ -61,4 +61,27 @@ describe('compareWithAccount', () => {
 			compareWithAccount(items, 'https://pds.example', 'did:plc:abc', 'grain')
 		).rejects.toThrow('500');
 	});
+
+	it('cancels the reads when stopped', async () => {
+		const controller = new AbortController();
+		vi.stubGlobal(
+			'fetch',
+			vi.fn(
+				(_: string, init?: RequestInit) =>
+					new Promise((_resolve, reject) =>
+						init?.signal?.addEventListener('abort', () => reject(init.signal?.reason))
+					)
+			)
+		);
+		const reading = compareWithAccount(
+			items,
+			'https://pds.example',
+			'did:plc:abc',
+			'grain',
+			controller.signal
+		);
+		controller.abort();
+		await expect(reading).rejects.toThrow();
+		expect(fetch).toHaveBeenCalledTimes(1);
+	});
 });

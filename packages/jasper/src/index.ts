@@ -24,6 +24,7 @@ import {
 import { validateImage } from "./lib/image-utils.js";
 import { oauth } from "./lib/auth.js";
 import { getExistingPhotos } from "./lib/publisher.js";
+import { stateBelongsTo } from "./lib/browser-import-state.js";
 import {
   getExistingSparkPosts,
   publishSparkPost,
@@ -268,6 +269,12 @@ async function runImport(options: {
   const account = await signIn(oauth, spec.name, options.handle);
   let agent = account.client;
 
+  if (importState && !stateBelongsTo(importState, agent.assertDid!)) {
+    throw new Error(
+      "This saved import was made on another account, or before Jasper recorded which. Run it again without --resume: posts already on this account are still skipped.",
+    );
+  }
+
   // Made first, so the duplicate check sits out a rate limit like the writes do.
   const cancellation = trackCancellation();
   const publisher = new RateLimitedPublisher(agent, options.dryRun, undefined, cancellation.isCancelled);
@@ -297,7 +304,12 @@ async function runImport(options: {
   }
   if (cancellation.isCancelled()) {
     cancellation.dispose();
-    log.warn("Stopped before anything was imported.");
+    if (importState) {
+      log.warn("Stopped. Your earlier progress is safe: run `jasper --resume` to carry on.");
+    } else {
+      log.warn("Stopped before anything was imported.");
+    }
+    reportCancelled("Stopped before importing");
     return;
   }
   log.success(
@@ -324,6 +336,7 @@ async function runImport(options: {
       posts.length,
       dailyLimit,
     );
+    importState.did = agent.assertDid;
     await saveImportState(importState);
   }
 
@@ -587,89 +600,53 @@ async function runImport(options: {
         );
         continue;
       }
-      const photoUris: string[] = [];
-      for (const media of post.media) {
-        if (media.type === "video") {
-          skipped++;
-          await trackProgress(post, "skipped");
-          continue;
-        }
+      if (post.media.every((media) => media.type === "video")) {
+        skipped++;
+        await trackProgress(post, "skipped");
+        continue;
+      }
 
-        try {
-          // Load image
+      // A post goes in whole or not at all: part of one would be taken for all
+      // of it on a resume.
+      try {
+        const imageUtils = await import("./lib/image-utils.js");
+        const photos = [];
+        for (const media of post.media) {
+          // Grain has no video; the post's photos still go.
+          if (media.type === "video") continue;
           const imageData = isZip
             ? await loadMediaFromZip(absolutePath, media.originalUri)
             : await loadMediaFromPath(media.path);
-
-          // Validate
           const validation = await validateImage(imageData);
-          if (!validation.valid) {
-            failed++;
-            await trackProgress(post, "failed");
-            log.warn(`Invalid image: ${validation.error}`);
-            continue;
-          }
-
-          // Publish photo
-          const imageUtils = await import("./lib/image-utils.js");
+          if (!validation.valid) throw new Error(`Invalid image: ${validation.error}`);
           const dims = await imageUtils.getImageDimensions(imageData);
-          const aspectRatio = imageUtils.calculateAspectRatio(
-            dims.width,
-            dims.height,
-          );
-
-          const altText = getAltText(post) || undefined;
-          const result = await publisher.publishPhoto(
-            imageData,
-            aspectRatio,
-            timestamp,
-            altText,
-          );
-
-          if (result.success) {
-            imported++;
-            await trackProgress(post, "imported");
-            if (result.uri) {
-              photoUris.push(result.uri);
-            }
-          } else {
-            failed++;
-            await trackProgress(post, "failed");
-            log.warn(`Failed to publish: ${result.error}`);
-          }
-        } catch (error) {
-          failed++;
-          await trackProgress(post, "failed");
-          log.error(`Error processing media: ${(error as Error).message}`);
+          photos.push({
+            imageData: new Uint8Array(imageData),
+            aspectRatio: imageUtils.calculateAspectRatio(dims.width, dims.height),
+            createdAt: timestamp,
+            alt: getAltText(post) || undefined,
+          });
         }
-      }
 
-      // A gallery is one post in Grain, so each imported post becomes its own
-      // gallery holding that post's photos, with the post's own caption and
-      // timestamp. Posts whose photos all failed are left out.
-      if (photoUris.length > 0) {
-        const title = galleryTitleForPost(post.caption, post.createdAt);
-        const description = galleryDescriptionForPost(post.caption);
-        const gallery = await publisher.createGallery(
-          title,
-          description,
+        // A gallery is one post in Grain, holding that post's photos, with the
+        // post's own caption and timestamp.
+        await publisher.publishPost(
+          photos,
+          {
+            title: galleryTitleForPost(post.caption, post.createdAt),
+            description: galleryDescriptionForPost(post.caption),
+          },
           timestamp,
         );
-        if (gallery.success && gallery.uri) {
-          for (let position = 0; position < photoUris.length; position++) {
-            const itemResult = await publisher.createGalleryItem(
-              gallery.uri,
-              photoUris[position],
-              position,
-              timestamp,
-            );
-            if (!itemResult.success) {
-              log.warn(`Failed to add photo to gallery: ${itemResult.error}`);
-            }
-          }
-        } else {
-          log.warn(`Failed to create gallery: ${gallery.error}`);
+        for (let n = 0; n < photos.length; n++) {
+          imported++;
+          await trackProgress(post, "imported");
         }
+      } catch (error) {
+        if (cancellation.isCancelled()) break;
+        failed++;
+        await trackProgress(post, "failed");
+        log.warn(`Failed to publish: ${(error as Error).message}`);
       }
     }
 

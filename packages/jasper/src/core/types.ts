@@ -179,6 +179,8 @@ export interface CommandLineArgs {
  * Persistent state for resumable imports
  */
 export interface ImportState {
+  /** The account the progress belongs to. Absent in older saves. */
+  did?: string;
   /** Original export file path */
   exportPath: string;
   /** SHA-256 hash of export file for verification */
