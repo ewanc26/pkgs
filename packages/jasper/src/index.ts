@@ -24,25 +24,16 @@ import {
 import { validateImage } from "./lib/image-utils.js";
 import { oauth } from "./lib/auth.js";
 import { getExistingPhotos } from "./lib/publisher.js";
-import {
-  getExistingSparkPosts,
-  publishSparkPost,
-} from "./lib/spark-publisher.js";
-import {
-  publishSparkStory,
-  getExistingSparkStories,
-} from "./lib/spark-story-publisher.js";
-import {
-  uploadSparkVideo,
-  publishSparkVideoPost,
-} from "./lib/spark-video-publisher.js";
+import { getExistingSparkPosts } from "./lib/spark-publisher.js";
+import { getExistingSparkStories } from "./lib/spark-story-publisher.js";
+import { publishSparkEntry } from "./lib/spark-entry.js";
 import {
   applyCaptionFixes,
   listSparkPosts,
   planCaptionFixes,
 } from "./lib/caption-backfill.js";
 import { RateLimitedPublisher } from "./lib/rate-limited-publisher.js";
-import { config, DEFAULT_DAILY_LIMIT, TARGET_CONFIGS } from "./core/config.js";
+import { config, DEFAULT_DAILY_LIMIT } from "./core/config.js";
 import {
   galleryTitleForPost,
   galleryDescriptionForPost,
@@ -51,7 +42,6 @@ import type {
   ImportState,
   ParsedPost,
   Target,
-  SparkAspectRatio,
 } from "./core/types.js";
 import {
   saveImportState,
@@ -116,7 +106,6 @@ async function runImport(options: {
   dailyLimit?: number;
   resume?: boolean;
 }): Promise<void> {
-  const targetConfig = TARGET_CONFIGS[options.target];
   log.section(`Importing to ${TARGETS.find((t) => t.value === options.target)!.label}`);
 
   const dailyLimit = options.dailyLimit ?? DEFAULT_DAILY_LIMIT;
@@ -410,198 +399,44 @@ async function runImport(options: {
     log.debug(`[${i + 1}/${postsToImport}] ${post.createdAt.toLocaleDateString()}`);
 
     if (options.target === "spark") {
-      // Spark: handle stories, videos, and image posts
       const isStory = post.isStory ?? false;
-      const dedupSet = isStory ? existingStories : existing;
 
-      // Check dedup for this specific type
-      if (dedupSet.has(timestamp)) {
+      // Stories are checked against stories only.
+      if ((isStory ? existingStories : existing).has(timestamp)) {
         skipped++;
         await trackProgress(post, "skipped");
-        log.debug(
-          `Skipping duplicate ${isStory ? "story" : "post"}: ${timestamp}`,
-        );
+        log.debug(`Skipping duplicate ${isStory ? "story" : "post"}: ${timestamp}`);
         continue;
       }
 
-      // Separate media into images and videos
-      const imageItems: Array<{
-        data: Uint8Array;
-        mimeType: string;
-        size: number;
-        alt: string;
-        aspectRatio?: SparkAspectRatio;
-      }> = [];
+      const imageUtils = await import("./lib/image-utils.js");
+      const result = await publishSparkEntry(agent, post, {
+        alt: getAltText(post),
+        load: (media) =>
+          isZip
+            ? loadMediaFromZip(absolutePath, media.originalUri)
+            : loadMediaFromPath(media.path),
+        measureImage: async (data) => {
+          const validation = await validateImage(data);
+          if (!validation.valid) throw new Error(`Invalid image: ${validation.error}`);
+          const dims = await imageUtils.getImageDimensions(data);
+          return imageUtils.calculateAspectRatio(dims.width, dims.height);
+        },
+        measureVideo: async (data) => {
+          const dims = await imageUtils.getVideoDimensions(data);
+          return imageUtils.calculateAspectRatio(dims.width, dims.height);
+        },
+      });
 
-      let videoMedia: { path: string; originalUri: string } | null = null;
-
-      for (const media of post.media) {
-        if (media.type === "video") {
-          // Use the first video as the primary media
-          if (!videoMedia) {
-            videoMedia = { path: media.path, originalUri: media.originalUri };
-          }
-          continue;
-        }
-
-        try {
-          const imageData = isZip
-            ? await loadMediaFromZip(absolutePath, media.originalUri)
-            : await loadMediaFromPath(media.path);
-
-          const validation = await validateImage(imageData);
-          if (!validation.valid) {
-            log.warn(`Invalid image: ${validation.error}`);
-            continue;
-          }
-
-          const imageUtils = await import("./lib/image-utils.js");
-          const dims = await imageUtils.getImageDimensions(imageData);
-          const aspectRatio = imageUtils.calculateAspectRatio(
-            dims.width,
-            dims.height,
-          );
-
-          imageItems.push({
-            data: imageData,
-            mimeType: await imageUtils.getMimeType(imageData),
-            size: imageData.length,
-            alt: getAltText(post),
-            aspectRatio,
-          });
-        } catch (error) {
-          log.warn(`Error loading image: ${(error as Error).message}`);
-        }
-      }
-
-      // Video post: upload video and create post with so.sprk.media.video
-      if (videoMedia) {
-        try {
-          const videoData = isZip
-            ? await loadMediaFromZip(absolutePath, videoMedia.originalUri)
-            : await loadMediaFromPath(videoMedia.path);
-
-          const uploadResult = await uploadSparkVideo(
-            agent,
-            new Uint8Array(videoData),
-            "video/mp4",
-          );
-
-          if (!uploadResult.success || !uploadResult.blob) {
-            failed++;
-            await trackProgress(post, "failed");
-            log.warn(`Failed to upload video: ${uploadResult.error}`);
-            continue;
-          }
-
-          // Get video dimensions for aspect ratio
-          const imageUtils = await import("./lib/image-utils.js");
-          const dims = await imageUtils.getVideoDimensions(videoData);
-          const aspectRatio = imageUtils.calculateAspectRatio(
-            dims.width,
-            dims.height,
-          );
-
-          if (isStory) {
-            // Story with video
-            const { publishSparkVideoStory } =
-              await import("./lib/spark-story-publisher.js");
-            const result = await publishSparkVideoStory(
-              agent,
-              uploadResult.blob,
-              getAltText(post),
-              aspectRatio,
-              timestamp,
-              options.dryRun,
-            );
-
-            if (result.success) {
-              imported++;
-              await trackProgress(post, "imported");
-            } else {
-              failed++;
-              await trackProgress(post, "failed");
-              log.warn(`Failed to publish video story: ${result.error}`);
-            }
-          } else {
-            // Regular post with video
-            const result = await publishSparkVideoPost(
-              agent,
-              uploadResult.blob,
-              getAltText(post),
-              aspectRatio,
-              timestamp,
-              post.caption,
-              options.dryRun,
-            );
-
-            if (result.success) {
-              imported++;
-              await trackProgress(post, "imported");
-            } else {
-              failed++;
-              await trackProgress(post, "failed");
-              log.warn(`Failed to publish video post: ${result.error}`);
-            }
-          }
-        } catch (error) {
-          failed++;
-          await trackProgress(post, "failed");
-          log.error(`Error processing video: ${(error as Error).message}`);
-        }
-      } else if (imageItems.length > 0) {
-        // Image-only post/story
-        const imagesToPublish = imageItems.slice(
-          0,
-          targetConfig.maxImagesPerPost,
-        );
-
-        try {
-          if (isStory) {
-            const result = await publishSparkStory(
-              agent,
-              imagesToPublish,
-              timestamp,
-              options.dryRun,
-            );
-
-            if (result.success) {
-              imported++;
-              await trackProgress(post, "imported");
-            } else {
-              failed++;
-              await trackProgress(post, "failed");
-              log.warn(`Failed to publish story: ${result.error}`);
-            }
-          } else {
-            const result = await publishSparkPost(
-              agent,
-              imagesToPublish,
-              timestamp,
-              post.caption,
-              options.dryRun,
-            );
-
-            if (result.success) {
-              imported++;
-              await trackProgress(post, "imported");
-            } else {
-              failed++;
-              await trackProgress(post, "failed");
-              log.warn(`Failed to publish: ${result.error}`);
-            }
-          }
-        } catch (error) {
-          failed++;
-          await trackProgress(post, "failed");
-          log.error(
-            `Error publishing Spark ${isStory ? "story" : "post"}: ${(error as Error).message}`,
-          );
-        }
+      if (result.success) {
+        imported++;
+        await trackProgress(post, "imported");
       } else {
-        // No usable media
+        // A stop leaves the post for the resume.
+        if (cancellation.isCancelled()) break;
         failed++;
         await trackProgress(post, "failed");
+        log.warn(`Failed to publish ${isStory ? "story" : "post"} ${timestamp}: ${result.error}`);
       }
     } else {
       // Grain: one photo per record, gallery items
