@@ -41,7 +41,25 @@ export interface BrowserImportState {
   dailyResetAt: string;
 }
 
+/** The run saved last, which is the one offered for resuming. */
 const STORAGE_KEY = "jasper_import_state";
+/** The last run for each target and account, so that one cannot write over another. */
+const STATES_KEY = "jasper_import_states";
+
+function loadStates(): Record<string, BrowserImportState> {
+  try {
+    return JSON.parse(localStorage.getItem(STATES_KEY) ?? "{}");
+  } catch {
+    return {};
+  }
+}
+
+/** Saves older than 30 days are forgotten. */
+function isStale(state: BrowserImportState): boolean {
+  const thirtyDaysAgo = new Date();
+  thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
+  return new Date(state.createdAt) < thirtyDaysAgo;
+}
 
 /**
  * Save import state to localStorage
@@ -49,6 +67,10 @@ const STORAGE_KEY = "jasper_import_state";
 export function saveBrowserImportState(state: BrowserImportState): void {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    if (state.did) {
+      const states = { ...loadStates(), [`${state.target}:${state.did}`]: state };
+      localStorage.setItem(STATES_KEY, JSON.stringify(states));
+    }
   } catch (error) {
     console.warn("Failed to save import state:", error);
   }
@@ -64,12 +86,8 @@ export function loadBrowserImportState(): BrowserImportState | null {
 
     const state = JSON.parse(stored) as BrowserImportState;
 
-    // Check if state is too old (older than 30 days)
-    const createdAt = new Date(state.createdAt);
-    const thirtyDaysAgo = new Date();
-    thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
-    if (createdAt < thirtyDaysAgo) {
-      clearBrowserImportState();
+    if (isStale(state)) {
+      localStorage.removeItem(STORAGE_KEY);
       return null;
     }
 
@@ -86,9 +104,19 @@ export function loadBrowserImportState(): BrowserImportState | null {
 export function clearBrowserImportState(): void {
   try {
     localStorage.removeItem(STORAGE_KEY);
+    localStorage.removeItem(STATES_KEY);
   } catch (error) {
     console.warn("Failed to clear import state:", error);
   }
+}
+
+/** The saved run for this target and account, if there is one. */
+export function loadBrowserImportStateFor(target: Target, did: string): BrowserImportState | null {
+  const kept = loadStates()[`${target}:${did}`];
+  if (kept && !isStale(kept)) return kept;
+  // A save from before runs were kept apart.
+  const last = loadBrowserImportState();
+  return last && (last.target ?? "grain") === target && stateBelongsTo(last, did) ? last : null;
 }
 
 /**
