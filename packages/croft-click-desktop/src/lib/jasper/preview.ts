@@ -12,6 +12,8 @@ export interface ExportPreview {
 	videos: number;
 	/** Posts and stories left out because a photo or video is not in the ZIP. */
 	missing: number;
+	/** Entries Jasper could not read at all. */
+	unreadable: number;
 	/** Dates of the oldest and newest, in this computer's time zone. */
 	range: { first: string; last: string } | null;
 }
@@ -22,12 +24,14 @@ function localDay(date: Date): string {
 }
 
 export async function previewInstagramExport(file: File): Promise<ExportPreview> {
-	const all = await previewExport(file);
+	const started = Date.now();
+	const { posts: all, unreadable } = await previewExport(file);
 	const found = all.filter((post) => !post.skipped);
 	const media = found.flatMap((post) => post.media);
 	const times = found
 		.map((post) => post.createdAt.getTime())
-		.filter((time) => !Number.isNaN(time))
+		// The parser gives an undated post the present time.
+		.filter((time) => time < started)
 		.sort((a, b) => a - b);
 	return {
 		posts: found.filter((post) => !post.isStory).length,
@@ -35,6 +39,7 @@ export async function previewInstagramExport(file: File): Promise<ExportPreview>
 		photos: media.filter((item) => item.type === 'image').length,
 		videos: media.filter((item) => item.type === 'video').length,
 		missing: all.length - found.length,
+		unreadable,
 		range: times.length
 			? { first: localDay(new Date(times[0])), last: localDay(new Date(times[times.length - 1])) }
 			: null

@@ -29,8 +29,8 @@
 			</p>
 		{:else}
 			<p class="home-account">
-				Malachite and Geode ask you to sign in. Bismuth and Tourmaline do not. Nothing is sent
-				anywhere until you start.
+				Malachite and Geode ask you to sign in. Bismuth, Tourmaline and Jasper do not. Nothing is
+				sent anywhere until you start.
 			</p>
 		{/if}
 	</div>

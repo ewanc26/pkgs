@@ -21,6 +21,7 @@
 	let status = $state('');
 	let error = $state.raw<{ error: UiError; diagnostics: string } | null>(null);
 	let preview = $state.raw<ExportPreview | null>(null);
+	let fileName = $state('');
 
 	onDestroy(() => onbusychange(false));
 
@@ -34,6 +35,7 @@
 		onbusychange(true);
 		error = null;
 		preview = null;
+		fileName = file.name;
 		status = 'Reading the export...';
 		try {
 			preview = await previewInstagramExport(file);
@@ -76,7 +78,8 @@
 		This is a preview only: it shows what a ZIP of your Instagram data (in JSON format) holds. It
 		does not sign in or import anything. To import to Grain or Spark, use the web version at
 		croft.click/jasper or the command-line tool. If Instagram split your export into several ZIP
-		files, media held in another part is counted as missing.
+		files, media held in another part is counted as missing. Only posts_1.json and one stories file
+		are read, as when importing.
 	</p>
 
 	<label for="jasper-zip">Instagram export (.zip)</label>
@@ -92,6 +95,7 @@
 	<p class="intro" role="status" aria-live="polite">{status}</p>
 
 	{#if preview}
+		<h2>{fileName}</h2>
 		<dl>
 			<dt>Posts</dt>
 			<dd>{number(preview.posts)}</dd>
@@ -103,6 +107,8 @@
 			<dd>{number(preview.videos)}</dd>
 			<dt>Left out for missing media</dt>
 			<dd>{number(preview.missing)}</dd>
+			<dt>Could not be read</dt>
+			<dd>{number(preview.unreadable)}</dd>
 			{#if preview.range}
 				<dt>Oldest and newest</dt>
 				<dd>{preview.range.first} to {preview.range.last}</dd>

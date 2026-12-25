@@ -14,8 +14,11 @@ async function exportZip(files: Record<string, unknown>): Promise<File> {
 }
 
 const post = (day: number, ...uris: string[]) => ({
-	creation_timestamp: Date.UTC(2025, 0, day, 12) / 1000,
-	media: uris.map((uri) => ({ uri, creation_timestamp: Date.UTC(2025, 0, day, 12) / 1000 }))
+	creation_timestamp: new Date(2025, 0, day, 12).getTime() / 1000,
+	media: uris.map((uri) => ({
+		uri,
+		creation_timestamp: new Date(2025, 0, day, 12).getTime() / 1000
+	}))
 });
 
 describe('previewInstagramExport', () => {
@@ -23,7 +26,9 @@ describe('previewInstagramExport', () => {
 		const file = await exportZip({
 			'your_instagram_activity/media/posts_1.json': [
 				post(3, 'media/posts/a.jpg', 'media/posts/b.mp4'),
-				post(5, 'media/posts/gone.jpg')
+				post(5, 'media/posts/gone.jpg'),
+				{ media: [{ uri: 'media/posts/a.jpg' }] },
+				{ media: [{ uri: 'media/posts/a.jpg' }, {}] }
 			],
 			'your_instagram_activity/media/stories.json': {
 				ig_stories: [post(1, 'media/stories/c.jpg')]
@@ -33,11 +38,12 @@ describe('previewInstagramExport', () => {
 			'top/media/stories/c.jpg': 'c'
 		});
 		expect(await previewInstagramExport(file)).toEqual({
-			posts: 1,
+			posts: 2,
 			stories: 1,
-			photos: 2,
+			photos: 3,
 			videos: 1,
 			missing: 1,
+			unreadable: 1,
 			range: { first: '2025-01-01', last: '2025-01-03' }
 		});
 	});
@@ -45,6 +51,13 @@ describe('previewInstagramExport', () => {
 	it('says when the ZIP is not an Instagram export', async () => {
 		await expect(previewInstagramExport(await exportZip({ 'x.txt': 'x' }))).rejects.toThrow(
 			'posts_1.json not found'
+		);
+	});
+
+	it('does not quote a damaged file back', async () => {
+		const file = await exportZip({ 'posts_1.json': '[{"title": "private words' });
+		await expect(previewInstagramExport(file)).rejects.toThrow(
+			/^The posts_1 file in this export is not valid JSON\.$/
 		);
 	});
 });
