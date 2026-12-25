@@ -216,11 +216,12 @@ async function fetchPage(
     const request = new AbortController();
     const stop = () => request.abort(signal?.reason);
     signal?.addEventListener("abort", stop, { once: true });
+    let timedOut = false;
     const timer = pageTimeoutMs
-      ? setTimeout(
-          () => request.abort(new TypeError("The server did not answer.")),
-          pageTimeoutMs,
-        )
+      ? setTimeout(() => {
+          timedOut = true;
+          request.abort();
+        }, pageTimeoutMs)
       : undefined;
     let failure: unknown;
     let reason: RetryReason = "network";
@@ -236,15 +237,20 @@ async function fetchPage(
       signal?.throwIfAborted();
       // `fetch` reports a dropped connection as a TypeError. Anything else,
       // including a refused request above, is final.
-      if (!(error instanceof TypeError)) throw error;
-      failure = error;
+      // Webviews differ in what a timed-out request rejects with.
+      if (timedOut) failure = new Error("The server did not answer in time.");
+      else if (error instanceof TypeError) failure = error;
+      else throw error;
     } finally {
       clearTimeout(timer);
       signal?.removeEventListener("abort", stop);
     }
     // A rate limit window is minutes long, so wait longer if not told how long.
-    const backoff = retryBaseMs * 2 ** attempt * (reason === "limit" ? 5 : 1);
-    const wait = Math.max(asked, backoff);
+    const unit = retryBaseMs * 2 ** attempt;
+    // The server's own figure wins, with our backoff as a floor.
+    const wait = asked
+      ? Math.max(asked, retryBaseMs)
+      : unit * (reason === "limit" ? 5 : 1);
     if (attempt >= maxRetries || wait > MAX_RETRY_WAIT_MS) throw failure;
     onRetry?.(wait, reason);
     await pause(wait, signal);

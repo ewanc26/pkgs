@@ -49,10 +49,12 @@
 		try {
 			const account = await untilStopped(resolveAccount(input), current.signal);
 			status = 'Fetching plays. A large history can take a few minutes...';
+			let progress = status;
 			const plays = await readPlays(
 				account.pds,
 				account.did,
-				(count) => (status = `Read ${number(count)} ${count === 1 ? 'play' : 'plays'}...`),
+				(count) =>
+					(status = progress = `Read ${number(count)} ${count === 1 ? 'play' : 'plays'}...`),
 				current.signal,
 				{
 					onWait: (seconds, reason) => {
@@ -61,7 +63,7 @@
 							fault: 'The server had a problem.',
 							network: 'The server could not be reached.'
 						}[reason];
-						status = seconds ? `${cause} Trying again in ${seconds} seconds...` : 'Trying again...';
+						status = seconds ? `${cause} Trying again in ${seconds} seconds...` : progress;
 					}
 				}
 			);
