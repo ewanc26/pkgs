@@ -3,8 +3,10 @@
 ## Quick Setup Checklist
 
 ### 1. Install Dependencies
+From the repository root, then change into the package for the steps below:
 ```bash
-npm install
+pnpm install
+cd packages/tangled-sync
 ```
 
 ### 2. Configure Environment Variables
