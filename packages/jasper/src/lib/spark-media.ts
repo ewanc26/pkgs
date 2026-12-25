@@ -39,7 +39,11 @@ function isMp4(data: Uint8Array): boolean {
   return ascii(data, 4, 8) === "ftyp" && ascii(data, 8, 12) !== "qt  ";
 }
 
-export async function readSparkMedia(post: ParsedPost, alt: string): Promise<SparkMedia> {
+export async function readSparkMedia(
+  post: ParsedPost,
+  alt: string,
+  measure: (data: Uint8Array) => Promise<SparkAspectRatio> = getImageDimensionsBrowser,
+): Promise<SparkMedia> {
   const found = post.media.map((media) => {
     if (!media.data) throw new Error(`Media missing: ${media.originalUri}`);
     return { ...media, data: media.data };
@@ -74,7 +78,7 @@ export async function readSparkMedia(post: ParsedPost, alt: string): Promise<Spa
       mimeType,
       size: data.length,
       alt,
-      aspectRatio: await getImageDimensionsBrowser(data),
+      aspectRatio: await measure(data),
     });
   }
   return { kind: "images", images };
