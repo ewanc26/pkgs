@@ -92,6 +92,101 @@ export async function publishPhoto(
   return results[0];
 }
 
+/** Resize and upload one photo, and return the record that will hold it. */
+async function uploadPhoto(
+  client: Client,
+  photo: PhotoInput,
+): Promise<Record<string, unknown>> {
+  // Process image (resize if needed) - use browser or Node version
+  const isBrowser =
+    typeof globalThis !== "undefined" && "window" in globalThis;
+  const processed = isBrowser
+    ? await processImageBrowser(photo.imageData)
+    : await (await import('./image-utils.js')).processImage(photo.imageData);
+
+  const blob = await uploadBlob(client, processed.processed, processed.mimeType);
+
+  return {
+    $type: config.GRAIN_PHOTO_COLLECTION,
+    photo: {
+      $type: "blob",
+      ref: { $link: blob.cid },
+      mimeType: blob.mimeType,
+      size: processed.size,
+    },
+    aspectRatio: processed.aspectRatio,
+    createdAt: photo.createdAt,
+    alt: photo.alt,
+  };
+}
+
+/** Where a post's photos go: a new gallery, or one the account already has. */
+export type PostGallery =
+  | { title: string; description?: string }
+  | { uri: string; firstPosition: number };
+
+/**
+ * Publish one Instagram post to Grain in a single commit: its gallery, photos
+ * and gallery items. The PDS applies all of it or none, so a stop or a failure
+ * cannot leave an empty gallery or a photo outside its gallery.
+ */
+export async function publishGrainPost(
+  client: Client,
+  photos: PhotoInput[],
+  gallery: PostGallery,
+  createdAt: string,
+  { dryRun = false, isCancelled }: { dryRun?: boolean; isCancelled?: () => boolean } = {},
+): Promise<void> {
+  if (dryRun) return;
+  // A photo and an item each, and the gallery.
+  if (photos.length * 2 + 1 > APPLY_WRITES_MAX) {
+    throw new Error(`Too many photos for one post: ${photos.length}`);
+  }
+  const did = client.assertDid!;
+  const stopHere = () => {
+    if (isCancelled?.()) throw new Error("Import cancelled");
+  };
+
+  const writes: Array<{ $type: string; collection: string; rkey: string; value: Record<string, unknown> }> = [];
+  const add = (collection: string, value: Record<string, unknown>, at: string) => {
+    const rkey = generateTID(at);
+    writes.push({ $type: "com.atproto.repo.applyWrites#create", collection, rkey, value });
+    return `at://${did}/${collection}/${rkey}`;
+  };
+
+  let galleryUri: string;
+  let position = 0;
+  if ("uri" in gallery) {
+    galleryUri = gallery.uri;
+    position = gallery.firstPosition;
+  } else {
+    galleryUri = add(
+      GRAIN_GALLERY_COLLECTION,
+      { $type: GRAIN_GALLERY_COLLECTION, ...gallery, createdAt },
+      createdAt,
+    );
+  }
+
+  for (const photo of photos) {
+    stopHere();
+    const photoUri = add(config.GRAIN_PHOTO_COLLECTION, await uploadPhoto(client, photo), photo.createdAt);
+    add(
+      GRAIN_GALLERY_ITEM_COLLECTION,
+      {
+        $type: GRAIN_GALLERY_ITEM_COLLECTION,
+        gallery: galleryUri,
+        item: photoUri,
+        position: position++,
+        createdAt: photo.createdAt,
+      },
+      photo.createdAt,
+    );
+  }
+
+  stopHere();
+  await client.call(com.atproto.repo.applyWrites, { repo: did, writes: writes as any });
+}
+
 /**
  * Batch publish multiple photos using com.atproto.repo.applyWrites
  *
@@ -128,33 +223,7 @@ export async function publishPhotos(
   for (let i = 0; i < photos.length; i++) {
     const photo = photos[i];
     try {
-      // Process image (resize if needed) - use browser or Node version
-      const isBrowser =
-        typeof globalThis !== "undefined" && "window" in globalThis;
-      const processed = isBrowser
-        ? await processImageBrowser(photo.imageData)
-        : await (await import('./image-utils.js')).processImage(photo.imageData);
-
-      // Upload blob
-      const blob = await uploadBlob(
-        client,
-        processed.processed,
-        processed.mimeType,
-      );
-
-      // Build record for this photo
-      const record = {
-        $type: config.GRAIN_PHOTO_COLLECTION,
-        photo: {
-          $type: "blob",
-          ref: { $link: blob.cid },
-          mimeType: blob.mimeType,
-          size: processed.size,
-        },
-        aspectRatio: processed.aspectRatio,
-        createdAt: photo.createdAt,
-        alt: photo.alt,
-      };
+      const record = await uploadPhoto(client, photo);
 
       writes.push({
         $type: 'com.atproto.repo.applyWrites#create',

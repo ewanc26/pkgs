@@ -12,6 +12,7 @@
 		fetchOrphanPhotos,
 		organizeOrphanPhotos,
 		loadBrowserImportState,
+		stateBelongsTo,
 		clearBrowserImportState,
 		fileMatchesState,
 		getBrowserRemainingPosts,
@@ -398,6 +399,9 @@
 					description: profileRecord?.description,
 					avatar: avatarUrl
 				};
+
+				// Progress saved on another account is not this one's to resume.
+				if (savedState && !stateBelongsTo(savedState, agent.assertDid!)) savedState = null;
 
 				// A legacy saved state is tied to one gallery, so only offer to
 				// resume if that gallery still exists. Per-post sessions have no

@@ -91,8 +91,11 @@
 		controller = current;
 		try {
 			const account = await untilStopped(resolveAccount(input), current.signal);
-			const result = await untilStopped(
-				compareWithAccount(items, account.pds, account.did, checked),
+			const result = await compareWithAccount(
+				items,
+				account.pds,
+				account.did,
+				checked,
 				current.signal
 			);
 			comparison = { ...result, handle: account.handle, target: checked };

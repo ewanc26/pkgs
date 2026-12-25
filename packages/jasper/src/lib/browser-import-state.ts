@@ -9,6 +9,8 @@ import type { Target } from "../core/types.js";
  * Browser import state (subset of ImportState for localStorage)
  */
 export interface BrowserImportState {
+  /** The account the progress belongs to. Absent in older saves. */
+  did?: string;
   /** File name for display */
   fileName: string;
   /** File size for verification */
@@ -104,6 +106,19 @@ export function fileMatchesState(
 }
 
 /**
+ * Whether saved progress was made on this account. A save from before the
+ * account was recorded counts only if its gallery is the account's own.
+ */
+export function stateBelongsTo(
+  state: { did?: string; galleryUri: string },
+  did: string,
+): boolean {
+  return state.did
+    ? state.did === did
+    : state.galleryUri.startsWith(`at://${did}/`);
+}
+
+/**
  * Create a new browser import state
  */
 export function createBrowserImportState(
@@ -113,6 +128,7 @@ export function createBrowserImportState(
   totalPosts: number,
   _dailyLimit: number,
   target: Target = "grain",
+  did?: string,
 ): BrowserImportState {
   const now = new Date();
   const tomorrow = new Date(now);
@@ -120,6 +136,7 @@ export function createBrowserImportState(
   tomorrow.setHours(0, 0, 0, 0);
 
   return {
+    did,
     fileName: file.name,
     fileSize: file.size,
     fileLastModified: file.lastModified,

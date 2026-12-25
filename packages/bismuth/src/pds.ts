@@ -85,6 +85,7 @@ export async function listRecords(
   pdsEndpoint: string,
   did: string,
   collection: string,
+  signal?: AbortSignal,
 ): Promise<ListRecordsResponse['records']> {
   const all: ListRecordsResponse['records'] = []
   let cursor: string | undefined
@@ -98,7 +99,7 @@ export async function listRecords(
     if (cursor) params.set('cursor', cursor)
 
     const url = `${pdsEndpoint}/xrpc/com.atproto.repo.listRecords?${params}`
-    const res = await fetch(url)
+    const res = await fetch(url, { signal })
     if (!res.ok) {
       throw new Error(
         `Failed to list ${collection}: ${res.status} ${res.statusText}`,

@@ -27,14 +27,12 @@ import {
 import { RateLimiter } from "@ewanc26/croft-click-core";
 import {
   publishPhoto,
-  publishPhotos,
+  publishGrainPost,
   createGallery,
   createGalleryItem,
-  createGalleryItems,
   getExistingGalleries,
   getExistingPhotos,
   type PhotoInput,
-  type GalleryItemInput,
 } from "./publisher.js";
 import {
   galleryTitleForPost,
@@ -68,6 +66,7 @@ import {
   updateBrowserForNewDay,
   getBrowserRemainingPosts,
   formatBrowserImportStateSummary,
+  stateBelongsTo,
 } from "./browser-import-state.js";
 
 // Re-export browser import state functions and types
@@ -81,6 +80,7 @@ export {
   updateBrowserForNewDay,
   getBrowserRemainingPosts,
   formatBrowserImportStateSummary,
+  stateBelongsTo,
   type BrowserImportState,
 };
 
@@ -415,73 +415,6 @@ export async function publishPhotoFromBlob(
 }
 
 /**
- * A photo waiting to be flushed into the Grain batch, together with the post
- * (and therefore gallery) it belongs to.
- */
-interface QueuedGrainPhoto {
-  input: PhotoInput;
-  timestamp: string;
-  galleryUri: string | null;
-}
-
-/**
- * Result from flushing a grain photo batch
- */
-interface FlushGrainBatchResult {
-  /** Per-photo success status in the same order as the batch */
-  successes: boolean[];
-  /** URIs for successful photos (empty string for failures), same order as batch */
-  uris: string[];
-  /** Gallery item inputs derived from successful photos (position set by caller) */
-  galleryItemInputs: GalleryItemInput[];
-}
-
-/**
- * Flush the accumulated Grain photo batch using applyWrites
- *
- * Publishes all pending photos, returning per-item results and
- * gallery items that should be created for successful photos.
- */
-async function flushGrainPhotoBatch(
-  client: Client,
-  queue: QueuedGrainPhoto[],
-  dryRun: boolean,
-): Promise<FlushGrainBatchResult> {
-  if (queue.length === 0) {
-    return { successes: [], uris: [], galleryItemInputs: [] };
-  }
-
-  const results = await publishPhotos(
-    client,
-    queue.map((queued) => queued.input),
-    dryRun,
-  );
-
-  const successes: boolean[] = [];
-  const uris: string[] = [];
-  const galleryItemInputs: GalleryItemInput[] = [];
-
-  for (let i = 0; i < results.length; i++) {
-    const result = results[i];
-    const queued = queue[i];
-
-    successes.push(result.success);
-    uris.push(result.uri ?? '');
-
-    if (result.success && queued.galleryUri && result.uri) {
-      galleryItemInputs.push({
-        galleryUri: queued.galleryUri,
-        photoUri: result.uri,
-        position: 0, // position assigned by caller
-        createdAt: queued.input.createdAt,
-      });
-    }
-  }
-
-  return { successes, uris, galleryItemInputs };
-}
-
-/**
  * Fetch user's existing galleries
  */
 export async function fetchUserGalleries(client: Client): Promise<GalleryInfo[]> {
@@ -680,6 +613,12 @@ export async function runImport(
       }
     : log;
 
+  // Progress saved for one account says nothing about another.
+  const resumable =
+    existingState && stateBelongsTo(existingState, client.assertDid!)
+      ? existingState
+      : undefined;
+
   const rateLimiter = new RateLimiter();
   client = withRateLimitRetry(client, rateLimiter, {
     ...hooks,
@@ -717,7 +656,7 @@ export async function runImport(
       // A stop during a rate limit wait is not a failed import.
       if (!hooks.isCancelled?.()) throw error;
       logger.warn("Import stopped before anything was imported.");
-      return { success: 0, errors: 0, photosImported: 0, galleryItemsCreated: 0 };
+      return { success: 0, errors: 0, photosImported: 0, galleryItemsCreated: 0, state: resumable };
     }
     logger.info(
       `Found ${existingPhotos.size} existing ${target === "spark" ? "posts" : "photos"}${existingStories.size > 0 ? `, ${existingStories.size} stories` : ""}`,
@@ -731,12 +670,12 @@ export async function runImport(
     const perPostGalleries = target === "grain" && !galleryUri;
 
     if (
-      existingState &&
-      existingState.target === target &&
-      existingState.galleryUri === (galleryUri ?? "")
+      resumable &&
+      resumable.target === target &&
+      resumable.galleryUri === (galleryUri ?? "")
     ) {
-      state = existingState;
-      galleryTitle = existingState.galleryTitle;
+      state = resumable;
+      galleryTitle = resumable.galleryTitle;
 
       // Check if new day - reset daily counter
       if (new Date() >= new Date(state.dailyResetAt)) {
@@ -770,16 +709,19 @@ export async function runImport(
       const gallery = galleries.find((g) => g.uri === galleryUri);
       galleryTitle = gallery?.title || "Unknown Gallery";
 
-      state = createBrowserImportState(
-        file,
-        galleryUri,
-        galleryTitle,
-        validPosts.length,
-        batchSize,
-        target,
-      );
-      saveBrowserImportState(state);
-    } else if (perPostGalleries) {
+      if (!dryRun) {
+        state = createBrowserImportState(
+          file,
+          galleryUri,
+          galleryTitle,
+          validPosts.length,
+          batchSize,
+          target,
+          client.assertDid,
+        );
+        saveBrowserImportState(state);
+      }
+    } else if (perPostGalleries && !dryRun) {
       galleryTitle = "";
       state = createBrowserImportState(
         file,
@@ -788,6 +730,7 @@ export async function runImport(
         validPosts.length,
         batchSize,
         target,
+        client.assertDid,
       );
       saveBrowserImportState(state);
     }
@@ -824,22 +767,8 @@ export async function runImport(
     let batchCount = state?.dailyImported ?? 0;
     let dailyLimitReached = false;
 
-    // Grain batch accumulators (collect photos for batch applyWrites). Each
-    // queued photo carries the gallery it belongs to, so a batch can span
-    // posts without losing the per-post gallery mapping.
-    const grainPhotoQueue: QueuedGrainPhoto[] = [];
-
-    // Gallery item positions are per gallery. A legacy single-gallery import
-    // resumes after the photos already imported; per-post galleries start at 0.
-    const galleryPositions = new Map<string, number>();
-    if (galleryUri) {
-      galleryPositions.set(galleryUri, state?.importedTimestamps.length ?? 0);
-    }
-    const nextGalleryPosition = (uri: string): number => {
-      const position = galleryPositions.get(uri) ?? 0;
-      galleryPositions.set(uri, position + 1);
-      return position;
-    };
+    // A legacy single-gallery import carries on after the photos already there.
+    let galleryPosition = state?.importedTimestamps.length ?? 0;
 
     // Helper for alt text
     const getAltText = (caption?: string): string => {
@@ -852,7 +781,8 @@ export async function runImport(
       timestamp: string,
       status: "imported" | "skipped" | "failed",
     ) => {
-      if (!state) return;
+      // A dry run imports nothing, so it must not mark anything as done.
+      if (!state || dryRun) return;
       // Stopping mid-request is not a failure: leave the item for the resume.
       if (status === "failed" && hooks.isCancelled?.()) return;
 
@@ -910,51 +840,6 @@ export async function runImport(
         continue;
       }
 
-      // Flush any pending Grain batch so batchCount is accurate for the daily limit check
-      if (target === "grain" && grainPhotoQueue.length > 0) {
-        const flushResult = await flushGrainPhotoBatch(
-          client, grainPhotoQueue, dryRun,
-        );
-
-        // Assign gallery item positions per gallery
-        for (let gi = 0; gi < flushResult.galleryItemInputs.length; gi++) {
-          const item = flushResult.galleryItemInputs[gi];
-          item.position = nextGalleryPosition(item.galleryUri);
-        }
-
-        // Batch-create gallery items
-        if (flushResult.galleryItemInputs.length > 0) {
-          const itemResults = await createGalleryItems(
-            client, flushResult.galleryItemInputs, dryRun,
-          );
-          for (let gi = 0; gi < itemResults.length; gi++) {
-            if (itemResults[gi].success) {
-              galleryItemsCreated++;
-            }
-          }
-        }
-
-        // Update counters and per-item progress
-        let importedCount = 0;
-        let failedCount = 0;
-        for (let gi = 0; gi < flushResult.successes.length && gi < grainPhotoQueue.length; gi++) {
-          const ts = grainPhotoQueue[gi].timestamp;
-          if (flushResult.successes[gi]) {
-            importedCount++;
-            trackProgress(ts, "imported");
-          } else {
-            failedCount++;
-            trackProgress(ts, "failed");
-          }
-        }
-        photosImported += importedCount;
-        batchCount += importedCount;
-        errors += failedCount;
-
-        // Clear the batch queue
-        grainPhotoQueue.length = 0;
-      }
-
       // Check batch/daily limit
       if (batchCount >= batchSize) {
         logger.warn(
@@ -981,6 +866,7 @@ export async function runImport(
       // Photos for this post only, so a gallery can be created before they
       // enter the shared applyWrites batch.
       const grainPostPhotos: PhotoInput[] = [];
+      let unreadablePhoto = false;
 
       for (const media of post.media) {
         if (target === "spark") {
@@ -1157,12 +1043,8 @@ export async function runImport(
                 alt: getAltText(post.caption),
               });
 
-              logger.info(
-                `Queued photo from ${post.createdAt.toLocaleDateString()} (queued: ${grainPhotoQueue.length + grainPostPhotos.length})`,
-              );
             } catch (error) {
-              errors++;
-              trackProgress(timestamp, "failed");
+              unreadablePhoto = true;
               logger.error(`Error processing image: ${error}`);
             }
           }
@@ -1171,84 +1053,39 @@ export async function runImport(
 
       // Grain treats a gallery as a post, so each imported post gets its own
       // gallery holding that post's photos. An explicit galleryUri (legacy
-      // single-gallery import) still overrides this.
-      if (target === "grain" && grainPostPhotos.length > 0) {
-        let postGalleryUri = galleryUri;
-        if (!postGalleryUri) {
-          const title = galleryTitleForPost(post.caption, post.createdAt);
-          const description = galleryDescriptionForPost(post.caption);
-          const gallery = await createGallery(
+      // single-gallery import) still overrides this. A post goes in whole or
+      // not at all: part of one would be taken for all of it on a resume.
+      if (target === "grain" && (grainPostPhotos.length > 0 || unreadablePhoto)) {
+        if (unreadablePhoto) {
+          errors += post.media.length;
+          trackProgress(timestamp, "failed");
+          continue;
+        }
+        const title = galleryTitleForPost(post.caption, post.createdAt);
+        try {
+          await publishGrainPost(
             client,
-            title,
-            description,
-            dryRun,
+            grainPostPhotos,
+            galleryUri
+              ? { uri: galleryUri, firstPosition: galleryPosition }
+              : { title, description: galleryDescriptionForPost(post.caption) },
             timestamp,
+            { dryRun, isCancelled: hooks.isCancelled },
           );
-          if (!gallery.success || !gallery.uri) {
-            errors += grainPostPhotos.length;
-            trackProgress(timestamp, "failed");
-            logger.error(`Failed to create gallery: ${gallery.error}`);
-            continue;
-          }
-          postGalleryUri = gallery.uri;
-          logger.info(`Created gallery: ${title}`);
+        } catch (error) {
+          if (hooks.isCancelled?.()) break;
+          errors += grainPostPhotos.length;
+          trackProgress(timestamp, "failed");
+          logger.error(`Failed to publish post: ${error}`);
+          continue;
         }
-
-        for (const input of grainPostPhotos) {
-          grainPhotoQueue.push({
-            input,
-            timestamp,
-            galleryUri: postGalleryUri,
-          });
-        }
+        for (let n = 0; n < grainPostPhotos.length; n++) trackProgress(timestamp, "imported");
+        galleryPosition += grainPostPhotos.length;
+        photosImported += grainPostPhotos.length;
+        galleryItemsCreated += grainPostPhotos.length;
+        batchCount += grainPostPhotos.length;
+        logger.info(`Imported ${grainPostPhotos.length} photo(s): ${title}`);
       }
-    }
-
-    // Flush remaining Grain batch (if any)
-    if (target === "grain" && grainPhotoQueue.length > 0) {
-      const flushResult = await flushGrainPhotoBatch(
-        client, grainPhotoQueue, dryRun,
-      );
-
-      // Assign gallery item positions per gallery
-      for (let gi = 0; gi < flushResult.galleryItemInputs.length; gi++) {
-        const item = flushResult.galleryItemInputs[gi];
-        item.position = nextGalleryPosition(item.galleryUri);
-      }
-
-      // Batch-create gallery items for successful photos
-      let galleryItemSuccessCount = 0;
-      if (flushResult.galleryItemInputs.length > 0) {
-        const itemResults = await createGalleryItems(
-          client, flushResult.galleryItemInputs, dryRun,
-        );
-        for (let gi = 0; gi < itemResults.length; gi++) {
-          if (itemResults[gi].success) {
-            galleryItemSuccessCount++;
-          }
-        }
-      }
-      galleryItemsCreated += galleryItemSuccessCount;
-
-      // Update counters and per-item progress using the per-item results
-      let importedCount = 0;
-      let failedCount = 0;
-      for (let gi = 0; gi < flushResult.successes.length && gi < grainPhotoQueue.length; gi++) {
-        const ts = grainPhotoQueue[gi].timestamp;
-        if (flushResult.successes[gi]) {
-          importedCount++;
-          trackProgress(ts, "imported");
-        } else {
-          failedCount++;
-          trackProgress(ts, "failed");
-        }
-      }
-      photosImported += importedCount;
-      batchCount += importedCount;
-      errors += failedCount;
-
-      // Clear the batch queue
-      grainPhotoQueue.length = 0;
     }
 
     // Final state save
