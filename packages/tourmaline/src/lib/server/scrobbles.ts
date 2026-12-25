@@ -249,7 +249,7 @@ async function fetchPage(
     const unit = retryBaseMs * 2 ** attempt;
     // The server's own figure wins, with our backoff as a floor.
     const wait = asked
-      ? Math.max(asked, retryBaseMs)
+      ? Math.max(asked, unit)
       : unit * (reason === "limit" ? 5 : 1);
     if (attempt >= maxRetries || wait > MAX_RETRY_WAIT_MS) throw failure;
     onRetry?.(wait, reason);
