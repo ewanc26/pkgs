@@ -258,3 +258,11 @@ test('orphan photos are added after the gallery items already there', async () =
   await organizeOrphanPhotos(client as unknown as Client, 'at://g', ['at://p/1', 'at://p/2']);
   assert.deepEqual(positions, [4, 5]);
 });
+
+test('a Spark import with a chosen gallery also spares Grain progress', async () => {
+  const { client } = account('did:plc:a', { failUpload: 1 });
+  const file = await exportOf(['1.jpg']);
+  await run(client, file);
+  await runImport(client, file, false, 'at://did:plc:a/social.grain.gallery/g', 800, undefined, undefined, () => {}, undefined, undefined, 'spark');
+  assert.equal(savedFor({}).target, 'grain');
+});

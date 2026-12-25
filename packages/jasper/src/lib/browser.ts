@@ -530,7 +530,14 @@ export async function organizeOrphanPhotos(
 
   let success = 0;
   let errors = 0;
-  const firstPosition = await nextGalleryPosition(client, galleryUri);
+  let firstPosition: number;
+  try {
+    firstPosition = await nextGalleryPosition(client, galleryUri);
+  } catch (error) {
+    // A stop during a rate limit wait is not a failure.
+    if (hooks.isCancelled?.()) return { success, errors };
+    throw error;
+  }
 
   for (let i = 0; i < orphanUris.length; i++) {
     if (hooks.isCancelled?.()) break;
@@ -740,7 +747,7 @@ export async function runImport(
       const gallery = galleries.find((g) => g.uri === galleryUri);
       galleryTitle = gallery?.title || "Unknown Gallery";
 
-      if (!dryRun) {
+      if (!dryRun && !(target === "spark" && hasUnfinishedGrainState())) {
         state = createBrowserImportState(
           file,
           galleryUri,

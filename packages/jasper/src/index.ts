@@ -135,6 +135,7 @@ async function runImport(options: {
       throw new Error("No saved import for this export. Start one without --resume first.");
     }
     // Posts done on one target have not been imported to the other.
+    importState.target ??= "grain"; // Older saves did not record one.
     if (importState.target !== options.target) {
       throw new Error(`This saved import was to ${importState.target}. Resume it with --target ${importState.target}.`);
     }
@@ -157,6 +158,7 @@ async function runImport(options: {
   } else {
     // Check for existing state (offer to resume)
     const existingState = await loadImportState(absolutePath);
+    if (existingState) existingState.target ??= "grain";
     if (existingState && !options.yes && !isNonInteractive()) {
       log.info("Found previous import session:");
       log.raw(formatImportStateSummary(existingState));
@@ -164,7 +166,7 @@ async function runImport(options: {
       const resumeChoice =
         existingState.target === options.target && (await confirm("Resume this import?", true));
       if (existingState.target !== options.target) {
-        log.warn(`That import was to ${existingState.target}, so this one starts afresh.`);
+        log.warn(`That import was to ${existingState.target}, so this one starts afresh and replaces that saved progress.`);
       }
       if (resumeChoice) {
         importState = existingState;
