@@ -185,6 +185,13 @@ test('a save made before runs were kept apart survives another import', async ()
   assert.equal(loadBrowserImportStateFor('grain', 'did:plc:a')!.importedTimestamps.length, 1);
 });
 
+test('an old save that names no account can be cleared', () => {
+  const save = { target: 'grain', galleryUri: '', createdAt: new Date().toISOString() };
+  stored.set('jasper_import_state', JSON.stringify(save));
+  clearBrowserImportState({ target: 'grain', did: 'did:plc:a' });
+  assert.equal(stored.get('jasper_import_state'), undefined);
+});
+
 test('a story saved under its plain time is not counted twice', async () => {
   const { client } = account('did:plc:a');
   const file = await sparkExport([], [['s.jpg']]);
