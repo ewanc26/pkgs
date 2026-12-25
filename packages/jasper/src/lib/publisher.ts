@@ -240,8 +240,10 @@ export async function getExistingPhotos(client: Client): Promise<Set<string>> {
       cursor = result.cursor;
     } while (cursor);
   } catch (error) {
-    log.warn(
-      "Could not fetch existing photos (continuing without deduplication)",
+    // Carrying on would publish everything already there a second time.
+    throw new Error(
+      `Could not check the photos already on this account, so nothing was imported: ${error instanceof Error ? error.message : String(error)}`,
+      { cause: error },
     );
   }
 

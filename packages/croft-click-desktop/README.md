@@ -65,6 +65,7 @@ The webview runs the browser-compatible TypeScript tools straight from `@ewanc26
 
 - A preview only. Choose one Instagram export ZIP (JSON format) and it counts posts, stories, photos, videos, posts left out for missing media and the date range.
 - It does not sign in, upload or write anything, and it does not unpack the photos or videos.
+- Optionally, enter a handle to see how many of those posts are already on Grain or Spark, matched by date and time from the account's public records.
 - The parsing is `previewExport` from `@ewanc26/jasper/browser`. Importing stays on the web and in the command-line tool.
 
 ### Tourmaline
@@ -126,7 +127,7 @@ The app and footer say: "Everything runs locally on this computer. No analytics,
 - Bismuth, Geode and a first Tourmaline: done, see [Bismuth](#bismuth), [Geode](#geode) and [Tourmaline](#tourmaline).
 - Still to add behind the same shell:
   - Opal: its record keys are undecided ([#236](https://github.com/ewanc26/pkgs/issues/236)).
-  - Jasper importing: the browser library can publish, but resume and account writes still need wiring and sandbox testing.
+  - Jasper importing: the browser library can publish, but its resume state is not tied to an account and a stop between a gallery and its photos can leave the gallery empty. Those need fixing before the app writes, then sandbox testing.
   - rock-tumbl: its archive reader works on file system paths, which a webview does not have.
 - For any tool that only has a CLI entry point, extract a minimal programmatic API in that package without changing CLI behaviour, with tests.
 - Shared tool flows: file/folder pickers and drag/drop for tools that accept uploads, progress and clean-batch stop, resume where the CLI supports it, readable logs. Decide per-tool scope with the maintainer before building.

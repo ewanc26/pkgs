@@ -5,6 +5,8 @@
 	import { buildDiagnostics, type UiError } from '../diagnostics/report';
 	import { describeToolError } from '../diagnostics/tool-error';
 	import { previewInstagramExport, type ExportPreview } from '../jasper/preview';
+	import { compareWithAccount, type AccountComparison, type Target } from '../jasper/account';
+	import { resolveAccount } from '../oauth/client';
 	import ErrorPanel from './ErrorPanel.svelte';
 
 	let {
@@ -22,6 +24,11 @@
 	let error = $state.raw<{ error: UiError; diagnostics: string } | null>(null);
 	let preview = $state.raw<ExportPreview | null>(null);
 	let fileName = $state('');
+	let handle = $state('');
+	let target = $state<Target>('grain');
+	let comparison = $state.raw<(AccountComparison & { handle: string; target: Target }) | null>(
+		null
+	);
 
 	onDestroy(() => onbusychange(false));
 
@@ -35,23 +42,51 @@
 		onbusychange(true);
 		error = null;
 		preview = null;
+		comparison = null;
 		fileName = file.name;
 		status = 'Reading the export...';
 		try {
 			preview = await previewInstagramExport(file);
 			status = 'Done. Nothing was sent anywhere.';
 		} catch (cause) {
-			status = '';
-			error = {
-				error: describeToolError(cause, 'Jasper'),
-				diagnostics: buildDiagnostics({
-					appVersion: appInfo.version,
-					platform: [appInfo.os, appInfo.arch].filter(Boolean).join(' ') || 'unknown',
-					tool: 'jasper',
-					step: 'read export',
-					error: cause
-				})
-			};
+			fail(cause, 'read export');
+		} finally {
+			busy = false;
+			onbusychange(false);
+		}
+	}
+
+	function fail(cause: unknown, step: string): void {
+		status = '';
+		error = {
+			error: describeToolError(cause, 'Jasper'),
+			diagnostics: buildDiagnostics({
+				appVersion: appInfo.version,
+				platform: [appInfo.os, appInfo.arch].filter(Boolean).join(' ') || 'unknown',
+				tool: 'jasper',
+				step,
+				error: cause
+			})
+		};
+	}
+
+	async function check(event: SubmitEvent): Promise<void> {
+		event.preventDefault();
+		const input = handle.trim().replace(/^@/, '');
+		const checked = target;
+		if (!input || busy || !preview) return;
+		busy = true;
+		onbusychange(true);
+		error = null;
+		comparison = null;
+		status = 'Reading what the account already holds...';
+		try {
+			const account = await resolveAccount(input);
+			const result = await compareWithAccount(preview.items, account.pds, account.did, checked);
+			comparison = { ...result, handle: account.handle, target: checked };
+			status = 'Done. Nothing was written to the account.';
+		} catch (cause) {
+			fail(cause, 'check account');
 		} finally {
 			busy = false;
 			onbusychange(false);
@@ -114,6 +149,46 @@
 				<dd>{preview.range.first} to {preview.range.last}</dd>
 			{/if}
 		</dl>
+
+		<h2>Compare with an account</h2>
+		<p class="intro">
+			Optional, with no sign-in: it reads the account's public records and writes nothing. A post
+			counts as already there when a record has the same date and time, as when importing.
+		</p>
+		<form onsubmit={check}>
+			<label for="jasper-handle">Handle or DID</label>
+			<input
+				id="jasper-handle"
+				type="text"
+				bind:value={handle}
+				placeholder="you.bsky.social"
+				autocapitalize="none"
+				spellcheck="false"
+				disabled={busy}
+			/>
+			<label for="jasper-target">Where you would import to</label>
+			<select id="jasper-target" bind:value={target} disabled={busy}>
+				<option value="grain">Grain (photos)</option>
+				<option value="spark">Spark (photos, videos and stories)</option>
+			</select>
+			<button type="submit" disabled={busy || !handle.trim()}>Compare</button>
+		</form>
+
+		{#if comparison}
+			<h3>{comparison.handle} on {comparison.target === 'grain' ? 'Grain' : 'Spark'}</h3>
+			<dl>
+				<dt>Already there</dt>
+				<dd>{number(comparison.present)}</dd>
+				<dt>Not there yet</dt>
+				<dd>{number(comparison.absent)}</dd>
+				{#if comparison.target === 'grain'}
+					<dt>Stories and videos, which Grain does not take</dt>
+					<dd>{number(comparison.unsupported)}</dd>
+				{/if}
+				<dt>No date, so not matched</dt>
+				<dd>{number(comparison.undated)}</dd>
+			</dl>
+		{/if}
 	{/if}
 </div>
 

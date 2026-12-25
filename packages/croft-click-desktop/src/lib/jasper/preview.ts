@@ -5,7 +5,16 @@
 
 import { previewExport } from '@ewanc26/jasper/browser';
 
+/** One post or story, with what an import would need to know about it. */
+export interface ExportItem {
+	/** The time an import would give the record, or null if the export has none. */
+	createdAt: string | null;
+	isStory: boolean;
+	hasVideo: boolean;
+}
+
 export interface ExportPreview {
+	items: ExportItem[];
 	posts: number;
 	stories: number;
 	photos: number;
@@ -29,12 +38,19 @@ export async function previewInstagramExport(file: File): Promise<ExportPreview>
 	const { posts: all, unreadable } = await previewExport(file);
 	const found = all.filter((post) => !post.skipped);
 	const media = found.flatMap((post) => post.media);
+	// The parser gives an undated post the present time.
+	const dated = (date: Date) => date.getTime() < started;
 	const times = found
-		.map((post) => post.createdAt.getTime())
-		// The parser gives an undated post the present time.
-		.filter((time) => time < started)
+		.map((post) => post.createdAt)
+		.filter(dated)
+		.map((date) => date.getTime())
 		.sort((a, b) => a - b);
 	return {
+		items: found.map((post) => ({
+			createdAt: dated(post.createdAt) ? post.createdAt.toISOString() : null,
+			isStory: post.isStory === true,
+			hasVideo: post.media.some((item) => item.type === 'video')
+		})),
 		posts: found.filter((post) => !post.isStory).length,
 		stories: found.filter((post) => post.isStory).length,
 		photos: media.filter((item) => item.type === 'image').length,
