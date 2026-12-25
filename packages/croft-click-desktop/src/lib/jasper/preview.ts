@@ -24,7 +24,8 @@ function localDay(date: Date): string {
 }
 
 export async function previewInstagramExport(file: File): Promise<ExportPreview> {
-	const started = Date.now();
+	// Less a second, as the parser may round its stand-in time down.
+	const started = Date.now() - 1000;
 	const { posts: all, unreadable } = await previewExport(file);
 	const found = all.filter((post) => !post.skipped);
 	const media = found.flatMap((post) => post.media);
