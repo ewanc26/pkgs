@@ -6,5 +6,5 @@ Start with the [root contributing guide](../../CONTRIBUTING.md) for the workflow
 
 ## Notes for this package
 
-- This one uses npm (`package-lock.json`), not pnpm — install dependencies with `npm install` rather than from the pnpm workspace.
+- Install dependencies with `pnpm install` from the repository root, like the other packages. npm cannot resolve the `workspace:` dependencies.
 - See [SETUP.md](SETUP.md) and [USAGE.md](USAGE.md); if behaviour changes, update both alongside the code.
