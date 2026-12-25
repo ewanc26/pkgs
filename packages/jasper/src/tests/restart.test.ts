@@ -3,12 +3,18 @@ import assert from 'node:assert/strict'
 import { restartArgv, selfCommand } from '../lib/restart.js'
 
 describe('jasper restart command', () => {
-  it('reruns the same flags with --yes, once', () => {
-    const argv = ['--input', 'export.zip', '--target', 'bluesky', '--yes']
+  it('carries on the saved import, with --yes and --resume once each', () => {
+    const argv = ['--input', 'export.zip', '--resume', '--target', 'spark', '--yes']
     assert.deepEqual(
       restartArgv(argv, ['/usr/local/bin/jasper']),
-      ['/usr/local/bin/jasper', '--input', 'export.zip', '--target', 'bluesky', '--yes'],
+      ['/usr/local/bin/jasper', '--input', 'export.zip', '--target', 'spark', '--resume', '--yes'],
     )
+  })
+
+  it('brings back only what is left of a limit', () => {
+    for (const argv of [['-i', 'e.zip', '--limit', '50'], ['-i', 'e.zip', '--limit=50']]) {
+      assert.deepEqual(restartArgv(argv, ['jasper'], 20), ['jasper', '-i', 'e.zip', '--limit', '20', '--resume', '--yes'])
+    }
   })
 
   it('runs the script directly when it can be executed', () => {

@@ -66,7 +66,7 @@ import {
   formatImportStateSummary,
   hashExportContents,
 } from "./lib/import-state.js";
-import { dailyLimitHit, selectPosts } from "./lib/select-posts.js";
+import { selectPosts } from "./lib/select-posts.js";
 import path from "path";
 import fs from "fs";
 import { com } from '@bsky/sdk/lexicons'
@@ -197,11 +197,14 @@ async function runImport(options: {
   log.success(`Found ${found} posts`);
   log.blank();
 
-  posts = selectPosts(posts, importState, options);
+  posts = selectPosts(posts, importState, { reverse: options.reverse });
   if (importState) {
+    // Older runs with --limit saved the limited count.
+    importState.totalPosts = found;
     log.info(`${posts.length} posts remaining to import`);
     log.blank();
   }
+  if (options.limit) posts = posts.slice(0, options.limit);
 
   // Check daily limit
   if (importState && isDailyLimitReached(importState, dailyLimit)) {
@@ -323,11 +326,6 @@ async function runImport(options: {
   );
   log.blank();
 
-  // If the terminal restarts mid-import, this brings the same import back.
-  if (!options.dryRun) {
-    reportResume(restartArgv(process.argv.slice(2), selfCommand(process.argv[1], process.execPath)));
-  }
-
   const progress = reportProgress("Importing", cancellation.isCancelled);
 
   // Create import state if new
@@ -345,6 +343,13 @@ async function runImport(options: {
     importState.did = agent.assertDid;
     await saveImportState(importState);
   }
+
+  // If the terminal restarts mid-import, this brings the same import back.
+  const restartWith = (limitLeft?: number) => {
+    if (options.dryRun) return;
+    reportResume(restartArgv(process.argv.slice(2), selfCommand(process.argv[1], process.execPath), limitLeft));
+  };
+  restartWith(options.limit ? postsToImport : undefined);
 
   // Alt text handling
   const getAltText = (post: { caption?: string }): string => {
@@ -390,6 +395,7 @@ async function runImport(options: {
   for (let i = 0; i < postsToImport; i++) {
     if (cancellation.isCancelled()) break;
     progress.update(i, postsToImport);
+    if (options.limit) restartWith(postsToImport - i);
     const post = posts[i];
     const timestamp = post.createdAt.toISOString();
 
@@ -714,7 +720,7 @@ async function runImport(options: {
     if (remaining > 0) {
       log.blank();
       log.info(`Remaining: ${remaining} posts`);
-      const when = dailyLimitHit(importState, dailyLimit) ? " tomorrow" : "";
+      const when = isDailyLimitReached(importState, dailyLimit) ? " tomorrow" : "";
       log.info(`Run \`jasper --resume\`${when} to continue.`);
     }
   }
@@ -815,7 +821,7 @@ async function main({ values }: { values: CliValues }): Promise<void> {
         );
       }
     }
-    return runImport({ ...common, input: state.exportPath, target: state.target ?? common.target, resume: true, dryRun: false, yes: false });
+    return runImport({ ...common, input: state.exportPath, target: state.target ?? common.target, resume: true });
   }
 
   if (input) return runImport({ ...common, input, resume: values.resume === true });

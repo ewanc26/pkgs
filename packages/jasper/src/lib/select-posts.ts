@@ -22,7 +22,3 @@ export function selectPosts(
     .sort((a, b) => rank(a) - rank(b));
   return limit && limit > 0 ? remaining.slice(0, limit) : remaining;
 }
-
-export function dailyLimitHit(state: Pick<ImportState, "dailyImported">, dailyLimit: number): boolean {
-  return state.dailyImported >= dailyLimit;
-}

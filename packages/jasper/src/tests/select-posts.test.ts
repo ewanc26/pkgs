@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { dailyLimitHit, selectPosts } from '../lib/select-posts.js';
+import { selectPosts } from '../lib/select-posts.js';
 import type { ParsedPost } from '../core/types.js';
 
 const post = (minute: number): ParsedPost => {
@@ -27,9 +27,4 @@ test('a limit counts posts still to do', () => {
 test('failed posts are tried again, after the untried ones', () => {
   assert.deepEqual(times(selectPosts(posts, state([], [1]), {})), [2, 3, 1]);
   assert.deepEqual(times(selectPosts(posts, state([], [1]), { limit: 2 })), [2, 3]);
-});
-
-test('"tomorrow" is only for a daily limit that was reached', () => {
-  assert.equal(dailyLimitHit({ dailyImported: 2 }, 100), false);
-  assert.equal(dailyLimitHit({ dailyImported: 100 }, 100), true);
 });
