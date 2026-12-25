@@ -122,7 +122,8 @@ export function clearBrowserImportState(only?: { target?: Target; did?: string }
     delete states[keyOf(only)];
     localStorage.setItem(STATES_KEY, JSON.stringify(states));
     const last = loadBrowserImportState();
-    if (last && keyOf({ ...last, did: accountOf(last) }) === keyOf(only)) {
+    // An old save that names no account goes with whoever clears its target.
+    if (last && keyOf({ ...last, did: accountOf(last) ?? only.did }) === keyOf(only)) {
       localStorage.removeItem(STORAGE_KEY);
     }
   } catch (error) {
