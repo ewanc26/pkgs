@@ -349,7 +349,7 @@ async function runImport(options: {
     if (options.dryRun) return;
     reportResume(restartArgv(process.argv.slice(2), selfCommand(process.argv[1], process.execPath), limitLeft));
   };
-  restartWith(options.limit ? postsToImport : undefined);
+  restartWith(options.limit ? posts.length : undefined);
 
   // Alt text handling
   const getAltText = (post: { caption?: string }): string => {
@@ -395,7 +395,7 @@ async function runImport(options: {
   for (let i = 0; i < postsToImport; i++) {
     if (cancellation.isCancelled()) break;
     progress.update(i, postsToImport);
-    if (options.limit) restartWith(postsToImport - i);
+    if (options.limit) restartWith(posts.length - i);
     const post = posts[i];
     const timestamp = post.createdAt.toISOString();
 
