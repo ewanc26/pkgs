@@ -567,6 +567,7 @@
 									showOrphanStep = true;
 									goTo(4);
 									loadOrphans();
+									loadGalleries();
 								}}
 							>
 								<FolderOpen size={24} />

@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { beforeEach, test } from 'node:test';
 import type { Client } from '@atproto/lex';
 import { BlobWriter, TextReader, ZipWriter, configure } from '@zip.js/zip.js';
-import { runImport } from '../lib/browser.js';
+import { organizeOrphanPhotos, runImport } from '../lib/browser.js';
+import { getBrowserRemainingPosts } from '../lib/browser-import-state.js';
 import type { BrowserImportState } from '../lib/browser-import-state.js';
 
 configure({ useWebWorkers: false });
@@ -85,14 +86,16 @@ const run = (
     state,
     onState,
     hooks,
+    totalLimit,
   }: {
+    totalLimit?: number;
     dryRun?: boolean;
     state?: BrowserImportState;
     onState?: (state: BrowserImportState) => void;
     hooks?: Parameters<typeof runImport>[13];
   } = {},
 ) =>
-  runImport(client, file, dryRun, null, 800, undefined, undefined, () => {}, state, onState, 'grain', false, undefined, hooks);
+  runImport(client, file, dryRun, null, 800, undefined, undefined, () => {}, state, onState, 'grain', false, totalLimit, hooks);
 
 test('a post is one commit: its gallery, photos and items', async () => {
   const { client, commits } = account('did:plc:a');
@@ -192,4 +195,66 @@ test('a Spark import saves its progress', async () => {
     undefined, () => {}, undefined, (state) => (saved = state), 'spark');
   assert.equal(saved?.did, 'did:plc:a');
   assert.equal(saved?.importedTimestamps.length, 1);
+});
+
+const savedFor = (patch: Partial<BrowserImportState>): BrowserImportState => ({
+  ...(JSON.parse(stored.get('jasper_import_state')!) as BrowserImportState),
+  ...patch,
+});
+
+test('failed posts still count as remaining', async () => {
+  const { client } = account('did:plc:a', { failUpload: 1 });
+  const result = await run(client, await exportOf(['1.jpg'], ['2.jpg']));
+  assert.equal(getBrowserRemainingPosts(result.state!), 1);
+});
+
+test('a total limit reaches untried posts before failed ones', async () => {
+  const { client, commits } = account('did:plc:a', { failUpload: 1 });
+  const file = await exportOf(['1.jpg'], ['2.jpg']);
+  const first = await run(client, file, { totalLimit: 1 });
+  assert.equal(first.errors, 1);
+  const next = await run(client, file, { totalLimit: 1, state: first.state });
+  assert.equal(next.photosImported, 1);
+  // The second post, not the one that failed.
+  const photo = commits.at(-1)!.find((write) => write.collection.endsWith('.photo'))!;
+  assert.equal(photo.value.createdAt, new Date(1_735_900_100_000).toISOString());
+  assert.equal(getBrowserRemainingPosts(next.state!), 1);
+});
+
+test('a failure sharing its time with an imported post is tried again', async () => {
+  const { client } = account('did:plc:a');
+  const file = await exportOf(['1.jpg']);
+  await run(client, file);
+  const time = savedFor({}).importedTimestamps[0]!;
+  const again = await run(client, file, { state: savedFor({ failedTimestamps: [time] }) });
+  assert.equal(again.photosImported, 1);
+});
+
+test('a Spark import does not replace unfinished Grain progress', async () => {
+  const { client } = account('did:plc:a', { failUpload: 1 });
+  const file = await exportOf(['1.jpg']);
+  await run(client, file);
+  await runImport(client, file, false, null, 800, undefined, undefined, () => {}, undefined, undefined, 'spark');
+  assert.equal(savedFor({}).target, 'grain');
+});
+
+test('orphan photos are added after the gallery items already there', async () => {
+  const positions: number[] = [];
+  const client = {
+    assertDid: 'did:plc:a',
+    async call(_method: unknown, params: any) {
+      if (params.record) positions.push(params.record.position);
+      if (params.writes) positions.push(...params.writes.map((write: Write) => write.value.position));
+      if (params.writes) return { results: params.writes.map(() => ({ uri: 'at://x', cid: 'cid' })) };
+      if (params.record) return { uri: 'at://x', cid: 'cid' };
+      return {
+        records: [
+          { uri: 'at://i/0', value: { gallery: 'at://g', position: 3 } },
+          { uri: 'at://i/1', value: { gallery: 'at://other', position: 9 } },
+        ],
+      };
+    },
+  };
+  await organizeOrphanPhotos(client as unknown as Client, 'at://g', ['at://p/1', 'at://p/2']);
+  assert.deepEqual(positions, [4, 5]);
 });
