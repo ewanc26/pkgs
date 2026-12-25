@@ -265,7 +265,8 @@
 			}
 
 			if (cancelled) {
-				logs = [...logs, { level: 'warn', message: 'Import stopped. Progress saved.' }];
+				const saved = importResult.state ? ' Progress saved.' : '';
+				logs = [...logs, { level: 'warn', message: `Import stopped.${saved}` }];
 			} else if (importResult.dailyLimitReached) {
 				logs = [...logs, { level: 'warn', message: 'Daily limit reached. Progress saved.' }];
 			} else {

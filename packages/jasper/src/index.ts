@@ -278,14 +278,28 @@ async function runImport(options: {
   log.progress(
     `Checking for existing ${options.target === "spark" ? "Spark posts" : "photos"}...`,
   );
-  const existing =
-    options.target === "spark"
-      ? await getExistingSparkPosts(agent)
-      : await getExistingPhotos(agent);
-  const existingStories =
-    options.target === "spark"
-      ? await getExistingSparkStories(agent)
-      : new Set<string>();
+  let existing = new Set<string>();
+  let existingStories = new Set<string>();
+  try {
+    existing =
+      options.target === "spark"
+        ? await getExistingSparkPosts(agent)
+        : await getExistingPhotos(agent);
+    if (options.target === "spark") {
+      existingStories = await getExistingSparkStories(agent);
+    }
+  } catch (error) {
+    // A stop during a rate limit wait is not a failed import.
+    if (!cancellation.isCancelled()) {
+      cancellation.dispose();
+      throw error;
+    }
+  }
+  if (cancellation.isCancelled()) {
+    cancellation.dispose();
+    log.warn("Stopped before anything was imported.");
+    return;
+  }
   log.success(
     `Found ${existing.size} existing ${options.target === "spark" ? "posts" : "photos"}${existingStories.size > 0 ? `, ${existingStories.size} stories` : ""}`,
   );
