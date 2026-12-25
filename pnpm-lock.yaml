@@ -300,6 +300,9 @@ importers:
       '@ewanc26/geode':
         specifier: workspace:*
         version: link:../geode
+      '@ewanc26/jasper':
+        specifier: workspace:*
+        version: link:../jasper
       '@ewanc26/landing-ui':
         specifier: workspace:*
         version: link:../landing-ui

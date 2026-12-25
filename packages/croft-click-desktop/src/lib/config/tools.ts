@@ -44,11 +44,11 @@ export const TOOLS: ToolDefinition[] = [
 	{
 		id: 'jasper',
 		name: 'Jasper',
-		heading: 'Instagram to Grain and Spark',
-		description: 'Import photos, stories and videos from an Instagram export.',
+		heading: 'Instagram export preview',
+		description: 'See what an Instagram export holds. Importing is not in the app yet.',
 		icon: jasperIcon,
 		accent: '#e65733',
-		included: false
+		included: true
 	},
 	{
 		id: 'bismuth',

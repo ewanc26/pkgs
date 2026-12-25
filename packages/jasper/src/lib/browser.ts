@@ -131,6 +131,46 @@ function getMediaType(filePath: string): "image" | "video" {
 }
 
 /**
+ * What an export holds, without unpacking any photo or video. Posts whose media
+ * is not in this ZIP are marked as skipped, as an import would skip them.
+ */
+export async function previewExport(file: File): Promise<ParsedPost[]> {
+  // No web workers: a strict content security policy refuses them.
+  const options = { useWebWorkers: false };
+  const zipReader = new ZipReader(new BlobReader(file), options);
+  try {
+    const entries = (await zipReader.getEntries()) as FileEntry[];
+    const postsEntry = findPostsJsonInZip(entries);
+    if (!postsEntry) throw new Error("posts_1.json not found in ZIP archive");
+    const posts = parsePostsJson(await postsEntry.getData(new TextWriter(), options));
+    const storiesEntry = findStoriesJsonInZip(entries);
+    if (storiesEntry) {
+      posts.push(
+        ...parsePostsJson(await storiesEntry.getData(new TextWriter(), options), true),
+      );
+    }
+
+    // Every trailing part of every entry name, to match as `findMediaInZip` does.
+    const names = new Set<string>();
+    for (const { filename } of entries) {
+      for (let at = 0; at >= 0; at = filename.indexOf("/", at) + 1 || -1) {
+        names.add(filename.slice(at));
+      }
+    }
+    for (const post of posts) {
+      const missing = post.media.find((media) => !names.has(media.originalUri));
+      if (missing) {
+        post.skipped = true;
+        post.skipReason = `Media file missing: ${missing.originalUri}`;
+      }
+    }
+    return posts;
+  } finally {
+    await zipReader.close();
+  }
+}
+
+/**
  * Parse Instagram export from a File (browser)
  */
 export async function parseExportFromFile(file: File): Promise<ParsedPost[]> {

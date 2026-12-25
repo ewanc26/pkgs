@@ -1,0 +1,42 @@
+/**
+ * The first desktop version of Jasper: say what an Instagram export holds. It
+ * reads the ZIP with Jasper's own parser and sends nothing anywhere.
+ */
+
+import { previewExport } from '@ewanc26/jasper/browser';
+
+export interface ExportPreview {
+	posts: number;
+	stories: number;
+	photos: number;
+	videos: number;
+	/** Posts and stories left out because a photo or video is not in the ZIP. */
+	missing: number;
+	/** Dates of the oldest and newest, in this computer's time zone. */
+	range: { first: string; last: string } | null;
+}
+
+function localDay(date: Date): string {
+	const two = (value: number) => String(value).padStart(2, '0');
+	return `${date.getFullYear()}-${two(date.getMonth() + 1)}-${two(date.getDate())}`;
+}
+
+export async function previewInstagramExport(file: File): Promise<ExportPreview> {
+	const all = await previewExport(file);
+	const found = all.filter((post) => !post.skipped);
+	const media = found.flatMap((post) => post.media);
+	const times = found
+		.map((post) => post.createdAt.getTime())
+		.filter((time) => !Number.isNaN(time))
+		.sort((a, b) => a - b);
+	return {
+		posts: found.filter((post) => !post.isStory).length,
+		stories: found.filter((post) => post.isStory).length,
+		photos: media.filter((item) => item.type === 'image').length,
+		videos: media.filter((item) => item.type === 'video').length,
+		missing: all.length - found.length,
+		range: times.length
+			? { first: localDay(new Date(times[0])), last: localDay(new Date(times[times.length - 1])) }
+			: null
+	};
+}

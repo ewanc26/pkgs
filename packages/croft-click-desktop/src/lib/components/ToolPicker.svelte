@@ -83,7 +83,7 @@
 
 	<p class="phase-note">
 		This is an unsigned, unnotarised preview that does not update itself. Malachite, Geode, Bismuth
-		and Tourmaline are included; the other tools are not wired into the desktop app yet.
+		and Tourmaline are included, and Jasper can preview an export; the rest is not in the app yet.
 	</p>
 </section>
 
