@@ -144,24 +144,32 @@ function decodeFallbackCursor(cursor: string | null): FallbackCursor | null {
   }
 }
 
+export type RetryReason = "limit" | "fault" | "network";
+
 export interface FetchOptions {
   signal?: AbortSignal;
   /** Total time allowed for the CAR export before giving up on it. */
   carTimeoutMs?: number;
   /** Longest wait for the CAR export to start, or between two of its chunks. */
   carIdleMs?: number;
+  /**
+   * How often to retry a record page. None by default: a serverless request
+   * has no time to sit out a rate limit.
+   */
+  maxRetries?: number;
   /** First pause before retrying a page; it doubles each time. */
   retryBaseMs?: number;
-  /** Told how long a pause before a retry will be. */
-  onRetry?: (waitMs: number) => void;
+  /** Longest wait for one record page. */
+  pageTimeoutMs?: number;
+  /** Told of each pause before a retry, then of its end with a wait of 0. */
+  onRetry?: (waitMs: number, reason: RetryReason) => void;
 }
 
-const MAX_RETRIES = 5;
 const RETRY_BASE_MS = 2_000;
 const MAX_RETRY_WAIT_MS = 5 * 60 * 1000;
 
 /** How long the server asked us to wait, or 0 if it did not say. */
-function requestedWait(headers: Headers): number {
+function requestedWait({ status, headers }: Response): number {
   const after = headers.get("retry-after");
   if (after) {
     const seconds = Number(after);
@@ -170,8 +178,11 @@ function requestedWait(headers: Headers): number {
       : seconds * 1000;
     if (wait > 0) return wait;
   }
+  // PDSes send this on every reply, so it only means something on a 429.
   const reset = Number(headers.get("ratelimit-reset"));
-  return reset > 0 ? Math.max(reset * 1000 - Date.now(), 0) : 0;
+  return status === 429 && reset > 0
+    ? Math.max(reset * 1000 - Date.now(), 0)
+    : 0;
 }
 
 function pause(ms: number, signal?: AbortSignal): Promise<void> {
@@ -192,28 +203,52 @@ function pause(ms: number, signal?: AbortSignal): Promise<void> {
 /** Get one page, waiting and trying again after a rate limit or server fault. */
 async function fetchPage(
   url: string,
-  { signal, retryBaseMs = RETRY_BASE_MS, onRetry }: FetchOptions,
+  {
+    signal,
+    maxRetries = 0,
+    retryBaseMs = RETRY_BASE_MS,
+    pageTimeoutMs,
+    onRetry,
+  }: FetchOptions,
 ): Promise<ListRecordsResponse> {
   for (let attempt = 0; ; attempt++) {
+    signal?.throwIfAborted();
+    const request = new AbortController();
+    const stop = () => request.abort(signal?.reason);
+    signal?.addEventListener("abort", stop, { once: true });
+    const timer = pageTimeoutMs
+      ? setTimeout(
+          () => request.abort(new TypeError("The server did not answer.")),
+          pageTimeoutMs,
+        )
+      : undefined;
     let failure: unknown;
+    let reason: RetryReason = "network";
     let asked = 0;
     try {
-      const response = await fetch(url, { signal });
+      const response = await fetch(url, { signal: request.signal });
       if (response.ok) return (await response.json()) as ListRecordsResponse;
       failure = new Error(`listRecords failed: ${response.status}`);
       if (response.status !== 429 && response.status < 500) throw failure;
-      asked = requestedWait(response.headers);
+      reason = response.status === 429 ? "limit" : "fault";
+      asked = requestedWait(response);
     } catch (error) {
       signal?.throwIfAborted();
       // `fetch` reports a dropped connection as a TypeError. Anything else,
       // including a refused request above, is final.
       if (!(error instanceof TypeError)) throw error;
       failure = error;
+    } finally {
+      clearTimeout(timer);
+      signal?.removeEventListener("abort", stop);
     }
-    const wait = Math.max(asked, retryBaseMs * 2 ** attempt);
-    if (attempt >= MAX_RETRIES || wait > MAX_RETRY_WAIT_MS) throw failure;
-    onRetry?.(wait);
+    // A rate limit window is minutes long, so wait longer if not told how long.
+    const backoff = retryBaseMs * 2 ** attempt * (reason === "limit" ? 5 : 1);
+    const wait = Math.max(asked, backoff);
+    if (attempt >= maxRetries || wait > MAX_RETRY_WAIT_MS) throw failure;
+    onRetry?.(wait, reason);
     await pause(wait, signal);
+    onRetry?.(0, reason);
   }
 }
 
