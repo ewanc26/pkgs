@@ -268,6 +268,12 @@ async function runImport(options: {
   const account = await signIn(oauth, spec.name, options.handle);
   let agent = account.client;
 
+  // Made first, so the duplicate check sits out a rate limit like the writes do.
+  const cancellation = trackCancellation();
+  const publisher = new RateLimitedPublisher(agent, options.dryRun, undefined, cancellation.isCancelled);
+  // Spark posts are written straight through the client, so it waits too.
+  agent = publisher.getClient();
+
   // Get existing posts for deduplication
   log.progress(
     `Checking for existing ${options.target === "spark" ? "Spark posts" : "photos"}...`,
@@ -290,12 +296,7 @@ async function runImport(options: {
     reportResume(restartArgv(process.argv.slice(2), selfCommand(process.argv[1], process.execPath)));
   }
 
-  // Create rate-limited publisher
-  const cancellation = trackCancellation();
   const progress = reportProgress("Importing", cancellation.isCancelled);
-  const publisher = new RateLimitedPublisher(agent, options.dryRun, undefined, cancellation.isCancelled);
-  // Spark posts are written straight through the client, so it waits too.
-  agent = publisher.getClient();
 
   // Create import state if new
   if (!importState) {

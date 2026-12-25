@@ -7,6 +7,7 @@
 	import { previewInstagramExport, type ExportPreview } from '../jasper/preview';
 	import { compareWithAccount, type AccountComparison, type Target } from '../jasper/account';
 	import { resolveAccount } from '../oauth/client';
+	import { untilStopped } from '../tourmaline/listening';
 	import ErrorPanel from './ErrorPanel.svelte';
 
 	let {
@@ -30,7 +31,12 @@
 		null
 	);
 
-	onDestroy(() => onbusychange(false));
+	let controller = $state.raw<AbortController | null>(null);
+
+	onDestroy(() => {
+		controller?.abort();
+		onbusychange(false);
+	});
 
 	async function read(event: Event & { currentTarget: HTMLInputElement }): Promise<void> {
 		const input = event.currentTarget;
@@ -80,14 +86,22 @@
 		error = null;
 		comparison = null;
 		status = 'Reading what the account already holds...';
+		const items = preview.items;
+		const current = new AbortController();
+		controller = current;
 		try {
-			const account = await resolveAccount(input);
-			const result = await compareWithAccount(preview.items, account.pds, account.did, checked);
+			const account = await untilStopped(resolveAccount(input), current.signal);
+			const result = await untilStopped(
+				compareWithAccount(items, account.pds, account.did, checked),
+				current.signal
+			);
 			comparison = { ...result, handle: account.handle, target: checked };
 			status = 'Done. Nothing was written to the account.';
 		} catch (cause) {
-			fail(cause, 'check account');
+			if (current.signal.aborted) status = 'Stopped.';
+			else fail(cause, 'check account');
 		} finally {
+			controller = null;
 			busy = false;
 			onbusychange(false);
 		}
@@ -172,6 +186,9 @@
 				<option value="spark">Spark (photos, videos and stories)</option>
 			</select>
 			<button type="submit" disabled={busy || !handle.trim()}>Compare</button>
+			{#if controller}
+				<button type="button" onclick={() => controller?.abort()}>Stop</button>
+			{/if}
 		</form>
 
 		{#if comparison}
