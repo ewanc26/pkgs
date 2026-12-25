@@ -266,3 +266,15 @@ test('a Spark import with a chosen gallery also spares Grain progress', async ()
   await runImport(client, file, false, 'at://did:plc:a/social.grain.gallery/g', 800, undefined, undefined, () => {}, undefined, undefined, 'spark');
   assert.equal(savedFor({}).target, 'grain');
 });
+
+test('a photo over the Grain size limit fails its post instead of being uploaded', async () => {
+  const { client, commits } = account('did:plc:a');
+  const writer = new ZipWriter(new BlobWriter());
+  await writer.add('posts_1.json', new TextReader(JSON.stringify([
+    { creation_timestamp: 1_735_900_000, title: 'big', media: [{ uri: 'big.jpg', creation_timestamp: 1_735_900_000 }] },
+  ])));
+  await writer.add('big.jpg', new TextReader('x'.repeat(1_000_001)));
+  const result = await run(client, new File([await writer.close()], 'export.zip'));
+  assert.equal(commits.length, 0);
+  assert.equal(result.errors, 1);
+});

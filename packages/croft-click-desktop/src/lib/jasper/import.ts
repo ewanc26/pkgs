@@ -1,18 +1,17 @@
-/** Jasper importing in the desktop app: `@ewanc26/jasper` publishes; this adds resume and sign-in loss. */
+/** Jasper importing to Grain in the desktop app: `@ewanc26/jasper` publishes; this adds resume and sign-in loss. */
 
 import type { Client } from '@atproto/lex';
 import {
-	clearBrowserImportState,
 	fileMatchesState,
 	getBrowserRemainingPosts,
 	loadBrowserImportState,
 	runImport,
+	saveBrowserImportState,
 	stateBelongsTo,
 	type BrowserImportState
 } from '@ewanc26/jasper/browser';
 import { isSessionError, type PermitWaitInfo } from '@ewanc26/croft-click-core';
 import { configure } from '@zip.js/zip.js';
-import type { Target } from './account';
 
 // zip.js unpacks in a `blob:` worker by default, which the app's CSP refuses.
 configure({ useWebWorkers: false });
@@ -26,7 +25,7 @@ export interface ImportCallbacks {
 }
 
 export interface ImportOutcome {
-	/** Photos on Grain; posts and stories on Spark. */
+	/** Photos. */
 	imported: number;
 	failed: number;
 	dailyLimitReached: boolean;
@@ -34,30 +33,40 @@ export interface ImportOutcome {
 	sessionError: unknown;
 }
 
-/** Progress this file, account and target can carry on from, if there is any. */
-export function savedProgress(file: File, did: string, target: Target): BrowserImportState | null {
+/** Progress this file and account can carry on from, if there is any. */
+export function savedProgress(file: File, did: string): BrowserImportState | null {
 	const saved = loadBrowserImportState();
 	return saved &&
-		saved.target === target &&
+		saved.target === 'grain' &&
 		fileMatchesState(file, saved) &&
 		stateBelongsTo(saved, did)
 		? saved
 		: null;
 }
 
-/** How many posts a saved run got through, and how many it still has to do. */
+/** How many posts a saved run has dealt with, and how many it still has to do. */
 export function countProgress(saved: BrowserImportState): { done: number; left: number } {
-	return { done: new Set(saved.importedTimestamps).size, left: getBrowserRemainingPosts(saved) };
+	return {
+		done: new Set([...saved.importedTimestamps, ...saved.skippedTimestamps]).size,
+		left: getBrowserRemainingPosts(saved)
+	};
 }
 
-export function forgetProgress(): void {
-	clearBrowserImportState();
+/** Check every post again next time. The day's count is kept, so the limit holds. */
+export function recheckAll(): void {
+	const saved = loadBrowserImportState();
+	if (!saved) return;
+	saveBrowserImportState({
+		...saved,
+		importedTimestamps: [],
+		skippedTimestamps: [],
+		failedTimestamps: []
+	});
 }
 
 export async function importExport(
 	client: Client,
 	file: File,
-	target: Target,
 	callbacks: ImportCallbacks
 ): Promise<ImportOutcome> {
 	let sessionError: unknown = null;
@@ -87,9 +96,9 @@ export async function importExport(
 		undefined,
 		callbacks.onProgress,
 		callbacks.onLog,
-		savedProgress(file, client.assertDid, target) ?? undefined,
+		savedProgress(file, client.assertDid) ?? undefined,
 		undefined,
-		target,
+		'grain',
 		false,
 		undefined,
 		{

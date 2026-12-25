@@ -44,7 +44,7 @@ export const TOOLS: ToolDefinition[] = [
 	{
 		id: 'jasper',
 		name: 'Jasper',
-		heading: 'Instagram to Grain or Spark',
+		heading: 'Instagram to Grain',
 		description: 'See what an Instagram export holds, then import it.',
 		icon: jasperIcon,
 		accent: '#e65733',

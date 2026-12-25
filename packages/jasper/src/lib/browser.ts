@@ -50,7 +50,7 @@ import {
 import type { Client } from '@atproto/lex';
 import { com } from '@bsky/sdk/lexicons';
 import type { Target, SparkAspectRatio } from "../core/types.js";
-import { GRAIN_GALLERY_ITEM_COLLECTION } from "../core/config.js";
+import { config, GRAIN_GALLERY_ITEM_COLLECTION } from "../core/config.js";
 import {
   getImageDimensionsBrowser,
   getVideoDimensionsBrowser,
@@ -898,7 +898,7 @@ export async function runImport(
         logger.warn(
           `Reached daily limit of ${batchSize}. Stopping to avoid rate limits.`,
         );
-        logger.warn("Progress saved. Refresh the page tomorrow to continue.");
+        logger.warn("Progress saved. Carry on tomorrow.");
         dailyLimitReached = true;
 
         // Save final state
@@ -1088,7 +1088,11 @@ export async function runImport(
           }
         } else {
           // Grain: batch-collect photo for applyWrites
-          if (media.type === "image" && media.data) {
+          if (media.type === "image" && media.data && media.data.size > config.MAX_IMAGE_SIZE) {
+            // Nothing here can resize it; the command-line tool does.
+            unreadablePhoto = true;
+            logger.error(`A photo is over Grain's 1 MB limit, so its post was not imported: ${media.originalUri}`);
+          } else if (media.type === "image" && media.data) {
             try {
               const dims = await getImageDimensionsFromBlob(media.data);
 
