@@ -171,8 +171,30 @@ test('Spark and Grain keep their own progress', async () => {
   assert.equal(loadBrowserImportStateFor('grain', 'did:plc:a')!.importedTimestamps.length, 1);
   assert.equal(loadBrowserImportStateFor('spark', 'did:plc:a')!.importedTimestamps.length, 2);
   assert.equal(loadBrowserImportStateFor('spark', 'did:plc:b'), null);
-  clearBrowserImportState();
-  assert.equal(loadBrowserImportStateFor('grain', 'did:plc:a'), null);
+  clearBrowserImportState({ target: 'spark', did: 'did:plc:a' });
+  assert.equal(loadBrowserImportStateFor('spark', 'did:plc:a'), null);
+  assert.equal(loadBrowserImportStateFor('grain', 'did:plc:a')!.importedTimestamps.length, 1);
+});
+
+test('a save made before runs were kept apart survives another import', async () => {
+  const { client } = account('did:plc:a');
+  const file = await sparkExport([['1.jpg'], ['2.jpg']]);
+  await runImport(client, file, false, null, 800, undefined, undefined, () => {}, undefined, undefined, 'grain', false, 1);
+  stored.delete('jasper_import_states');
+  await spark(client, file);
+  assert.equal(loadBrowserImportStateFor('grain', 'did:plc:a')!.importedTimestamps.length, 1);
+});
+
+test('a story saved under its plain time is not counted twice', async () => {
+  const { client } = account('did:plc:a');
+  const file = await sparkExport([], [['s.jpg']]);
+  const first = await spark(client, file);
+  const [time] = first.state!.importedTimestamps;
+  const old = { ...first.state!, importedTimestamps: [time!.replace('story:', '')] };
+  const next = await spark(client, file, { state: old });
+  assert.equal(next.photosImported, 0);
+  assert.equal(getBrowserRemainingPosts(next.state!), 0);
+  assert.equal(next.state!.skippedTimestamps.length, 0);
 });
 
 async function exportOf(...posts: string[][]): Promise<File> {

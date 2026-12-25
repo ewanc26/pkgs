@@ -583,6 +583,22 @@ function progressKey(post: ParsedPost): string {
   return post.isStory ? `story:${time}` : time;
 }
 
+/**
+ * Stories used to be saved under the plain time. Where only a story has that
+ * time, rename the entry, or it would be checked and counted a second time.
+ */
+function renameOldStoryKeys(state: BrowserImportState, posts: ParsedPost[]): void {
+  const times = (story: boolean) =>
+    new Set(posts.filter((p) => Boolean(p.isStory) === story).map((p) => p.createdAt.toISOString()));
+  const feed = times(false);
+  const stories = times(true);
+  const rename = (keys: string[]) =>
+    keys.map((key) => (stories.has(key) && !feed.has(key) ? `story:${key}` : key));
+  state.importedTimestamps = rename(state.importedTimestamps);
+  state.skippedTimestamps = rename(state.skippedTimestamps);
+  state.failedTimestamps = rename(state.failedTimestamps);
+}
+
 /** The position after the last item already in a gallery. */
 async function nextGalleryPosition(client: Client, galleryUri: string): Promise<number> {
   let next = 0;
@@ -652,17 +668,12 @@ export async function runImport(
     : log;
 
   // Progress saved for one account says nothing about another.
-  const fits = (saved: BrowserImportState) =>
-    stateBelongsTo(saved, client.assertDid!) &&
-    (saved.target ?? "grain") === target &&
-    saved.galleryUri === (galleryUri ?? "");
-  const kept = loadBrowserImportStateFor(target, client.assertDid!);
   const resumable =
-    existingState && fits(existingState)
+    existingState &&
+    stateBelongsTo(existingState, client.assertDid!) &&
+    (existingState.target ?? "grain") === target
       ? existingState
-      : kept && fits(kept) && fileMatchesState(file, kept)
-        ? kept
-        : undefined;
+      : undefined;
 
   const rateLimiter = new RateLimiter();
   client = withRateLimitRetry(client, rateLimiter, {
@@ -718,7 +729,7 @@ export async function runImport(
     // selected gallery creates one gallery per Instagram post.
     const perPostGalleries = target === "grain" && !galleryUri;
 
-    if (resumable) {
+    if (resumable && resumable.galleryUri === (galleryUri ?? "")) {
       state = resumable;
       galleryTitle = resumable.galleryTitle;
 
@@ -744,6 +755,8 @@ export async function runImport(
           dailyLimitReached: true,
         };
       }
+
+      renameOldStoryKeys(state, validPosts);
 
       logger.info(
         `Resuming import: ${state.importedTimestamps.length} already imported`,
