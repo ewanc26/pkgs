@@ -9,6 +9,8 @@ on:
       - packages/croft-click-core/**
       - packages/geode/**
       - packages/jasper/**
+      - packages/tui/**
+      - packages/self-update/**
       - packages/tourmaline/src/lib/**
       - packages/tourmaline/package.json
       - packages/landing-ui/**

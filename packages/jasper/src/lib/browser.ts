@@ -133,22 +133,43 @@ function getMediaType(filePath: string): "image" | "video" {
 /**
  * What an export holds, without unpacking any photo or video. Posts whose media
  * is not in this ZIP are marked as skipped, as an import would skip them.
+ * `unreadable` counts entries the parser could make nothing of. Like the import,
+ * this reads one posts file and one stories file.
  */
-export async function previewExport(file: File): Promise<ParsedPost[]> {
+export async function previewExport(
+  file: File,
+): Promise<{ posts: ParsedPost[]; unreadable: number }> {
   // No web workers: a strict content security policy refuses them.
   const options = { useWebWorkers: false };
   const zipReader = new ZipReader(new BlobReader(file), options);
   try {
     const entries = (await zipReader.getEntries()) as FileEntry[];
     const postsEntry = findPostsJsonInZip(entries);
-    if (!postsEntry) throw new Error("posts_1.json not found in ZIP archive");
-    const posts = parsePostsJson(await postsEntry.getData(new TextWriter(), options));
-    const storiesEntry = findStoriesJsonInZip(entries);
-    if (storiesEntry) {
-      posts.push(
-        ...parsePostsJson(await storiesEntry.getData(new TextWriter(), options), true),
+    if (!postsEntry) {
+      throw new Error(
+        "posts_1.json not found in ZIP archive. Ask Instagram for your data in JSON format, not HTML.",
       );
     }
+    const posts: ParsedPost[] = [];
+    let unreadable = 0;
+    const read = async (entry: FileEntry, isStory: boolean) => {
+      const text = await entry.getData(new TextWriter(), options);
+      const name = isStory ? "stories" : "posts_1";
+      let total: number;
+      let parsed: ParsedPost[];
+      try {
+        total = normalizeExportPosts(JSON.parse(fixFacebookEncoding(text))).length;
+        parsed = parsePostsJson(text, isStory);
+      } catch {
+        // The parser's own message can quote the file.
+        throw new Error(`The ${name} file in this export is not valid JSON.`);
+      }
+      posts.push(...parsed);
+      unreadable += total - parsed.length;
+    };
+    await read(postsEntry, false);
+    const storiesEntry = findStoriesJsonInZip(entries);
+    if (storiesEntry) await read(storiesEntry, true);
 
     // Every trailing part of every entry name, to match as `findMediaInZip` does.
     const names = new Set<string>();
@@ -164,7 +185,7 @@ export async function previewExport(file: File): Promise<ParsedPost[]> {
         post.skipReason = `Media file missing: ${missing.originalUri}`;
       }
     }
-    return posts;
+    return { posts, unreadable };
   } finally {
     await zipReader.close();
   }
