@@ -158,6 +158,25 @@ describe('a page that fails', () => {
 		expect(vi.mocked(console.warn)).toHaveBeenCalled();
 	});
 
+	it('still backs off when the server keeps asking for a very short wait', async () => {
+		stubReplies(...[1, 2, 3].map(() => busy(429, { 'retry-after': '0.001' })));
+		const waits: number[] = [];
+		vi.useFakeTimers();
+		const result = readPlays(
+			'https://pds.example',
+			'did:plc:abc',
+			() => {},
+			new AbortController().signal,
+			{
+				onWait: (seconds) => seconds && waits.push(seconds),
+				retryBaseMs: 2000
+			}
+		);
+		await vi.advanceTimersByTimeAsync(20_000);
+		await result;
+		expect(waits).toEqual([2, 4, 8]);
+	});
+
 	it('ignores a rate limit reset sent with a server fault', async () => {
 		const reset = String(Math.ceil(Date.now() / 1000) + 3600);
 		stubReplies(busy(502, { 'ratelimit-reset': reset }));
