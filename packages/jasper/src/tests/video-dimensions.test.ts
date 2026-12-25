@@ -50,3 +50,13 @@ test("keeps the sides of a video turned half way", async () => {
 test("assumes 16:9 when no track has a size", async () => {
   assert.deepEqual(await read(tkhd(0, 0, 0)), { width: 1920, height: 1080 });
 });
+
+test("does not take an unset matrix for a quarter turn", async () => {
+  assert.deepEqual(await read(tkhd(0, 1280, 720, [0, 0, 0, 0])), { width: 1280, height: 720 });
+});
+
+test("ignores bytes in the media that only spell a track header", async () => {
+  const noise = Buffer.alloc(120, 1);
+  noise.write("tkhd", 4);
+  assert.deepEqual(await read(noise, tkhd(0, 720, 1280)), { width: 720, height: 1280 });
+});
