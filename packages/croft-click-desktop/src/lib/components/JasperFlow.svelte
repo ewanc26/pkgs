@@ -8,7 +8,7 @@
 	import { openExternalUrl } from '../files/read';
 	import {
 		countProgress,
-		forgetProgress,
+		recheckAll,
 		importExport,
 		savedProgress,
 		type ImportOutcome
@@ -54,7 +54,7 @@
 	let progress = $state.raw<{ done: number; total: number } | null>(null);
 	let wait = $state.raw<PermitWaitInfo | null>(null);
 	let problems = $state.raw<string[]>([]);
-	let outcome = $state.raw<(ImportOutcome & { stopped: boolean; target: Target }) | null>(null);
+	let outcome = $state.raw<(ImportOutcome & { stopped: boolean }) | null>(null);
 	// Bumped when saved progress changes, as local storage is not reactive.
 	let progressVersion = $state(0);
 
@@ -67,10 +67,13 @@
 
 	const saved = $derived.by(() => {
 		void progressVersion;
-		return file && session ? savedProgress(file, session.did, target) : null;
+		return file && session ? savedProgress(file, session.did) : null;
 	});
 	const counts = $derived(saved ? countProgress(saved) : null);
-	const undated = $derived(preview?.items.filter((item) => item.createdAt === null).length ?? 0);
+	const undated = $derived(
+		preview?.items.filter((item) => item.createdAt === null && !item.isStory && !item.hasVideo)
+			.length ?? 0
+	);
 
 	onDestroy(() => {
 		controller?.abort();
@@ -160,7 +163,6 @@
 	async function startImport(): Promise<void> {
 		const chosen = file;
 		const current = session;
-		const to = target;
 		if (!chosen || !current || busy) return;
 		busy = true;
 		importing = true;
@@ -173,7 +175,7 @@
 		retryRequested = false;
 		status = 'Checking what the account already holds...';
 		try {
-			const result = await importExport(current.client, chosen, to, {
+			const result = await importExport(current.client, chosen, {
 				onLog: (level, message) => {
 					if (level !== 'info') problems = [...problems, message].slice(-50);
 				},
@@ -189,7 +191,7 @@
 					return now;
 				}
 			});
-			outcome = { ...result, stopped: stopRequested, target: to };
+			outcome = { ...result, stopped: stopRequested };
 			comparison = null;
 			status = '';
 			if (result.sessionError) fail(result.sessionError, 'import');
@@ -205,7 +207,7 @@
 	}
 
 	function startOver(): void {
-		forgetProgress();
+		recheckAll();
 		progressVersion++;
 	}
 
@@ -244,7 +246,7 @@
 		<img src={jasperIcon} alt="" width="30" height="30" />
 		<div>
 			<h1>Jasper</h1>
-			<p>Instagram export to Grain or Spark</p>
+			<p>Instagram export to Grain</p>
 		</div>
 	</div>
 
@@ -331,7 +333,7 @@
 			</dl>
 		{/if}
 
-		<h2>Import into your account</h2>
+		<h2>Import into Grain</h2>
 		{#if undated}
 			<p class="intro">
 				{number(undated)} entries in this export have no date. Jasper finds duplicates by date, so importing
@@ -350,11 +352,11 @@
 			/>
 		{:else}
 			<p class="intro">
-				Publishes to {session.handle ?? session.did}, publicly, on {target === 'grain'
-					? 'Grain (one gallery per post; photos only)'
-					: 'Spark'}, chosen above. Posts already there are skipped. At most about 800 are imported
-				a day. It also writes one public croft.click usage record (a count and a time). The app does
-				not delete what it has imported.
+				Publishes to {session.handle ?? session.did}, publicly, on Grain: one gallery per post,
+				photos only. For Spark, use croft.click/jasper or the command-line tool. Posts already there
+				are skipped, and a photo over 1 MB is not imported. At most about 800 photos are imported a
+				day from one file. It also writes one public croft.click usage record (a count and a time).
+				The app does not delete what it has imported.
 			</p>
 			{#if counts?.done}
 				<p class="intro">
@@ -393,7 +395,7 @@
 			<p role="status">
 				{outcome.sessionError ? 'Sign-in lost.' : outcome.stopped ? 'Stopped.' : 'Finished.'}
 				{number(outcome.imported)}
-				{outcome.target === 'grain' ? 'photos' : 'posts and stories'} imported,
+				photos imported,
 				{number(outcome.failed)} failed.
 				{#if outcome.dailyLimitReached}
 					The daily limit is reached; carry on tomorrow.

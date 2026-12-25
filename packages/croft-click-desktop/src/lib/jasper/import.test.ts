@@ -1,7 +1,13 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { Client } from '@atproto/lex';
 import { BlobWriter, TextReader, ZipWriter } from '@zip.js/zip.js';
-import { countProgress, importExport, savedProgress, type ImportCallbacks } from './import';
+import {
+	countProgress,
+	importExport,
+	recheckAll,
+	savedProgress,
+	type ImportCallbacks
+} from './import';
 
 const stored = new Map<string, string>();
 Object.assign(globalThis, {
@@ -67,26 +73,35 @@ const callbacks: ImportCallbacks = {
 };
 
 describe('importExport', () => {
-	it('imports and saves progress for this account, file and target only', async () => {
+	it('imports and saves progress for this account and file only', async () => {
 		const { client } = account();
 		const file = await exportOf(2);
-		const outcome = await importExport(client, file, 'grain', callbacks);
+		const outcome = await importExport(client, file, callbacks);
 		expect(outcome).toMatchObject({ imported: 2, failed: 0, sessionError: null });
-		expect(savedProgress(file, DID, 'grain')?.importedTimestamps).toHaveLength(2);
-		expect(countProgress(savedProgress(file, DID, 'grain')!)).toEqual({ done: 2, left: 0 });
-		expect(savedProgress(file, DID, 'spark')).toBeNull();
-		expect(savedProgress(file, 'did:plc:other', 'grain')).toBeNull();
-		expect(savedProgress(new File(['x'], 'other.zip'), DID, 'grain')).toBeNull();
+		expect(savedProgress(file, DID)?.importedTimestamps).toHaveLength(2);
+		expect(countProgress(savedProgress(file, DID)!)).toEqual({ done: 2, left: 0 });
+		expect(savedProgress(file, 'did:plc:other')).toBeNull();
+		expect(savedProgress(new File(['x'], 'other.zip'), DID)).toBeNull();
+	});
+
+	it("checks every post again when asked, keeping the day's count", async () => {
+		const { client } = account();
+		const file = await exportOf(2);
+		await importExport(client, file, callbacks);
+		recheckAll();
+		const saved = savedProgress(file, DID)!;
+		expect(countProgress(saved)).toEqual({ done: 0, left: 2 });
+		expect(saved.dailyImported).toBe(2);
 	});
 
 	it('ends the run when the sign-in is refused', async () => {
 		// One upload and one commit for the first post, then signed out.
 		const { client, commits } = account({ signedOutAfter: 2 });
 		const file = await exportOf(3);
-		const outcome = await importExport(client, file, 'grain', callbacks);
+		const outcome = await importExport(client, file, callbacks);
 		expect(outcome.sessionError).toBeTruthy();
 		expect(outcome).toMatchObject({ imported: 1, failed: 0 });
 		expect(commits).toHaveLength(1);
-		expect(savedProgress(file, DID, 'grain')?.failedTimestamps).toEqual([]);
+		expect(savedProgress(file, DID)?.failedTimestamps).toEqual([]);
 	});
 });
