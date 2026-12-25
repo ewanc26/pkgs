@@ -86,7 +86,7 @@ export async function recordToMarkdown(value: unknown, opts: RecordOptions = {})
     .join('')
     .replace(/^-{3,}$/gm, '')
     // Nor are list markers with nothing after them.
-    .replace(/^\s*(?:-|\d+\.)(?=\s|$)/gm, '')
+    .replace(/^\s*(?:-|\d+\.) \s*$/gm, '')
     .trim()
   if (converted && readable) {
     parts.push(converted)
