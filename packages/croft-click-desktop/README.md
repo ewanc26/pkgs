@@ -2,7 +2,7 @@
 
 A native desktop wrapper for the croft.click tools, built with Tauri 2 (Rust shell) and Svelte. It is private to this monorepo and is not published to npm.
 
-**Status: preview.** The shell, shared sign-in and the complete Malachite flow (Last.fm CSV and Spotify JSON, with progress, stop and resume) are in place, and Bismuth, Geode and Tourmaline are included on the main branch (not yet in a release). The other tools are listed in the picker as Phase 2 work. Unsigned preview builds are published on GitHub Releases with a signed Tauri updater manifest; OS code signing and notarisation are not enabled yet. See [Signing and release](#signing-and-release).
+**Status: preview.** The shell, shared sign-in and the complete Malachite flow (Last.fm CSV and Spotify JSON, with progress, stop and resume) are in place, and Bismuth, Geode, Tourmaline and a Jasper export preview are included on the main branch (not yet in a release). The other tools are listed in the picker as Phase 2 work. Unsigned preview builds are published on GitHub Releases with a signed Tauri updater manifest; OS code signing and notarisation are not enabled yet. See [Signing and release](#signing-and-release).
 
 ## Why this exists
 
@@ -18,9 +18,10 @@ packages/croft-click-desktop/
 │   ├── App.svelte            shell, session restore, header, privacy footer
 │   └── lib/
 │       ├── assets/           croft.click brand + tool icons copied from packages/croft-click
-│       ├── components/       ToolPicker, SignInPanel, ErrorPanel, MalachiteFlow, BismuthFlow, GeodeFlow, TourmalineFlow
+│       ├── components/       ToolPicker, SignInPanel, ErrorPanel, MalachiteFlow, BismuthFlow, GeodeFlow, JasperFlow, TourmalineFlow
 │       ├── bismuth/          publication listing and conversion, safe file names
 │       ├── geode/            emoji preview and import over the Geode library
+│       ├── jasper/           Instagram export preview over Jasper's parser
 │       ├── tourmaline/       reads and counts Teal plays with Tourmaline's code
 │       ├── config/           OAuth client metadata and tool list
 │       ├── diagnostics/      plain-language errors + redacted support report
@@ -59,6 +60,12 @@ The webview runs the browser-compatible TypeScript tools straight from `@ewanc26
 - Stop ends after the emoji being written. Running it again skips what is there. Replacing an emoji of the same name is off unless ticked.
 - If the server stops accepting the sign-in, the run ends at once rather than failing every remaining emoji.
 - The Rust side reads only ZIP, PNG, APNG, GIF and WebP files, up to 256 MB. There is no drag and drop and no thumbnails.
+
+### Jasper
+
+- A preview only. Choose one Instagram export ZIP (JSON format) and it counts posts, stories, photos, videos, posts left out for missing media and the date range.
+- It does not sign in, upload or write anything, and it does not unpack the photos or videos.
+- The parsing is `previewExport` from `@ewanc26/jasper/browser`. Importing stays on the web and in the command-line tool.
 
 ### Tourmaline
 
@@ -119,7 +126,8 @@ The app and footer say: "Everything runs locally on this computer. No analytics,
 - Bismuth, Geode and a first Tourmaline: done, see [Bismuth](#bismuth), [Geode](#geode) and [Tourmaline](#tourmaline).
 - Still to add behind the same shell:
   - Opal: its record keys are undecided ([#236](https://github.com/ewanc26/pkgs/issues/236)).
-  - Jasper and rock-tumbl: they need more than the library gives a webview (media processing and file access), and sandbox testing.
+  - Jasper importing: the browser library can publish, but resume and account writes still need wiring and sandbox testing.
+  - rock-tumbl: its archive reader works on file system paths, which a webview does not have.
 - For any tool that only has a CLI entry point, extract a minimal programmatic API in that package without changing CLI behaviour, with tests.
 - Shared tool flows: file/folder pickers and drag/drop for tools that accept uploads, progress and clean-batch stop, resume where the CLI supports it, readable logs. Decide per-tool scope with the maintainer before building.
 - Phase 2 extras from #124: tray/background behaviour, hide on close while running, auto-resume, start on login, notifications. Keep these opt-in and accessible; privacy wording stays truthful when background mode is off.
