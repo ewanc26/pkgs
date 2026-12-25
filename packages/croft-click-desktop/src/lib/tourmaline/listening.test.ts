@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { readPlays, summarise } from './listening';
+import { readPlays, summarise, untilStopped } from './listening';
 
 const play = (trackName: string, playedTime?: string) => ({
 	trackName,
@@ -93,5 +93,91 @@ describe('summarise', () => {
 
 	it('has nothing to say about no plays', () => {
 		expect(summarise([])).toBeNull();
+	});
+});
+
+describe('a page that fails', () => {
+	/** No CAR export; `listRecords` answers from `replies`, then with no records. */
+	function stubReplies(...replies: (Response | Error)[]) {
+		vi.spyOn(console, 'warn').mockImplementation(() => {});
+		vi.stubGlobal(
+			'fetch',
+			vi.fn(async (input: string | URL | Request) => {
+				if (!String(input).includes('listRecords')) return new Response('', { status: 500 });
+				const reply = replies.shift() ?? Response.json({ records: [] });
+				if (reply instanceof Error) throw reply;
+				return reply;
+			})
+		);
+	}
+	const read = (signal = new AbortController().signal, onWait?: (seconds: number) => void) =>
+		readPlays('https://pds.example', 'did:plc:abc', () => {}, signal, {
+			onWait,
+			retryBaseMs: 1
+		});
+	const busy = (status: number, headers?: Record<string, string>) =>
+		new Response('', { status, headers });
+
+	it('is tried again after a rate limit, server fault or dropped connection', async () => {
+		stubReplies(busy(429), busy(503), new TypeError('network'));
+		expect(await read()).toEqual([]);
+	});
+
+	it('is given up on after five retries', async () => {
+		stubReplies(...Array.from({ length: 6 }, () => busy(429)));
+		await expect(read()).rejects.toThrow('listRecords failed: 429');
+		expect(vi.mocked(fetch)).toHaveBeenCalledTimes(7);
+	});
+
+	it('is not tried again when the request was refused', async () => {
+		stubReplies(busy(400));
+		await expect(read()).rejects.toThrow('listRecords failed: 400');
+		expect(vi.mocked(fetch)).toHaveBeenCalledTimes(2);
+	});
+
+	it('is not waited for when the server asks for over five minutes', async () => {
+		stubReplies(busy(429, { 'retry-after': '3600' }));
+		await expect(read()).rejects.toThrow('429');
+	});
+
+	it('can be stopped during the wait', async () => {
+		stubReplies(busy(429, { 'retry-after': '200' }));
+		const controller = new AbortController();
+		expect(await read(controller.signal, () => controller.abort())).toBeNull();
+	});
+});
+
+describe('a stalled export', () => {
+	it('falls back to paging once nothing has arrived for 55 seconds', async () => {
+		vi.useFakeTimers();
+		vi.spyOn(console, 'warn').mockImplementation(() => {});
+		vi.stubGlobal(
+			'fetch',
+			vi.fn((input: string | URL | Request, init?: RequestInit) =>
+				String(input).includes('listRecords')
+					? Promise.resolve(Response.json({ records: [] }))
+					: new Promise<Response>((_, reject) =>
+							init?.signal?.addEventListener('abort', () => reject(init.signal?.reason))
+						)
+			)
+		);
+		const result = readPlays(
+			'https://pds.example',
+			'did:plc:abc',
+			() => {},
+			new AbortController().signal
+		);
+		await vi.advanceTimersByTimeAsync(55_000);
+		expect(await result).toEqual([]);
+		vi.useRealTimers();
+	});
+});
+
+describe('untilStopped', () => {
+	it('stops waiting for a lookup that never answers', async () => {
+		const controller = new AbortController();
+		const waiting = untilStopped(new Promise(() => {}), controller.signal);
+		controller.abort();
+		await expect(waiting).rejects.toThrow();
 	});
 });

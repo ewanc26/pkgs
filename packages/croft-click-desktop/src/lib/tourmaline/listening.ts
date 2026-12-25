@@ -11,6 +11,17 @@ import { deduplicateScrobbles } from '../../../../tourmaline/src/lib/analysis/mi
 import type { TealScrobble } from '../../../../tourmaline/src/lib/types';
 
 const CAR_TIMEOUT_MS = 10 * 60 * 1000;
+const CAR_IDLE_MS = 55_000;
+
+/** `task`, but give up waiting on it as soon as the person stops. */
+export function untilStopped<T>(task: Promise<T>, signal: AbortSignal): Promise<T> {
+	return new Promise((resolve, reject) => {
+		const stop = () => reject(signal.reason);
+		if (signal.aborted) stop();
+		else signal.addEventListener('abort', stop, { once: true });
+		task.then(resolve, reject).finally(() => signal.removeEventListener('abort', stop));
+	});
+}
 
 interface Ranked {
 	name: string;
@@ -40,7 +51,8 @@ export async function readPlays(
 	pds: string,
 	did: string,
 	onProgress: (count: number) => void,
-	signal: AbortSignal
+	signal: AbortSignal,
+	{ onWait, retryBaseMs }: { onWait?: (seconds: number) => void; retryBaseMs?: number } = {}
 ): Promise<TealScrobble[] | null> {
 	const plays: TealScrobble[] = [];
 	let cursor: string | null = null;
@@ -49,7 +61,13 @@ export async function readPlays(
 	try {
 		while (!done) {
 			// The web app's 55 second limit suits a serverless function, not this.
-			const options = { signal, carTimeoutMs: CAR_TIMEOUT_MS };
+			const options = {
+				signal,
+				carTimeoutMs: CAR_TIMEOUT_MS,
+				carIdleMs: CAR_IDLE_MS,
+				retryBaseMs,
+				onRetry: (ms: number) => onWait?.(Math.ceil(ms / 1000))
+			};
 			for await (const event of streamScrobbleBatch(pds, did, cursor, options)) {
 				if (event.type === 'scrobbles') {
 					event.scrobbles.forEach((play, index) =>
