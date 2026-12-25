@@ -247,11 +247,10 @@ export function updateForNewDay(state: ImportState): ImportState {
  * Get remaining posts to import
  */
 export function getRemainingPosts(state: ImportState): number {
-  const imported = new Set(state.importedTimestamps);
-  const skipped = new Set(state.skippedTimestamps);
-  const failed = new Set(state.failedTimestamps);
-  const processed = imported.size + skipped.size + failed.size;
-  return state.totalPosts - processed;
+  // Failed posts are tried again, so they still remain.
+  const done = new Set([...state.importedTimestamps, ...state.skippedTimestamps]);
+  for (const failed of state.failedTimestamps) done.delete(failed);
+  return state.totalPosts - done.size;
 }
 
 /**

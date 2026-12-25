@@ -530,6 +530,7 @@ export async function organizeOrphanPhotos(
 
   let success = 0;
   let errors = 0;
+  const firstPosition = await nextGalleryPosition(client, galleryUri);
 
   for (let i = 0; i < orphanUris.length; i++) {
     if (hooks.isCancelled?.()) break;
@@ -545,7 +546,7 @@ export async function organizeOrphanPhotos(
         client,
         galleryUri,
         photoUri,
-        i,
+        firstPosition + i,
         createdAt,
         dryRun,
       );
@@ -563,6 +564,32 @@ export async function organizeOrphanPhotos(
   }
 
   return { success, errors };
+}
+
+/** Progress is kept in one place, so a Spark import must not write over it. */
+function hasUnfinishedGrainState(): boolean {
+  const saved = loadBrowserImportState();
+  return saved?.target === "grain" && getBrowserRemainingPosts(saved) > 0;
+}
+
+/** The position after the last item already in a gallery. */
+async function nextGalleryPosition(client: Client, galleryUri: string): Promise<number> {
+  let next = 0;
+  let cursor: string | undefined;
+  do {
+    const result: any = await client.call(com.atproto.repo.listRecords, {
+      repo: client.assertDid!,
+      collection: GRAIN_GALLERY_ITEM_COLLECTION,
+      limit: 100,
+      cursor,
+    });
+    for (const record of result.records) {
+      const value = record.value as { gallery?: string; position?: number };
+      if (value.gallery === galleryUri) next = Math.max(next, (value.position ?? 0) + 1);
+    }
+    cursor = result.cursor;
+  } while (cursor);
+  return next;
 }
 
 /**
@@ -725,7 +752,10 @@ export async function runImport(
         );
         saveBrowserImportState(state);
       }
-    } else if ((perPostGalleries || target === "spark") && !dryRun) {
+    } else if (
+      (perPostGalleries || (target === "spark" && !hasUnfinishedGrainState())) &&
+      !dryRun
+    ) {
       galleryTitle = "";
       state = createBrowserImportState(
         file,
@@ -742,11 +772,13 @@ export async function runImport(
     // Filter out already processed posts
     let postsToProcess = validPosts;
     if (state) {
+      // Failed posts are tried again: one bad upload should not drop a post.
+      // The failed list wins, as a post and a story can share a time.
       const processedSet = new Set([
         ...state.importedTimestamps,
-        // Failed posts are tried again: one bad upload should not drop a post.
         ...state.skippedTimestamps,
       ]);
+      for (const failed of state.failedTimestamps) processedSet.delete(failed);
       postsToProcess = validPosts.filter(
         (p) => !processedSet.has(p.createdAt.toISOString()),
       );
@@ -757,6 +789,13 @@ export async function runImport(
     if (reverseOrder) {
       postsToProcess = [...postsToProcess].reverse();
       logger.info("Processing in reverse order (newest first)");
+    }
+
+    // Untried posts go first, so ones that keep failing cannot fill a limit.
+    if (state) {
+      const failed = new Set(state.failedTimestamps);
+      const rank = (p: ParsedPost) => Number(failed.has(p.createdAt.toISOString()));
+      postsToProcess = [...postsToProcess].sort((x, y) => rank(x) - rank(y));
     }
 
     // Apply total limit if set

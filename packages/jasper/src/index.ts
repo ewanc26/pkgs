@@ -134,6 +134,10 @@ async function runImport(options: {
     if (!importState) {
       throw new Error("No saved import for this export. Start one without --resume first.");
     }
+    // Posts done on one target have not been imported to the other.
+    if (importState.target !== options.target) {
+      throw new Error(`This saved import was to ${importState.target}. Resume it with --target ${importState.target}.`);
+    }
 
     // Verify export hasn't changed
     log.progress("Verifying export file...");
@@ -157,7 +161,11 @@ async function runImport(options: {
       log.info("Found previous import session:");
       log.raw(formatImportStateSummary(existingState));
       log.blank();
-      const resumeChoice = await confirm("Resume this import?", true);
+      const resumeChoice =
+        existingState.target === options.target && (await confirm("Resume this import?", true));
+      if (existingState.target !== options.target) {
+        log.warn(`That import was to ${existingState.target}, so this one starts afresh.`);
+      }
       if (resumeChoice) {
         importState = existingState;
         // Verify hash
@@ -203,6 +211,8 @@ async function runImport(options: {
       ...importState.importedTimestamps,
       ...importState.skippedTimestamps,
     ]);
+    // The failed list wins, as a post and a story can share a time.
+    for (const failed of importState.failedTimestamps) importedSet.delete(failed);
     posts = posts.filter((p) => !importedSet.has(p.createdAt.toISOString()));
     log.info(`${posts.length} posts remaining to import`);
     log.blank();
@@ -277,6 +287,9 @@ async function runImport(options: {
     );
   }
   if (importState && !importState.did) {
+    if (importState.galleryUri && !importState.galleryUri.startsWith(`at://${agent.assertDid}/`)) {
+      throw new Error("This saved import's gallery belongs to another account. Start a new import without --resume.");
+    }
     log.warn("This saved import does not record its account, so it is taken to be this one.");
     importState.did = agent.assertDid;
   }
@@ -369,6 +382,8 @@ async function runImport(options: {
     if (status === "failed" && cancellation.isCancelled()) return;
 
     const timestamp = post.createdAt.toISOString();
+    // A post tried again leaves the failed list until it fails again.
+    importState.failedTimestamps = importState.failedTimestamps.filter((t) => t !== timestamp);
     if (status === "imported") {
       importState.importedTimestamps.push(timestamp);
       importState.dailyImported++;
@@ -391,8 +406,8 @@ async function runImport(options: {
     const post = posts[i];
     const timestamp = post.createdAt.toISOString();
 
-    // Skip if already exists
-    if (existing.has(timestamp)) {
+    // Skip if already exists. Spark stories are checked separately below.
+    if (!(options.target === "spark" && post.isStory) && existing.has(timestamp)) {
       skipped++;
       await trackProgress(post, "skipped");
       log.debug(`Skipping duplicate: ${timestamp}`);
