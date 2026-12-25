@@ -28,7 +28,8 @@ describe('previewInstagramExport', () => {
 				post(3, 'media/posts/a.jpg', 'media/posts/b.mp4'),
 				post(5, 'media/posts/gone.jpg'),
 				{ media: [{ uri: 'media/posts/a.jpg' }] },
-				{ media: [{ uri: 'media/posts/a.jpg' }, {}] }
+				{ media: [{ uri: 'media/posts/a.jpg' }, {}] },
+				{ title: 'no media' }
 			],
 			'your_instagram_activity/media/stories.json': {
 				ig_stories: [post(1, 'media/stories/c.jpg')]
@@ -43,7 +44,7 @@ describe('previewInstagramExport', () => {
 			photos: 3,
 			videos: 1,
 			missing: 1,
-			unreadable: 1,
+			unreadable: 2,
 			range: { first: '2025-01-01', last: '2025-01-03' }
 		});
 	});

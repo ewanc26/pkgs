@@ -155,15 +155,27 @@ export async function previewExport(
     const read = async (entry: FileEntry, isStory: boolean) => {
       const text = await entry.getData(new TextWriter(), options);
       const name = isStory ? "stories" : "posts_1";
-      let total: number;
-      let parsed: ParsedPost[];
+      let data: unknown;
       try {
-        total = normalizeExportPosts(JSON.parse(fixFacebookEncoding(text))).length;
-        parsed = parsePostsJson(text, isStory);
+        data = JSON.parse(fixFacebookEncoding(text));
       } catch {
         // The parser's own message can quote the file.
         throw new Error(`The ${name} file in this export is not valid JSON.`);
       }
+      // Count the file's own entries: the parser drops some before reading them.
+      const single = data as Record<string, unknown> | null;
+      const list = Array.isArray(data)
+        ? data
+        : single && !single.media && !single.uri
+          ? Object.values(single).find(Array.isArray)
+          : undefined;
+      let parsed: ParsedPost[];
+      try {
+        parsed = parsePostsJson(text, isStory);
+      } catch {
+        throw new Error(`The ${name} file in this export is not laid out as expected.`);
+      }
+      const total = list ? list.length : 1;
       posts.push(...parsed);
       unreadable += total - parsed.length;
     };
