@@ -12,6 +12,7 @@
 		fetchOrphanPhotos,
 		organizeOrphanPhotos,
 		loadBrowserImportState,
+		loadBrowserImportStateFor,
 		stateBelongsTo,
 		clearBrowserImportState,
 		fileMatchesState,
@@ -225,7 +226,8 @@
 
 		// Check if file matches saved state for resume. Legacy sessions have a
 		// single gallery URI; per-post sessions leave it empty.
-		const existingState = savedState && fileMatchesState(file, savedState) ? savedState : undefined;
+		const kept = loadBrowserImportStateFor(target, agent.assertDid!);
+		const existingState = kept && fileMatchesState(file, kept) ? kept : undefined;
 		const resumeGalleryUri = existingState?.galleryUri || null;
 
 		try {
@@ -345,7 +347,9 @@
 	}
 
 	function handleClearSavedState() {
-		clearBrowserImportState();
+		if (savedState) {
+			clearBrowserImportState({ target: savedState.target, did: savedState.did ?? agent?.assertDid });
+		}
 		savedState = null;
 		showResumePrompt = false;
 	}
@@ -402,6 +406,9 @@
 
 				// Progress saved on another account is not this one's to resume.
 				if (savedState && !stateBelongsTo(savedState, agent.assertDid!)) savedState = null;
+				savedState ??=
+					loadBrowserImportStateFor('grain', agent.assertDid!) ??
+					loadBrowserImportStateFor('spark', agent.assertDid!);
 
 				// A legacy saved state is tied to one gallery, so only offer to
 				// resume if that gallery still exists. Per-post sessions have no

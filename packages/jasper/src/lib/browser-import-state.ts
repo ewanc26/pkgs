@@ -54,6 +54,15 @@ function loadStates(): Record<string, BrowserImportState> {
   }
 }
 
+/** The account a save is for. Older saves only show it in their gallery. */
+function accountOf(state: BrowserImportState): string | undefined {
+  return state.did ?? state.galleryUri?.match(/^at:\/\/([^/]+)\//)?.[1];
+}
+
+function keyOf(state: { target?: Target; did?: string }): string {
+  return `${state.target ?? "grain"}:${state.did}`;
+}
+
 /** Saves older than 30 days are forgotten. */
 function isStale(state: BrowserImportState): boolean {
   const thirtyDaysAgo = new Date();
@@ -66,11 +75,14 @@ function isStale(state: BrowserImportState): boolean {
  */
 export function saveBrowserImportState(state: BrowserImportState): void {
   try {
+    const states = loadStates();
+    // A save from before runs were kept apart is only in the old place.
+    const last = loadBrowserImportState();
+    const did = last && accountOf(last);
+    if (last && did) states[keyOf({ ...last, did })] ??= last;
+    if (state.did) states[keyOf(state)] = state;
+    localStorage.setItem(STATES_KEY, JSON.stringify(states));
     localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-    if (state.did) {
-      const states = { ...loadStates(), [`${state.target}:${state.did}`]: state };
-      localStorage.setItem(STATES_KEY, JSON.stringify(states));
-    }
   } catch (error) {
     console.warn("Failed to save import state:", error);
   }
@@ -98,13 +110,21 @@ export function loadBrowserImportState(): BrowserImportState | null {
   }
 }
 
-/**
- * Clear import state from localStorage
- */
-export function clearBrowserImportState(): void {
+/** Forget one target and account's saved run, or every one of them. */
+export function clearBrowserImportState(only?: { target?: Target; did?: string }): void {
   try {
-    localStorage.removeItem(STORAGE_KEY);
-    localStorage.removeItem(STATES_KEY);
+    if (!only) {
+      localStorage.removeItem(STORAGE_KEY);
+      localStorage.removeItem(STATES_KEY);
+      return;
+    }
+    const states = loadStates();
+    delete states[keyOf(only)];
+    localStorage.setItem(STATES_KEY, JSON.stringify(states));
+    const last = loadBrowserImportState();
+    if (last && keyOf({ ...last, did: accountOf(last) }) === keyOf(only)) {
+      localStorage.removeItem(STORAGE_KEY);
+    }
   } catch (error) {
     console.warn("Failed to clear import state:", error);
   }
