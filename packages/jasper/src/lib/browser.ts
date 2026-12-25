@@ -465,14 +465,14 @@ export async function fetchOrphanPhotos(client: Client): Promise<OrphanPhoto[]> 
         cursor,
       });
 
-      for (const record of result.data.records) {
+      for (const record of result.records) {
         const value = record.value as { item?: string };
         if (value.item) {
           galleryItemUris.add(value.item);
         }
       }
 
-      cursor = result.data.cursor;
+      cursor = result.cursor;
     } while (cursor);
 
     // Find photos not in any gallery
@@ -485,7 +485,7 @@ export async function fetchOrphanPhotos(client: Client): Promise<OrphanPhoto[]> 
         cursor,
       });
 
-      for (const record of result.data.records) {
+      for (const record of result.records) {
         if (!galleryItemUris.has(record.uri)) {
           const value = record.value as { createdAt?: string };
           orphans.push({
@@ -495,7 +495,7 @@ export async function fetchOrphanPhotos(client: Client): Promise<OrphanPhoto[]> 
         }
       }
 
-      cursor = result.data.cursor;
+      cursor = result.cursor;
     } while (cursor);
   } catch (error) {
     log.error(`Failed to fetch orphan photos: ${error}`);
@@ -655,7 +655,11 @@ export async function runImport(
     } catch (error) {
       // A stop during a rate limit wait is not a failed import.
       if (!hooks.isCancelled?.()) throw error;
-      logger.warn("Import stopped before anything was imported.");
+      logger.warn(
+        resumable
+          ? "Import stopped. Your earlier progress is safe."
+          : "Import stopped before anything was imported.",
+      );
       return { success: 0, errors: 0, photosImported: 0, galleryItemsCreated: 0, state: resumable };
     }
     logger.info(
@@ -721,7 +725,7 @@ export async function runImport(
         );
         saveBrowserImportState(state);
       }
-    } else if (perPostGalleries && !dryRun) {
+    } else if ((perPostGalleries || target === "spark") && !dryRun) {
       galleryTitle = "";
       state = createBrowserImportState(
         file,
@@ -740,8 +744,8 @@ export async function runImport(
     if (state) {
       const processedSet = new Set([
         ...state.importedTimestamps,
+        // Failed posts are tried again: one bad upload should not drop a post.
         ...state.skippedTimestamps,
-        ...state.failedTimestamps,
       ]);
       postsToProcess = validPosts.filter(
         (p) => !processedSet.has(p.createdAt.toISOString()),
@@ -785,6 +789,9 @@ export async function runImport(
       if (!state || dryRun) return;
       // Stopping mid-request is not a failure: leave the item for the resume.
       if (status === "failed" && hooks.isCancelled?.()) return;
+
+      // A post tried again leaves the failed list until it fails again.
+      state.failedTimestamps = state.failedTimestamps.filter((t) => t !== timestamp);
 
       if (status === "imported") {
         state.importedTimestamps.push(timestamp);
@@ -883,11 +890,14 @@ export async function runImport(
               const videoData = new Uint8Array(
                 await videoMedia.data!.arrayBuffer(),
               );
-              const uploadResult = await uploadSparkVideo(
-                client,
-                videoData,
-                videoMedia.data!.type || "video/mp4",
-              );
+              // A dry run sends nothing to the account, video included.
+              const uploadResult = dryRun
+                ? { success: true, blob: {} as never, error: undefined }
+                : await uploadSparkVideo(
+                    client,
+                    videoData,
+                    videoMedia.data!.type || "video/mp4",
+                  );
 
               if (!uploadResult.success || !uploadResult.blob) {
                 errors++;
