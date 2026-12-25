@@ -702,14 +702,23 @@ export async function runImport(
     logger.info(
       `Checking for existing ${target === "spark" ? "Spark posts" : "photos"}...`,
     );
-    const existingPhotos =
-      target === "spark"
-        ? await getExistingSparkPosts(client)
-        : await getExistingPhotos(client);
-    const existingStories =
-      target === "spark"
-        ? await getExistingSparkStories(client)
-        : new Set<string>();
+    let existingPhotos: Set<string>;
+    let existingStories: Set<string>;
+    try {
+      existingPhotos =
+        target === "spark"
+          ? await getExistingSparkPosts(client)
+          : await getExistingPhotos(client);
+      existingStories =
+        target === "spark"
+          ? await getExistingSparkStories(client)
+          : new Set<string>();
+    } catch (error) {
+      // A stop during a rate limit wait is not a failed import.
+      if (!hooks.isCancelled?.()) throw error;
+      logger.warn("Import stopped before anything was imported.");
+      return { success: 0, errors: 0, photosImported: 0, galleryItemsCreated: 0 };
+    }
     logger.info(
       `Found ${existingPhotos.size} existing ${target === "spark" ? "posts" : "photos"}${existingStories.size > 0 ? `, ${existingStories.size} stories` : ""}`,
     );
