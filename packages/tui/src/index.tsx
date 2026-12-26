@@ -23,6 +23,11 @@ export interface TuiOptions {
   onInterrupt?: () => boolean;
   /** How to end the process. Replaced in tests. */
   exit?: (code: number) => void;
+  /**
+   * Draw on the terminal's alternate screen and put the previous screen back on
+   * closing. Output logged while it is open is not kept. Off by default.
+   */
+  fullScreen?: boolean;
 }
 
 export interface Tui {
@@ -62,8 +67,10 @@ export function createTui(options: TuiOptions = {}): Tui {
     exit(130);
   };
 
-  const app = render(<App store={store} onInterrupt={interrupt} />, {
+  const fullScreen = options.fullScreen ?? false;
+  const app = render(<App store={store} onInterrupt={interrupt} fullScreen={fullScreen} />, {
     exitOnCtrlC: false,
+    alternateScreen: fullScreen,
     // `shouldUseTui` has already decided. Ink's own check counts even an empty
     // `CI` variable, and would then draw nothing until it closed.
     interactive: true,
