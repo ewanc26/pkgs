@@ -1,7 +1,10 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import type { PlayRecord, Config } from '../types.js';
-import { convertSpotifyToPlayRecord as coreConvertSpotify } from '@ewanc26/croft-click-core';
+import {
+  convertSpotifyToPlayRecord as coreConvertSpotify,
+  parseSpotifyJsonContent as coreParseSpotify,
+} from '@ewanc26/croft-click-core';
 import type { SpotifyRecord } from '@ewanc26/croft-click-core';
 import { buildClientAgent } from '../config.js';
 
@@ -18,11 +21,8 @@ export type { SpotifyRecord };
  * Browser-safe — no fs dependency.
  */
 export function parseSpotifyJsonContent(records: SpotifyRecord[]): SpotifyRecord[] {
-  const trackRecords = records.filter(r =>
-    r.master_metadata_track_name &&
-    r.master_metadata_album_artist_name
-  );
-  console.log(`✓ Parsed ${trackRecords.length} track records (filtered ${records.length - trackRecords.length} non-music records)\n`);
+  const trackRecords = coreParseSpotify(records);
+  console.log(`✓ Parsed ${trackRecords.length} track records (filtered ${records.length - trackRecords.length} podcasts, plays under 30 seconds and private-session plays)\n`);
   return trackRecords;
 }
 
