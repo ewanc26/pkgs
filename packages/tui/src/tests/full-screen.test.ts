@@ -1,0 +1,182 @@
+import { after, describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { EventEmitter } from 'node:events';
+import { closeSync, mkdtempSync, openSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { PassThrough } from 'node:stream';
+import { createTui } from '../index.js';
+import { textRows, visibleRange } from '../layout.js';
+
+const ENTER_SCREEN = '\u001b[?1049h';
+const LEAVE_SCREEN = '\u001b[?1049l';
+const tick = () => new Promise((resolve) => setTimeout(resolve, 80));
+
+describe('visibleRange', () => {
+  const ten = Array.from({ length: 10 }, () => 1);
+
+  it('shows everything that fits', () => {
+    assert.deepEqual(visibleRange(ten, 0, 20), [0, 10]);
+  });
+
+  it('keeps the selection inside the window', () => {
+    assert.deepEqual(visibleRange(ten, 0, 3), [0, 3]);
+    assert.deepEqual(visibleRange(ten, 5, 3), [4, 7]);
+    assert.deepEqual(visibleRange(ten, 9, 3), [7, 10]);
+  });
+
+  it('keeps the selection even when there is no room', () => {
+    assert.deepEqual(visibleRange(ten, 4, -2), [4, 5]);
+  });
+
+  it('counts wrapped items', () => {
+    assert.deepEqual(visibleRange([2, 2, 2, 2], 0, 5), [0, 2]);
+  });
+});
+
+describe('textRows', () => {
+  it('counts wrapping and line breaks', () => {
+    assert.equal(textRows('Pick', 10), 1);
+    assert.equal(textRows('a'.repeat(21), 10), 3);
+    assert.equal(textRows('Pick\n\none', 10), 3);
+  });
+});
+
+// Both streams share one file, so the order of screen codes and messages is kept.
+describe('full screen in a real process', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'tui-'));
+  after(() => rmSync(dir, { recursive: true }));
+
+  function run(name: string, body: string, input = '') {
+    const script = join(dir, `${name}.mjs`);
+    const log = join(dir, `${name}.log`);
+    writeFileSync(
+      script,
+      `import { createTui } from ${JSON.stringify(new URL('../index.js', import.meta.url).href)};
+Object.assign(process.stdin, { isTTY: true, setRawMode() { return this; } });
+Object.assign(process.stdout, { isTTY: true, columns: 80, rows: 24 });
+const tui = createTui({ fullScreen: true });
+tui.status('working');
+await new Promise((resolve) => setTimeout(resolve, 100));
+${body}
+`,
+    );
+    const out = openSync(log, 'w');
+    const { status, signal } = spawnSync(process.execPath, [script], { input, stdio: ['pipe', out, out], timeout: 20_000 });
+    closeSync(out);
+    return { status, signal, output: readFileSync(log, 'utf8') };
+  }
+
+  const restored = (output: string) => {
+    assert.ok(output.includes(ENTER_SCREEN), 'entered the alternate screen');
+    assert.ok(output.lastIndexOf(LEAVE_SCREEN) > output.lastIndexOf(ENTER_SCREEN), 'left it');
+  };
+
+  it('restores the screen on closing', () => {
+    const { status, output } = run('close', 'await tui.close();');
+    assert.equal(status, 0);
+    restored(output);
+  });
+
+  it('restores the screen on process.exit', () => {
+    const { status, output } = run('exit', 'process.exit(3);');
+    assert.equal(status, 3);
+    restored(output);
+  });
+
+  it('restores the screen on Ctrl+C', () => {
+    const { status, output } = run('ctrlc', 'setTimeout(() => process.exit(9), 5000);', '\u0003');
+    assert.equal(status, 130);
+    restored(output);
+  });
+
+  it('restores the screen on SIGTERM', { skip: process.platform === 'win32' }, () => {
+    const { signal, output } = run('term', "process.kill(process.pid, 'SIGTERM'); setTimeout(() => {}, 5000);");
+    assert.equal(signal, 'SIGTERM');
+    restored(output);
+  });
+
+  for (const [name, body] of [
+    ['throw', "setTimeout(() => { throw new Error('boom-marker'); }, 0);"],
+    ['reject', "void Promise.reject(new Error('boom-marker'));"],
+  ] as const) {
+    it(`restores the screen before printing an uncaught error (${name})`, () => {
+      const { status, output } = run(name, body);
+      assert.equal(status, 1);
+      restored(output);
+      assert.ok(output.lastIndexOf('boom-marker') > output.lastIndexOf(LEAVE_SCREEN), 'error stays visible');
+    });
+  }
+});
+
+describe('full screen at a fake terminal', () => {
+  function terminal(rows: number) {
+    let written = '';
+    const stdout = Object.assign(new EventEmitter(), {
+      isTTY: true,
+      columns: 60,
+      rows,
+      write(chunk: string, done?: () => void) {
+        written += chunk;
+        done?.();
+        return true;
+      },
+    });
+    const stdin = Object.assign(new PassThrough(), {
+      isTTY: true,
+      setRawMode: () => stdin,
+      ref: () => stdin,
+      unref: () => stdin,
+    });
+    return {
+      stdout: stdout as unknown as NodeJS.WriteStream,
+      stdin: stdin as unknown as NodeJS.ReadStream,
+      resize(next: number) {
+        written = '';
+        stdout.rows = next;
+        stdout.emit('resize');
+      },
+      output: () => written,
+      clear: () => (written = ''),
+    };
+  }
+  const choices = Array.from({ length: 30 }, (_, i) => ({ value: i, label: `Choice-${i + 1}.` }));
+
+  it('windows a long list and follows a resize', async () => {
+    const term = terminal(10);
+    const tui = createTui({ fullScreen: true, stdin: term.stdin, stdout: term.stdout });
+    void tui.select('Pick', choices);
+    await tick();
+    assert.match(term.output(), /more/);
+    assert.doesNotMatch(term.output(), /Choice-30\./);
+    term.resize(50);
+    await tick();
+    assert.match(term.output(), /Choice-30\./);
+    await tui.close();
+  });
+
+  it('never writes a masked value', async () => {
+    const term = terminal(24);
+    const tui = createTui({ fullScreen: true, stdin: term.stdin, stdout: term.stdout });
+    const answer = tui.input('Password', { mask: true });
+    await tick();
+    (term.stdin as unknown as PassThrough).write('hunter2-secret');
+    await tick();
+    (term.stdin as unknown as PassThrough).write('\r');
+    assert.equal(await answer, 'hunter2-secret');
+    await tick();
+    assert.doesNotMatch(term.output(), /hunter2|secret/);
+    assert.match(term.output(), /••••/);
+    await tui.close();
+  });
+
+  it('leaves the inline interface off the alternate screen', async () => {
+    const term = terminal(24);
+    const tui = createTui({ stdin: term.stdin, stdout: term.stdout });
+    tui.status('working');
+    await tick();
+    assert.ok(!term.output().includes(ENTER_SCREEN));
+    await tui.close();
+  });
+});

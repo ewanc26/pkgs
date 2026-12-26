@@ -1,6 +1,7 @@
-import { Box, Text, useInput, usePaste } from 'ink';
+import { Box, Text, useInput, usePaste, useWindowSize } from 'ink';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { formatClock, formatSeconds, progressBar } from './format.js';
+import { textRows, visibleRange } from './layout.js';
 import type { Prompt, State, Store, Wait } from './store.js';
 import { emptyField, erase, insert, move, type Field } from './text-field.js';
 
@@ -22,7 +23,9 @@ function keystrokes(input: string): { text: string; enter: boolean } {
   return newline < 0 ? { text: input, enter: false } : { text: input.slice(0, newline), enter: true };
 }
 
-function Select({ prompt }: { prompt: Extract<Prompt, { kind: 'select' }> }) {
+const SELECT_HELP = '↑↓ or a number to choose · Enter to confirm';
+
+function Select({ prompt, fullScreen }: { prompt: Extract<Prompt, { kind: 'select' }>; fullScreen: boolean }) {
   // A ref as well as state: several keys can land before the next render.
   const index = useRef(prompt.initial);
   const typed = useRef('');
@@ -30,6 +33,24 @@ function Select({ prompt }: { prompt: Extract<Prompt, { kind: 'select' }> }) {
   const count = prompt.options.length;
   const numberOf = (i: number) => prompt.options[i]!.number ?? i + 1;
   const width = Math.max(...prompt.options.map((_, i) => String(numberOf(i)).length));
+
+  // The alternate screen has no scrollback, so a list taller than it shows a window.
+  const { columns, rows } = useWindowSize();
+  const heading = (i: number) => {
+    const { group } = prompt.options[i]!;
+    return group && group !== prompt.options[i - 1]?.group ? group : null;
+  };
+  const [start, end] = fullScreen
+    ? visibleRange(
+        prompt.options.map((option, i) => {
+          const hint = i === shown && option.hint ? option.hint.length + 2 : 0;
+          return Math.ceil((width + 4 + option.label.length + hint) / columns) + (heading(i) ? 2 : 0);
+        }),
+        shown,
+        // Spare lines for the two "more" notes and one Ink needs to redraw in place.
+        rows - textRows(prompt.message, columns) - textRows(SELECT_HELP, columns) - 3,
+      )
+    : [0, count];
 
   const moveTo = (next: number) => {
     index.current = (next + count) % count;
@@ -65,19 +86,22 @@ function Select({ prompt }: { prompt: Extract<Prompt, { kind: 'select' }> }) {
   return (
     <Box flexDirection="column">
       <Text bold>{prompt.message}</Text>
-      {prompt.options.map((option, i) => (
-        <Box key={i} flexDirection="column">
-          {option.group && option.group !== prompt.options[i - 1]?.group ? (
-            <Text dimColor>{`\n  ${option.group.toUpperCase()}`}</Text>
-          ) : null}
-          <Text color={i === shown ? ACCENT : undefined}>
-            {i === shown ? '❯ ' : '  '}
-            {String(numberOf(i)).padStart(width)}. {option.label}
-            {option.hint && i === shown ? <Text dimColor>{`  ${option.hint}`}</Text> : null}
-          </Text>
-        </Box>
-      ))}
-      <Text dimColor>↑↓ or a number to choose · Enter to confirm</Text>
+      {start > 0 ? <Text dimColor>{`  ↑ ${start} more`}</Text> : null}
+      {prompt.options.slice(start, end).map((option, offset) => {
+        const i = start + offset;
+        return (
+          <Box key={i} flexDirection="column">
+            {heading(i) ? <Text dimColor>{`\n  ${heading(i)!.toUpperCase()}`}</Text> : null}
+            <Text color={i === shown ? ACCENT : undefined}>
+              {i === shown ? '❯ ' : '  '}
+              {String(numberOf(i)).padStart(width)}. {option.label}
+              {option.hint && i === shown ? <Text dimColor>{`  ${option.hint}`}</Text> : null}
+            </Text>
+          </Box>
+        );
+      })}
+      {end < count ? <Text dimColor>{`  ↓ ${count - end} more`}</Text> : null}
+      <Text dimColor>{SELECT_HELP}</Text>
     </Box>
   );
 }
@@ -202,7 +226,15 @@ function Status({ text }: { text: string }) {
   );
 }
 
-export function App({ store, onInterrupt }: { store: Store; onInterrupt: () => void }) {
+export function App({
+  store,
+  onInterrupt,
+  fullScreen = false,
+}: {
+  store: Store;
+  onInterrupt: () => void;
+  fullScreen?: boolean;
+}) {
   const state = useSyncExternalStore(store.subscribe, store.get);
 
   // Always listening, so the terminal stays in one mode and Ctrl+C always lands here.
@@ -216,7 +248,7 @@ export function App({ store, onInterrupt }: { store: Store; onInterrupt: () => v
       {progress ? <ProgressView progress={progress} /> : null}
       {status && !prompt && !wait ? <Status text={status} /> : null}
       {wait && !prompt ? <Countdown wait={wait} /> : null}
-      {prompt?.kind === 'select' ? <Select key={prompt.id} prompt={prompt} /> : null}
+      {prompt?.kind === 'select' ? <Select key={prompt.id} prompt={prompt} fullScreen={fullScreen} /> : null}
       {prompt?.kind === 'input' ? <Input key={prompt.id} prompt={prompt} /> : null}
       {prompt?.kind === 'confirm' ? <Confirm key={prompt.id} prompt={prompt} /> : null}
       {stopping ? (
