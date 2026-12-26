@@ -1,0 +1,61 @@
+{
+  "lexicon": 1,
+  "id": "click.croft.oauth.takeCallback",
+  "defs": {
+    "main": {
+      "type": "procedure",
+      "description": "Collect the reply deposited for a state, at most once. Called by the console that made the state.",
+      "input": {
+        "encoding": "application/json",
+        "schema": {
+          "type": "object",
+          "required": ["state"],
+          "properties": {
+            "state": {
+              "type": "string",
+              "minLength": 16,
+              "maxLength": 128
+            }
+          }
+        }
+      },
+      "output": {
+        "encoding": "application/json",
+        "schema": {
+          "type": "object",
+          "required": ["status"],
+          "properties": {
+            "status": {
+              "type": "string",
+              "knownValues": ["pending", "consumed", "complete"]
+            },
+            "iss": {
+              "type": "string",
+              "format": "uri"
+            },
+            "code": {
+              "type": "string"
+            },
+            "error": {
+              "type": "string"
+            },
+            "error_description": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "errors": [
+        {
+          "name": "InvalidRequest"
+        },
+        {
+          "name": "RateLimitExceeded"
+        },
+        {
+          "name": "RelayUnavailable"
+        }
+      ]
+    }
+  }
+}

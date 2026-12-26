@@ -17,7 +17,8 @@ The `@ewanc26/croft-click` package acts as a web directory for AT Protocol impor
 - `src/lib/server/toolkit-usage.ts`: Relay discovery, identity/PDS resolution, bounded pagination, and SSRF checks.
 - `src/lib/data/projects.ts`: Canonical project cards used by the page, stats, and relationship graph.
 - `src/lib/server/billing/`: Draft DID handshake, Stripe webhook verification and entitlement logic for the paid service. Not wired to routes yet; see `docs/billing.md`.
-- `lexicons/`: Source schemas for `click.croft.toolkit.use` and each tool union member.
+- `lexicons/`: Source schemas for `click.croft.toolkit.use`, each tool union member and the `click.croft.oauth.*` procedures.
+- `src/lib/server/oauth/`, `src/lib/oauth/`, `src/routes/oauth/` and `src/routes/xrpc/`: console sign-in relay and callback page; see `docs/oauth-relay.md`.
 - `src/app.html`: Root HTML shell and head links; `src/app.css`: design tokens.
 - `vite.config.ts`: SvelteKit, Tailwind and the Vercel adapter configuration; `src/lib/graph.ts`: relationship graph layout and keyboard navigation.
 
