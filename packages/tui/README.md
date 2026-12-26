@@ -7,6 +7,12 @@ progress with time left, and a countdown for rate-limit waits.
 It does not take over a program. Logging through `console` keeps working and is
 printed above the live area.
 
+For a companion full-screen command, pass `fullScreen: true` to `createTui` or
+`startTui`. It draws on the terminal's alternate screen and restores the previous
+one on closing, on exit, on Ctrl+C and on an uncaught error. Lists too long for
+the terminal scroll and say how many entries are above and below. Anything logged
+while it is open is not kept, so print results after `close()`.
+
 ```ts
 import { shouldUseTui } from '@ewanc26/tui/detect';
 
