@@ -54,10 +54,12 @@ export interface State {
   progress: (Progress & { startedAt: number; startedFrom: number }) | null;
   wait: Wait | null;
   stopping: boolean;
+  /** Counts writes to the full-screen log, so the view redraws. */
+  logged: number;
 }
 
 export class Store {
-  private state: State = { prompt: null, status: null, progress: null, wait: null, stopping: false };
+  private state: State = { prompt: null, status: null, progress: null, wait: null, stopping: false, logged: 0 };
   private listeners = new Set<() => void>();
 
   get = (): State => this.state;

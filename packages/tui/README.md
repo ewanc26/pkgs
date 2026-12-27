@@ -10,8 +10,13 @@ printed above the live area.
 For a companion full-screen command, pass `fullScreen: true` to `createTui` or
 `startTui`. It draws on the terminal's alternate screen and restores the previous
 one on closing, on exit, on Ctrl+C and on an uncaught error. Lists too long for
-the terminal scroll and say how many entries are above and below. Anything logged
-while it is open is not kept, so print results after `close()`.
+the terminal scroll and say how many entries are above and below.
+
+In full screen, `title` adds a heading, and `console` output fills a log above the
+prompt that PgUp and PgDn scroll (Fn+↑ and Fn+↓ on a Mac laptop). On closing, the
+log is printed to the previous screen, so results are not lost; the newest 10,000
+lines are kept. It is not printed if a signal such as SIGTERM ends the process.
+Text written straight to `process.stdout` bypasses the log and spoils the screen.
 
 ```ts
 import { shouldUseTui } from '@ewanc26/tui/detect';

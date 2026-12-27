@@ -2,6 +2,8 @@ import { Box, Text, useInput, usePaste, useWindowSize } from 'ink';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { formatClock, formatSeconds, progressBar } from './format.js';
 import { textRows, visibleRange } from './layout.js';
+import type { LogBuffer } from './log-buffer.js';
+import { LogPane } from './log-pane.js';
 import type { Prompt, State, Store, Wait } from './store.js';
 import { emptyField, erase, insert, move, type Field } from './text-field.js';
 
@@ -25,7 +27,18 @@ function keystrokes(input: string): { text: string; enter: boolean } {
 
 const SELECT_HELP = '↑↓ or a number to choose · Enter to confirm';
 
-function Select({ prompt, fullScreen }: { prompt: Extract<Prompt, { kind: 'select' }>; fullScreen: boolean }) {
+/** Rows a long list leaves for the log: the latest few lines explain the question. */
+const LOG_ROWS = 4;
+
+function Select({
+  prompt,
+  fullScreen,
+  reserved,
+}: {
+  prompt: Extract<Prompt, { kind: 'select' }>;
+  fullScreen: boolean;
+  reserved: number;
+}) {
   // A ref as well as state: several keys can land before the next render.
   const index = useRef(prompt.initial);
   const typed = useRef('');
@@ -48,7 +61,7 @@ function Select({ prompt, fullScreen }: { prompt: Extract<Prompt, { kind: 'selec
         }),
         shown,
         // Spare lines for the two "more" notes and one Ink needs to redraw in place.
-        rows - textRows(prompt.message, columns) - textRows(SELECT_HELP, columns) - 3,
+        rows - textRows(prompt.message, columns) - textRows(SELECT_HELP, columns) - 3 - reserved,
       )
     : [0, count];
 
@@ -230,12 +243,17 @@ export function App({
   store,
   onInterrupt,
   fullScreen = false,
+  title,
+  log,
 }: {
   store: Store;
   onInterrupt: () => void;
   fullScreen?: boolean;
+  title?: string;
+  log?: LogBuffer;
 }) {
   const state = useSyncExternalStore(store.subscribe, store.get);
+  const { columns, rows } = useWindowSize();
 
   // Always listening, so the terminal stays in one mode and Ctrl+C always lands here.
   useInput((input, key) => {
@@ -243,17 +261,32 @@ export function App({
   });
 
   const { prompt, wait, progress, status, stopping } = state;
-  return (
-    <Box flexDirection="column">
+  const reserved = (title ? textRows(` ${title} `, columns) : 0) + (log?.lines.length ? LOG_ROWS : 0);
+  const live = (
+    <Box flexDirection="column" flexShrink={0}>
       {progress ? <ProgressView progress={progress} /> : null}
       {status && !prompt && !wait ? <Status text={status} /> : null}
       {wait && !prompt ? <Countdown wait={wait} /> : null}
-      {prompt?.kind === 'select' ? <Select key={prompt.id} prompt={prompt} fullScreen={fullScreen} /> : null}
+      {prompt?.kind === 'select' ? <Select key={prompt.id} prompt={prompt} fullScreen={fullScreen} reserved={reserved} /> : null}
       {prompt?.kind === 'input' ? <Input key={prompt.id} prompt={prompt} /> : null}
       {prompt?.kind === 'confirm' ? <Confirm key={prompt.id} prompt={prompt} /> : null}
       {stopping ? (
         <Text color="yellow">Stopping after the current batch… Ctrl+C again to force quit.</Text>
       ) : null}
+    </Box>
+  );
+  if (!fullScreen || !log) return live;
+
+  // One row spare, which Ink needs to redraw in place.
+  return (
+    <Box flexDirection="column" height={rows - 1}>
+      {title ? (
+        <Box flexShrink={0}>
+          <Text bold inverse>{` ${title} `}</Text>
+        </Box>
+      ) : null}
+      <LogPane log={log} />
+      {live}
     </Box>
   );
 }

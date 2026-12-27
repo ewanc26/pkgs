@@ -6,7 +6,9 @@
  * prompts, progress, status and quota waits.
  */
 import { render } from 'ink';
+import patchConsole from 'patch-console';
 import { App } from './app.js';
+import { LogBuffer } from './log-buffer.js';
 import { Store, type Progress, type SelectOption } from './store.js';
 
 export type { Progress, SelectOption } from './store.js';
@@ -25,9 +27,12 @@ export interface TuiOptions {
   exit?: (code: number) => void;
   /**
    * Draw on the terminal's alternate screen and put the previous screen back on
-   * closing. Output logged while it is open is not kept. Off by default.
+   * closing. Console output shows in a scrollable log and is printed to the
+   * previous screen on closing. Off by default.
    */
   fullScreen?: boolean;
+  /** A heading for the full screen. */
+  title?: string;
 }
 
 export interface Tui {
@@ -63,13 +68,17 @@ export function createTui(options: TuiOptions = {}): Tui {
       store.set({ stopping: true, wait: null });
       return;
     }
-    app.unmount();
+    leave();
     exit(130);
   };
 
   const fullScreen = options.fullScreen ?? false;
-  const app = render(<App store={store} onInterrupt={interrupt} fullScreen={fullScreen} />, {
+  const log = fullScreen ? new LogBuffer() : undefined;
+  const view = <App store={store} onInterrupt={interrupt} fullScreen={fullScreen} title={options.title} log={log} />;
+  const app = render(view, {
     exitOnCtrlC: false,
+    // In full screen the console is captured here: Ink would discard it.
+    patchConsole: !fullScreen,
     alternateScreen: fullScreen,
     // `shouldUseTui` has already decided. Ink's own check counts even an empty
     // `CI` variable, and would then draw nothing until it closed.
@@ -77,6 +86,26 @@ export function createTui(options: TuiOptions = {}): Tui {
     ...(options.stdin && { stdin: options.stdin }),
     ...(options.stdout && { stdout: options.stdout }),
   });
+
+  const restoreConsole =
+    log &&
+    patchConsole((stream, data) => {
+      log.add(stream, data);
+      store.set({ logged: store.get().logged + 1 });
+    });
+
+  let left = false;
+  /** Close the interface, then print what the full screen showed. */
+  function leave(): void {
+    if (left) return;
+    left = true;
+    process.off('exit', leave);
+    app.unmount();
+    restoreConsole?.();
+    log?.replay(options.stdout ?? process.stdout, process.stderr);
+  }
+  // `process.exit` and uncaught errors skip `close`.
+  if (log) process.once('exit', leave);
 
   /** Show a prompt, then leave the answer in the scrollback. */
   function ask<T>(
@@ -144,6 +173,7 @@ export function createTui(options: TuiOptions = {}): Tui {
       await app.waitUntilRenderFlush();
       app.unmount();
       await app.waitUntilExit();
+      leave();
     },
   };
 }
