@@ -8,7 +8,7 @@
 import { render } from 'ink';
 import patchConsole from 'patch-console';
 import { App } from './app.js';
-import { LogBuffer } from './log-buffer.js';
+import { LogBuffer } from './log/buffer.js';
 import { Store, type Progress, type SelectOption } from './store.js';
 
 export type { Progress, SelectOption } from './store.js';

@@ -1,7 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { LogBuffer } from '../log-buffer.js';
-import { logWindow, moveRow } from '../log-window.js';
+import { LogBuffer } from '../log/buffer.js';
+import { logWindow, moveRow } from '../log/window.js';
 
 const lines = (...texts: string[]) => texts.map((text) => ({ stream: 'stdout' as const, text }));
 
