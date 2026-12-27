@@ -232,6 +232,33 @@ describe('full screen at a fake terminal', () => {
     await tui.close();
   });
 
+  it('keeps the answer row of a prompt taller than the screen', async () => {
+    const term = terminal(10);
+    const tui = createTui({ fullScreen: true, title: 'Heading', stdin: term.stdin, stdout: term.stdout });
+    void tui.confirm(Array.from({ length: 20 }, (_, i) => `plan-${i + 1}.`).join('\n'));
+    await tick();
+    assert.match(term.output(), /plan-20\./);
+    assert.match(term.output(), /y \/ n/);
+    assert.doesNotMatch(term.output(), /plan-1\./);
+    await tui.close();
+  });
+
+  it('gives the console back after a render error', async () => {
+    const original = console.log;
+    const term = terminal(12);
+    const tui = createTui({ fullScreen: true, stdin: term.stdin, stdout: term.stdout });
+    const broken = {
+      value: 1,
+      get label(): string {
+        throw new Error('render-failure');
+      },
+    };
+    void tui.select('Pick', [broken]);
+    await tick();
+    assert.equal(console.log, original);
+    await tui.close().catch(() => {});
+  });
+
   it('gives the console back on closing', async () => {
     const original = console.log;
     const term = terminal(12);

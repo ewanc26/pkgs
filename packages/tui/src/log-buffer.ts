@@ -4,13 +4,14 @@ export interface LogLine {
   text: string;
 }
 
-/** Cursor movement and erasing, which would corrupt the screen. Colours and links stay. */
-const CONTROL = /\x1b\[[0-9;?]*[A-LN-Za-ln-z]|[\x00-\x06\x08\x0b-\x0c\x0e-\x1a]/g;
+/** Cursor movement, erasing and resets, which would corrupt the screen. Colours and links stay. */
+const CONTROL = /\x1b(?:\[[0-?]*[ -/]*[@-ln-~]|[ -/]+[0-~]|[0-Z^-~])|[\x00-\x06\x08\x0b\x0c\x0e-\x1a]/g;
+const COLOUR = /\x1b\[[0-9;:]*m/g;
 
 /** What a terminal would be left showing of a line: the text after the last carriage return. */
 function visible(line: string): string {
   const parts = line.replace(CONTROL, '').split('\r');
-  return (parts.filter(Boolean).at(-1) ?? '').replaceAll('\t', '    ');
+  return (parts.filter((part) => part.replace(COLOUR, '')).at(-1) ?? '').replaceAll('\t', '    ');
 }
 
 export class LogBuffer {

@@ -136,6 +136,8 @@ function Input({ prompt }: { prompt: Extract<Prompt, { kind: 'input' }> }) {
 
   useInput((input, key) => {
     if (key.return) return submit(current.current.value);
+    // Reading back through the log leaves the field and its error alone.
+    if (key.pageUp || key.pageDown) return;
     setError(null);
     if (key.backspace || key.delete) return setField(erase);
     if (key.leftArrow) return setField((f) => move(f, f.cursor - 1));
@@ -286,7 +288,10 @@ export function App({
         </Box>
       ) : null}
       <LogPane log={log} />
-      {live}
+      {/* A prompt taller than the screen loses its top, never the answer at the bottom. */}
+      <Box flexDirection="column" justifyContent="flex-end" flexShrink={1} overflow="hidden">
+        {live}
+      </Box>
     </Box>
   );
 }

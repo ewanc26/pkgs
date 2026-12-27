@@ -1,28 +1,67 @@
 import wrapAnsi from 'wrap-ansi';
 import type { LogLine } from './log-buffer.js';
 
+/** One wrapped row: a line of the log and the row within it. */
+export interface LogRow {
+  line: number;
+  row: number;
+}
+
+/** Only the lines asked for are wrapped, however long the log is. */
+function wrapper(lines: readonly LogLine[], columns: number): (i: number) => string[] {
+  return (i) => wrapAnsi(lines[i]!.text, columns, { hard: true, trim: false }).split('\n');
+}
+
+/** The row `by` rows below `from` (above when negative), stopping at either end. */
+export function moveRow(lines: readonly LogLine[], from: LogRow, by: number, columns: number): LogRow {
+  const wrap = wrapper(lines, columns);
+  let { line } = from;
+  let row = from.row + by;
+  while (row < 0 && line > 0) row += wrap(--line).length;
+  while (line < lines.length - 1 && row >= wrap(line).length) row -= wrap(line++).length;
+  return { line, row: Math.max(0, Math.min(row, wrap(line).length - 1)) };
+}
+
+export interface LogWindow {
+  rows: string[];
+  first: LogRow;
+  last: LogRow;
+  /** How many lines are wholly or partly out of sight above and below. */
+  above: number;
+  below: number;
+}
+
 /**
- * The rows to draw so that line `end - 1` is at the bottom of `height` rows,
- * and the index of the first line shown. Only the lines near the window are
- * wrapped, however long the log is. Near the top, later lines fill the space.
+ * The `height` rows ending at `bottom`, or at the newest row when it is null.
+ * Near the top, later rows fill the space.
  */
 export function logWindow(
   lines: readonly LogLine[],
-  end: number,
+  bottom: LogRow | null,
   height: number,
   columns: number,
-): { rows: string[]; start: number; end: number } {
-  if (height <= 0 || lines.length === 0) return { rows: [], start: end, end };
-  const wrap = (i: number) => wrapAnsi(lines[i]!.text, columns, { hard: true, trim: false }).split('\n');
-  const rows: string[] = [];
-  let start = end;
-  while (start > 0 && rows.length < height) rows.unshift(...wrap(--start));
-  if (rows.length > height) rows.splice(0, rows.length - height);
-  while (end < lines.length && rows.length < height) {
-    const next = wrap(end);
-    if (rows.length + next.length > height) break;
-    rows.push(...next);
-    end++;
+): LogWindow {
+  if (height <= 0 || lines.length === 0) {
+    return { rows: [], first: { line: 0, row: 0 }, last: { line: 0, row: 0 }, above: 0, below: 0 };
   }
-  return { rows, start, end };
+  const wrap = wrapper(lines, columns);
+  const newest = lines.length - 1;
+  let last = moveRow(lines, bottom ?? { line: newest, row: Number.MAX_SAFE_INTEGER }, 0, columns);
+  // Near the top there is not enough above `last`, so move it down to fill.
+  const fromTop = moveRow(lines, { line: 0, row: 0 }, height - 1, columns);
+  if (last.line < fromTop.line || (last.line === fromTop.line && last.row < fromTop.row)) last = fromTop;
+
+  const rows = wrap(last.line).slice(0, last.row + 1);
+  let line = last.line;
+  while (line > 0 && rows.length < height) rows.unshift(...wrap(--line));
+  const cut = Math.max(0, rows.length - height);
+  rows.splice(0, cut);
+
+  return {
+    rows,
+    first: { line, row: cut },
+    last,
+    above: line + (cut > 0 ? 1 : 0),
+    below: newest - last.line + (last.row < wrap(last.line).length - 1 ? 1 : 0),
+  };
 }
