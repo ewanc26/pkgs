@@ -1,28 +1,35 @@
 import { Box, Text, useBoxMetrics, useInput, useWindowSize, type DOMElement } from 'ink';
 import { useRef, useState } from 'react';
 import type { LogBuffer } from './log-buffer.js';
-import { logWindow } from './log-window.js';
+import { logWindow, moveRow, type LogRow } from './log-window.js';
 
 /** The log, filling the space the prompt leaves. PgUp and PgDn scroll it. */
 export function LogPane({ log }: { log: LogBuffer }) {
   const ref = useRef<DOMElement>(null);
   const { height } = useBoxMetrics(ref as React.RefObject<DOMElement>);
   const { columns } = useWindowSize();
-  // The number of the line at the bottom; null follows new lines.
-  const [anchor, setAnchor] = useState<number | null>(null);
+  // The row at the bottom, its line numbered from the start of the run; null follows new lines.
+  const [anchor, setAnchor] = useState<LogRow | null>(null);
 
-  const total = log.lines.length;
-  const bottom = anchor === null ? total : Math.min(total, Math.max(1, anchor - log.dropped));
   // One row is kept for saying where the window is.
   const body = height - 1;
-  const { rows, start, end } = logWindow(log.lines, bottom, body, columns);
-  const above = start;
-  const below = total - end;
-  const page = Math.max(1, end - start - 1);
+  const bottom = anchor && { line: Math.max(0, anchor.line - log.dropped), row: anchor.row };
+  const { rows, first, last, above, below } = logWindow(log.lines, bottom, body, columns);
+  // A page keeps one row of the last one.
+  const page = Math.max(1, body - 1);
 
   useInput((_input, key) => {
-    if (key.pageUp && above > 0) setAnchor(log.dropped + Math.max(1, end - page));
-    if (key.pageDown) setAnchor(end + page >= total ? null : log.dropped + end + page);
+    const scrollTo = ({ line, row }: LogRow) => setAnchor({ line: log.dropped + line, row });
+    if (key.pageUp && above > 0) {
+      // Move from the top of the window, so no row is passed over.
+      scrollTo(moveRow(log.lines, first, body - 1 - page, columns));
+    }
+    if (key.pageDown && below > 0) {
+      const next = moveRow(log.lines, last, page, columns);
+      const end = logWindow(log.lines, null, body, columns).last;
+      if (next.line === end.line && next.row === end.row) setAnchor(null);
+      else scrollTo(next);
+    }
   });
 
   const note = [above && `↑ ${above} earlier (PgUp)`, below && `↓ ${below} newer (PgDn)`]
