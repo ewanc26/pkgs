@@ -228,7 +228,7 @@ used, the import stops even when the real bucket may still have room. Leave the
 flag off if you would rather it keep going. The web app has the same option under
 import options as **Stop instead of waiting**, also off by default. The web app
 keeps its count of the daily budget in the browser, so writes made from another
-browser or the CLI are not counted.
+browser, another tab importing at the same time, or the CLI are not counted.
 
 ## Deduplication & sync guarantees
 

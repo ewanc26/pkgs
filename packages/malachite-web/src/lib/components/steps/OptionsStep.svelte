@@ -174,7 +174,7 @@
         <div class="option-row danger-row">
           <div class="option-info">
             <span class="option-name">Use all observed quota</span>
-            <span class="option-desc">Disables Malachite's 15% safety buffer. This can rate-limit every user on the PDS. Only use this on a PDS you control.</span>
+            <span class="option-desc">Disables Malachite's 15% safety buffer. This can rate-limit every user on the PDS. Only use this on a PDS you control. The daily budget of 35,000 points still applies.</span>
           </div>
           <button
             class="toggle danger-toggle"

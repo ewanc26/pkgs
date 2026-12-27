@@ -358,10 +358,10 @@ export class RateLimiter {
    * already left the 24-hour window. A server 429 block is checked separately
    * with `isBlocked()`.
    */
-  wouldWaitForQuota(pointsNeeded: number): boolean {
+  wouldWaitForQuota(pointsNeeded: number, dailyPoints = pointsNeeded): boolean {
     if (this.dailyBudget) {
       const allowance = this.getDailyAllowance()!;
-      if (this.getDailySpent() + Math.min(pointsNeeded, allowance) > allowance) return true;
+      if (this.getDailySpent() + Math.min(dailyPoints, allowance) > allowance) return true;
     }
     if (!this.state) return false;
     if (Math.floor(Date.now() / 1000) >= this.state.resetAt) return false;
@@ -523,10 +523,15 @@ export class RateLimiter {
     isCancelled?: () => boolean,
     onWait?: (info: PermitWaitInfo) => void,
     retryNow?: () => boolean,
+    /**
+     * What the daily budget is charged, when `pointsNeeded` is an estimate for
+     * whichever bucket the headers report, which may not count write points.
+     */
+    dailyPoints = pointsNeeded,
   ): Promise<void> {
     try {
-      await this.reserve(pointsNeeded, isCancelled, onWait, retryNow);
-      if (!isCancelled?.()) this.noteSpent(pointsNeeded);
+      await this.reserve(pointsNeeded, dailyPoints, isCancelled, onWait, retryNow);
+      if (!isCancelled?.()) this.noteSpent(dailyPoints);
     } finally {
       this.persist();
     }
@@ -534,13 +539,14 @@ export class RateLimiter {
 
   private async reserve(
     pointsNeeded: number,
+    dailyPoints: number,
     isCancelled?: () => boolean,
     onWait?: (info: PermitWaitInfo) => void,
     retryNow?: () => boolean,
   ): Promise<void> {
     await this.waitOutBlock(isCancelled, onWait, retryNow);
     if (isCancelled?.()) return;
-    await this.waitForDailyBudget(pointsNeeded, isCancelled, onWait);
+    await this.waitForDailyBudget(dailyPoints, isCancelled, onWait);
     if (isCancelled?.()) return;
     if (!this.state) return; // no info yet — let first request probe
 
@@ -602,8 +608,8 @@ export class RateLimiter {
    * server's real quota was untouched, eventually causing `waitForPermit` to
    * block on phantom rate limiting.
    */
-  refund(points: number): void {
-    this.takeBackSpent(points);
+  refund(points: number, dailyPoints = points): void {
+    this.takeBackSpent(dailyPoints);
     if (this.state) this.state.remaining = Math.min(this.state.limit, this.state.remaining + points);
     this.persist();
   }
