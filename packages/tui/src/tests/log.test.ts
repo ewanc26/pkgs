@@ -61,6 +61,11 @@ describe('logWindow', () => {
     assert.deepEqual(logWindow(lines('a', 'b', 'c'), at(0), 2, 10).rows, ['a', 'b']);
   });
 
+  it('stays on the same line when a wider terminal wraps it to fewer rows', () => {
+    const view = logWindow(lines('abcdefghi', 'j', 'k'), at(0, 2), 1, 20);
+    assert.deepEqual(view.rows, ['abcdefghi']);
+  });
+
   it('passes over no row when paging between short and long lines', () => {
     const mixed = lines('a', 'b', 'c', 'd', 'eeeeeeeee', 'fffffffff', 'g');
     const seen = new Set<string>();
