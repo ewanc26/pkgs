@@ -48,7 +48,7 @@ describe('full screen in a real process', () => {
   const dir = mkdtempSync(join(tmpdir(), 'tui-'));
   after(() => rmSync(dir, { recursive: true }));
 
-  function run(name: string, body: string, input = '') {
+  function run(name: string, body: string, input = '', first = '') {
     const script = join(dir, `${name}.mjs`);
     const log = join(dir, `${name}.log`);
     writeFileSync(
@@ -57,6 +57,7 @@ describe('full screen in a real process', () => {
 Object.assign(process.stdin, { isTTY: true, setRawMode() { return this; } });
 Object.assign(process.stdout, { isTTY: true, columns: 80, rows: 24 });
 const tui = createTui({ fullScreen: true });
+${first}
 tui.status('working');
 await new Promise((resolve) => setTimeout(resolve, 100));
 ${body}
@@ -72,6 +73,26 @@ ${body}
     assert.ok(output.includes(ENTER_SCREEN), 'entered the alternate screen');
     assert.ok(output.lastIndexOf(LEAVE_SCREEN) > output.lastIndexOf(ENTER_SCREEN), 'left it');
   };
+
+  const keptAfter = (output: string, text: string) =>
+    assert.ok(output.lastIndexOf(text) > output.lastIndexOf(LEAVE_SCREEN), `${text} kept after leaving`);
+
+  for (const [name, body, status, input] of [
+    ['close', 'await tui.close();', 0],
+    ['exit', 'process.exit(3);', 3],
+    ['throw', "setTimeout(() => { throw new Error('boom'); }, 0);", 1],
+    ['ctrlc', 'setTimeout(() => process.exit(9), 5000);', 130, '\u0003'],
+  ] as const) {
+    it(`prints the log once on the previous screen (${name})`, () => {
+      const logged = "console.log('result-%s', 'marker'); console.warn('warn-marker');";
+      const result = run(`log-${name}`, body, input, logged);
+      assert.equal(result.status, status);
+      keptAfter(result.output, 'result-marker');
+      keptAfter(result.output, 'warn-marker');
+      const after = result.output.slice(result.output.lastIndexOf(LEAVE_SCREEN));
+      assert.equal(after.split('result-marker').length, 2);
+    });
+  }
 
   it('restores the screen on closing', () => {
     const { status, output } = run('close', 'await tui.close();');
@@ -169,6 +190,55 @@ describe('full screen at a fake terminal', () => {
     assert.doesNotMatch(term.output(), /hunter2|secret/);
     assert.match(term.output(), /••••/);
     await tui.close();
+  });
+
+  it('shows the log under the title and scrolls it', async () => {
+    const term = terminal(12);
+    const tui = createTui({ fullScreen: true, title: 'Heading', stdin: term.stdin, stdout: term.stdout });
+    const answer = tui.confirm('Go on?');
+    for (let i = 1; i <= 40; i++) console.log(`entry-${i}.`);
+    await tick();
+    assert.match(term.output(), /Heading/);
+    assert.match(term.output(), /entry-40\./);
+    assert.match(term.output(), /earlier \(PgUp\)/);
+    for (let i = 0; i < 8; i++) {
+      (term.stdin as unknown as PassThrough).write('\u001b[5~');
+      await tick();
+    }
+    assert.match(term.output(), /entry-1\./);
+    assert.match(term.output(), /newer \(PgDn\)/);
+    term.clear();
+    console.log('entry-41.');
+    await tick();
+    assert.doesNotMatch(term.output(), /entry-41\./);
+    for (let i = 0; i < 10; i++) {
+      (term.stdin as unknown as PassThrough).write('\u001b[6~');
+      await tick();
+    }
+    assert.match(term.output(), /entry-41\./);
+    (term.stdin as unknown as PassThrough).write('y');
+    assert.equal(await answer, true);
+    await tui.close();
+  });
+
+  it('keeps a long list and the latest log lines on one screen', async () => {
+    const term = terminal(16);
+    const tui = createTui({ fullScreen: true, stdin: term.stdin, stdout: term.stdout });
+    console.log('context-line');
+    void tui.select('Pick', choices);
+    await tick();
+    assert.match(term.output(), /context-line/);
+    assert.match(term.output(), /more/);
+    await tui.close();
+  });
+
+  it('gives the console back on closing', async () => {
+    const original = console.log;
+    const term = terminal(12);
+    const tui = createTui({ fullScreen: true, stdin: term.stdin, stdout: term.stdout });
+    assert.notEqual(console.log, original);
+    await tui.close();
+    assert.equal(console.log, original);
   });
 
   it('leaves the inline interface off the alternate screen', async () => {
