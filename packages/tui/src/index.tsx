@@ -107,8 +107,12 @@ export function createTui(options: TuiOptions = {}): Tui {
   // `process.exit` and uncaught errors skip `close`.
   if (log) {
     process.once('exit', leave);
-    // Ink unmounts itself after a render error.
-    void app.waitUntilExit().then(leave, leave);
+    // Ink unmounts itself after a render error, and what it drew goes with the screen.
+    void app.waitUntilExit().then(leave, (error: unknown) => {
+      leave();
+      console.error(error);
+      process.exitCode = 1;
+    });
   }
 
   /** Show a prompt, then leave the answer in the scrollback. */
