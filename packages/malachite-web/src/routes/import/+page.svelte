@@ -167,7 +167,7 @@
 				appleFiles,
 				youtubeFiles,
 				listenbrainzFiles,
-				{ dryRun, reverseOrder, fresh, enrichFromMusicBrainz, dangerZone, stopAtMargin, rocksky, songsOnly },
+				{ dryRun, reverseOrder, fresh, enrichFromMusicBrainz, dangerZone, stopAtMargin: stopAtMargin && mode !== 'polish', rocksky, songsOnly },
 				{
 					onLog: addLog,
 					onProgress: (p) => {
@@ -288,6 +288,7 @@
 		reverseOrder = false;
 		fresh = false;
 		stopAtMargin = false;
+		dangerZone = false;
 		enrichFromMusicBrainz = false;
 		rocksky = false;
 		songsOnly = false;

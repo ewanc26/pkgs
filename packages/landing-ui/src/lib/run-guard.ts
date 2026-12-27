@@ -6,6 +6,8 @@ export interface QuotaWait {
 	resumeAt: number;
 	/** True when the server refused a request; false for a local headroom pause. */
 	serverConfirmed: boolean;
+	/** False when ending the wait early would do nothing. Absent means it may. */
+	retryable?: boolean;
 }
 
 /** A one-shot flag: a "Try now" click that the publisher consumes once. */
