@@ -181,7 +181,8 @@ export async function publishRecords(
   // a caller that saves progress must not be a batch behind.
   const stopEarly = (message: string) => {
     onLog('warn', message);
-    onProgress({
+    // With nothing written there is nothing to add to what a caller has saved.
+    if (i > 0) onProgress({
       batchIndex: batchCounter,
       totalBatches: Math.ceil(total / currentBatchSize),
       recordsProcessed: i,
@@ -275,10 +276,15 @@ export async function publishRecords(
       // overestimates the cost per record and keeps the ledger below the
       // headroom line in phantom-blocking mode.
       const batchPoints = batch.length * rl.getPointsPerRecord(POINTS_PER_RECORD);
+      // The daily budget counts what a write costs, whatever the headers count.
+      const dailyPoints = batch.length * POINTS_PER_RECORD;
 
-      if (stopAtMargin && rl.wouldWaitForQuota(batchPoints)) return stopEarly(STOP_AT_MARGIN_RESERVE);
+      if (stopAtMargin && rl.wouldWaitForQuota(batchPoints, dailyPoints)) {
+        batchCounter--; // not sent
+        return stopEarly(STOP_AT_MARGIN_RESERVE);
+      }
 
-      await rl.waitForPermit(batchPoints, isCancelled, emitQuotaWait, retryNow);
+      await rl.waitForPermit(batchPoints, isCancelled, emitQuotaWait, retryNow, dailyPoints);
       if (isCancelled()) {
         onLog('warn', 'Import cancelled by user.');
         return { successCount, errorCount, cancelled: true };
@@ -420,7 +426,7 @@ export async function publishRecords(
         }
         // A refused token refresh can read as a rate limit, but it is not a write quota.
         if (isRateLimitError(e) && !isSessionError(e)) {
-          rl.refund(batchPoints); // this reservation was never actually sent
+          rl.refund(batchPoints, dailyPoints); // this reservation was never actually sent
           rl.handleRateLimitHit(errorHeaders(e));
           batchCounter--; // the retry is the same batch, not a new one
           consecutiveRateLimits++;
@@ -434,7 +440,7 @@ export async function publishRecords(
           continue; // the top of the loop sits out the block, then retries
         }
         if (isSessionError(e)) {
-          rl.refund(batchPoints);
+          rl.refund(batchPoints, dailyPoints);
           if (sessionRetries < SESSION_RETRY.delaysMs.length) {
             // "Batch N failed" tells the desktop stop gate that nothing is in flight.
             onLog('warn', `Batch ${batchCounter} failed: the PDS refused the sign-in. Retrying after a pause.`);
@@ -447,7 +453,7 @@ export async function publishRecords(
         }
         // Only real failures shrink the batch; a 429 says nothing about its size.
         calculator.recordFailure(batch.length, batchDuration);
-        rl.refund(batchPoints); // batch failed before actually costing any quota
+        rl.refund(batchPoints, dailyPoints); // batch failed before actually costing any quota
         errorCount += batch.length;
         onLog('error', `Batch ${batchCounter} failed: ${e?.message ?? e}`);
         i += batch.length;

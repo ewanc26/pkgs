@@ -296,6 +296,27 @@ describe('a limiter the caller keeps', () => {
     assert.deepEqual([writes, result.successCount, result.cancelled, processed], [1, 50, true, 50]);
   });
 
+  it('charges the daily budget what writes cost, whatever the headers count', async () => {
+    const limiter = new RateLimiter({ dailyBudget: budget(10_000) });
+    // A large request-counted bucket: each call takes one from it.
+    let remaining = 3000;
+    const reset = String(nowSeconds() + 300);
+    const client = {
+      assertDid: 'did:plc:test',
+      xrpc: async () => ({
+        headers: new Headers({ 'ratelimit-limit': '3000', 'ratelimit-remaining': String(remaining--), 'ratelimit-reset': reset }),
+        body: {},
+      }),
+    } as unknown as Client;
+    await publishRecords(client, plays, false, {
+      onProgress: () => {},
+      onLog: () => {},
+      isCancelled: () => false,
+      limiter,
+    });
+    assert.equal(limiter.getDailySpent(), plays.length * 3);
+  });
+
   it('writes nothing once an earlier run has spent the daily budget', async () => {
     let saved: unknown = null;
     const store = { load: () => saved as never, save: (s: unknown) => { saved = structuredClone(s); } };

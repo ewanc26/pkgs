@@ -321,7 +321,7 @@ export async function runImport(
             onLog('progress', `  Removed ${done + n}/${totalDups}…`);
           },
           sig,
-          { onWait: onWaiting, retryNow },
+          { onWait: onWaiting, retryNow, limiter },
         );
       }
       onLog('success', `Removed ${removed.toLocaleString()} duplicate(s)`);
@@ -355,6 +355,7 @@ export async function runImport(
 
       onLog('warn', 'Migrating — legacy copies are only removed after a successful backfill.');
       const polishRes = await migrateLegacyRecords(client, plan, {
+        limiter,
         onProgress: (phase, done, total) => {
           onWaiting(null);
           onLog('progress', `  ${phase === 'backfill' ? 'Backfilled' : 'Removed'} ${done}/${total}…`);
