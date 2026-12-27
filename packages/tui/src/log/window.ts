@@ -46,7 +46,10 @@ export function logWindow(
   }
   const wrap = wrapper(lines, columns);
   const newest = lines.length - 1;
-  let last = moveRow(lines, bottom ?? { line: newest, row: Number.MAX_SAFE_INTEGER }, 0, columns);
+  const end = bottom ? bottom.line : newest;
+  // A wider terminal wraps a line to fewer rows than the bottom was set on.
+  const row = Math.min(bottom?.row ?? Number.MAX_SAFE_INTEGER, wrap(end).length - 1);
+  let last: LogRow = { line: end, row };
   // Near the top there is not enough above `last`, so move it down to fill.
   const fromTop = moveRow(lines, { line: 0, row: 0 }, height - 1, columns);
   if (last.line < fromTop.line || (last.line === fromTop.line && last.row < fromTop.row)) last = fromTop;
