@@ -2,8 +2,8 @@ import { Box, Text, useInput, usePaste, useWindowSize } from 'ink';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { formatClock, formatSeconds, progressBar } from './format.js';
 import { textRows, visibleRange } from './layout.js';
-import type { LogBuffer } from './log-buffer.js';
-import { LogPane } from './log-pane.js';
+import type { LogBuffer } from './log/buffer.js';
+import { LogPane } from './log/pane.js';
 import type { Prompt, State, Store, Wait } from './store.js';
 import { emptyField, erase, insert, move, type Field } from './text-field.js';
 

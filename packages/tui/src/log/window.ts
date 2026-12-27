@@ -1,5 +1,5 @@
 import wrapAnsi from 'wrap-ansi';
-import type { LogLine } from './log-buffer.js';
+import type { LogLine } from './buffer.js';
 
 /** One wrapped row: a line of the log and the row within it. */
 export interface LogRow {

@@ -1,7 +1,7 @@
 import { Box, Text, useBoxMetrics, useInput, useWindowSize, type DOMElement } from 'ink';
 import { useRef, useState } from 'react';
-import type { LogBuffer } from './log-buffer.js';
-import { logWindow, moveRow, type LogRow } from './log-window.js';
+import type { LogBuffer } from './buffer.js';
+import { logWindow, moveRow, type LogRow } from './window.js';
 
 /** The log, filling the space the prompt leaves. PgUp and PgDn scroll it. */
 export function LogPane({ log }: { log: LogBuffer }) {
