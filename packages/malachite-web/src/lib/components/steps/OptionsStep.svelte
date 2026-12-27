@@ -10,6 +10,7 @@
     fresh        = $bindable(false),
     enrichFromMusicBrainz = $bindable(false),
     dangerZone = $bindable(false),
+    stopAtMargin = $bindable(false),
     rocksky = $bindable(false),
     songsOnly = $bindable(false),
     onstartimport,
@@ -21,6 +22,7 @@
     fresh: boolean;
     enrichFromMusicBrainz: boolean;
     dangerZone: boolean;
+    stopAtMargin: boolean;
     rocksky: boolean;
     songsOnly: boolean;
     onstartimport: () => void;
@@ -142,6 +144,26 @@
           type="button"
           aria-label="Toggle reverse order"
           aria-pressed={reverseOrder}
+        >
+          <span class="toggle-thumb"></span>
+        </button>
+      </div>
+
+      <div class="option-row">
+        <div class="option-info">
+          <span class="option-name">Stop instead of waiting</span>
+          <span class="option-desc">
+            Stop before using the share of your write quota that is held back, or when the PDS is refusing
+            writes. Run the import again after the limit resets to carry on.
+          </span>
+        </div>
+        <button
+          class="toggle"
+          class:on={stopAtMargin}
+          onclick={() => (stopAtMargin = !stopAtMargin)}
+          type="button"
+          aria-label="Toggle stop instead of waiting"
+          aria-pressed={stopAtMargin}
         >
           <span class="toggle-thumb"></span>
         </button>

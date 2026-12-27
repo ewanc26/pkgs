@@ -67,6 +67,8 @@ export interface ImportOptions {
    */
   enrichFromMusicBrainz?: boolean;
   dangerZone?: boolean;
+  /** Stop and keep progress, instead of waiting, before the reserved quota is used. */
+  stopAtMargin?: boolean;
   /** Also write plays as rocksky scrobbles (import, polish), or dedupe them (deduplicate). */
   rocksky?: boolean;
   /** YouTube: keep only songs from Google's auto-generated "- Topic" channels. */
@@ -174,6 +176,7 @@ async function crossPostToRocksky(
   plays: PlayRecord[],
   dryRun: boolean,
   dangerZone: boolean,
+  stopAtMargin: boolean,
   { onLog, isCancelled, onWaiting, retryNow }: ImportCallbacks,
   signal: AbortSignal
 ): Promise<ImportResult> {
@@ -207,6 +210,7 @@ async function crossPostToRocksky(
     onLog: (level, msg) => onLog(level as LogEntry['level'], msg),
     isCancelled,
     retryNow,
+    stopAtMargin,
   }, 'rocksky', dangerZone, false, ROCKSKY_PUBLISH_TARGET);
   if (!dryRun && !res.cancelled) {
     onLog('success', `Cross-posted ${res.successCount.toLocaleString()} scrobble(s) to Rocksky`);
@@ -231,7 +235,7 @@ export async function runImport(
   appleFiles: File[],
   youtubeFiles: File[],
   listenbrainzFiles: File[],
-  { dryRun, reverseOrder, fresh, enrichFromMusicBrainz, dangerZone, rocksky, songsOnly }: ImportOptions,
+  { dryRun, reverseOrder, fresh, enrichFromMusicBrainz, dangerZone, stopAtMargin, rocksky, songsOnly }: ImportOptions,
   callbacks: ImportCallbacks,
   /** Number of records to skip when resuming a previous import. */
   startIndex = 0,
@@ -253,7 +257,7 @@ export async function runImport(
     // stops both. Returns whether the rocksky step was stopped.
     const crossPost = async (plays: PlayRecord[]): Promise<boolean> =>
       rocksky
-        ? (await crossPostToRocksky(client, plays, dryRun, dangerZone ?? false, callbacks, sig)).cancelled
+        ? (await crossPostToRocksky(client, plays, dryRun, dangerZone ?? false, stopAtMargin ?? false, callbacks, sig)).cancelled
         : false;
 
     // ── Deduplicate mode ─────────────────────────────────────────────────────
@@ -615,6 +619,7 @@ export async function runImport(
       onLog: (level, msg) => onLog(level as LogEntry['level'], msg),
       isCancelled,
       retryNow,
+      stopAtMargin,
     }, 'publish', dangerZone ?? false);
 
     // The page saves progress as the resume offset, and the last update it saw
