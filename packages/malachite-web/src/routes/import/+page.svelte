@@ -52,6 +52,7 @@
 	let fresh = $state(false);
 	let enrichFromMusicBrainz = $state(false);
 	let dangerZone = $state(false);
+	let stopAtMargin = $state(false);
 	let rocksky = $state(false);
 	let songsOnly = $state(false);
 
@@ -166,7 +167,7 @@
 				appleFiles,
 				youtubeFiles,
 				listenbrainzFiles,
-				{ dryRun, reverseOrder, fresh, enrichFromMusicBrainz, dangerZone, rocksky, songsOnly },
+				{ dryRun, reverseOrder, fresh, enrichFromMusicBrainz, dangerZone, stopAtMargin, rocksky, songsOnly },
 				{
 					onLog: addLog,
 					onProgress: (p) => {
@@ -286,6 +287,7 @@
 		dryRun = false;
 		reverseOrder = false;
 		fresh = false;
+		stopAtMargin = false;
 		enrichFromMusicBrainz = false;
 		rocksky = false;
 		songsOnly = false;
@@ -399,6 +401,7 @@
 						bind:fresh
 					bind:enrichFromMusicBrainz
 											bind:dangerZone
+						bind:stopAtMargin
 						bind:rocksky
 						bind:songsOnly
 						onstartimport={handleStartImport}
