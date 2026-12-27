@@ -94,6 +94,15 @@ ${body}
     });
   }
 
+  it('reports a render error on the previous screen and fails', () => {
+    const { status, output } = run(
+      'render',
+      "void tui.select('Pick', [{ value: 1, get label() { throw new Error('render-failure'); } }]);",
+    );
+    assert.equal(status, 1);
+    keptAfter(output, 'render-failure');
+  });
+
   it('restores the screen on closing', () => {
     const { status, output } = run('close', 'await tui.close();');
     assert.equal(status, 0);
@@ -257,6 +266,7 @@ describe('full screen at a fake terminal', () => {
     await tick();
     assert.equal(console.log, original);
     await tui.close().catch(() => {});
+    process.exitCode = 0; // set by the failure above
   });
 
   it('gives the console back on closing', async () => {
