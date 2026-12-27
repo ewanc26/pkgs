@@ -105,7 +105,11 @@ export function createTui(options: TuiOptions = {}): Tui {
     log?.replay(options.stdout ?? process.stdout, process.stderr);
   }
   // `process.exit` and uncaught errors skip `close`.
-  if (log) process.once('exit', leave);
+  if (log) {
+    process.once('exit', leave);
+    // Ink unmounts itself after a render error.
+    void app.waitUntilExit().then(leave, leave);
+  }
 
   /** Show a prompt, then leave the answer in the scrollback. */
   function ask<T>(

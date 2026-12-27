@@ -1,7 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { LogBuffer } from '../log-buffer.js';
-import { logWindow } from '../log-window.js';
+import { logWindow, moveRow } from '../log-window.js';
 
 const lines = (...texts: string[]) => texts.map((text) => ({ stream: 'stdout' as const, text }));
 
@@ -13,6 +13,16 @@ describe('LogBuffer', () => {
     assert.deepEqual(
       log.lines.map((line) => line.text),
       ['\u001b[32mone\u001b[39m', '    two', 'new'],
+    );
+  });
+
+  it('strips resets and line deletion, and keeps text before a trailing colour code', () => {
+    const log = new LogBuffer();
+    log.add('stdout', '\u001bca\u001b[1Mb\u001b(Bc\u001b]8;;u\u001b\\d\n');
+    log.add('stdout', 'done\r\u001b[0m\n');
+    assert.deepEqual(
+      log.lines.map((line) => line.text),
+      ['abc\u001b]8;;u\u001b\\d', 'done'],
     );
   });
 
@@ -28,19 +38,40 @@ describe('LogBuffer', () => {
 });
 
 describe('logWindow', () => {
-  it('ends at the given line', () => {
-    assert.deepEqual(logWindow(lines('a', 'b', 'c', 'd'), 3, 2, 10), { rows: ['b', 'c'], start: 1, end: 3 });
+  const at = (line: number, row = 0) => ({ line, row });
+
+  it('ends at the given row', () => {
+    const view = logWindow(lines('a', 'b', 'c', 'd'), at(2), 2, 10);
+    assert.deepEqual(view.rows, ['b', 'c']);
+    assert.deepEqual([view.above, view.below], [1, 1]);
   });
 
   it('wraps long and double-width lines to the width', () => {
-    assert.deepEqual(logWindow(lines('abcdef', '漢字漢'), 2, 4, 4).rows, ['abcd', 'ef', '漢字', '漢']);
+    assert.deepEqual(logWindow(lines('abcdef', '漢字漢'), null, 4, 4).rows, ['abcd', 'ef', '漢字', '漢']);
   });
 
-  it('keeps the end of a line taller than the window', () => {
-    assert.deepEqual(logWindow(lines('abcdefgh'), 1, 2, 3).rows, ['def', 'gh']);
+  it('can show every row of a line taller than the window', () => {
+    const tall = lines('abcdefgh');
+    const newest = logWindow(tall, null, 2, 3);
+    assert.deepEqual([newest.rows, newest.above], [['def', 'gh'], 1]);
+    assert.deepEqual(logWindow(tall, moveRow(tall, newest.first, 0, 3), 2, 3).rows, ['abc', 'def']);
   });
 
-  it('fills from later lines at the top', () => {
-    assert.deepEqual(logWindow(lines('a', 'b', 'c'), 1, 2, 10), { rows: ['a', 'b'], start: 0, end: 2 });
+  it('fills from later rows at the top', () => {
+    assert.deepEqual(logWindow(lines('a', 'b', 'c'), at(0), 2, 10).rows, ['a', 'b']);
+  });
+
+  it('passes over no row when paging between short and long lines', () => {
+    const mixed = lines('a', 'b', 'c', 'd', 'eeeeeeeee', 'fffffffff', 'g');
+    const seen = new Set<string>();
+    let view = logWindow(mixed, at(0), 4, 3);
+    for (let i = 0; i < 10; i++) {
+      for (let line = view.first.line, row = view.first.row, n = 0; n < view.rows.length; n++) {
+        seen.add(`${line}:${row}`);
+        ({ line, row } = moveRow(mixed, { line, row }, 1, 3));
+      }
+      view = logWindow(mixed, moveRow(mixed, view.last, 3, 3), 4, 3);
+    }
+    assert.equal(seen.size, 11);
   });
 });
