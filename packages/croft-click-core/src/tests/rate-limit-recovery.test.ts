@@ -261,3 +261,46 @@ describe('publishRecords with stopAtMargin', () => {
     assert.ok(logs.some((m) => /Progress is saved; re-run the import later to resume/.test(m)), 'says progress is saved');
   });
 });
+
+describe('a limiter the caller keeps', () => {
+  const plays = Array.from({ length: 120 }, (_, n) => ({
+    trackName: `Track ${n}`,
+    musicServiceUri: 'https://last.fm',
+    artists: [{ artistName: 'Artist' }],
+    playedTime: new Date(Date.UTC(2024, 0, 1, 0, n)).toISOString(),
+  })) as PlayRecord[];
+  const run = async (limiter: RateLimiter) => {
+    let writes = 0;
+    let processed: number | undefined;
+    const client = {
+      assertDid: 'did:plc:test',
+      xrpc: async () => {
+        writes++;
+        return { headers: new Headers(), body: {} };
+      },
+    } as unknown as Client;
+    const result = await publishRecords(client, plays, false, {
+      onProgress: (p) => { processed = p.recordsProcessed; },
+      onLog: () => {},
+      isCancelled: () => false,
+      stopAtMargin: true,
+      limiter,
+    });
+    return { result, writes, processed };
+  };
+  const budget = (points: number) => ({ points, windowSeconds: 86_400, reserve: 0 });
+
+  it('reports the batch just written when it stops at the margin', async () => {
+    // Room for the 50-record probe and no more.
+    const { result, writes, processed } = await run(new RateLimiter({ dailyBudget: budget(150) }));
+    assert.deepEqual([writes, result.successCount, result.cancelled, processed], [1, 50, true, 50]);
+  });
+
+  it('writes nothing once an earlier run has spent the daily budget', async () => {
+    let saved: unknown = null;
+    const store = { load: () => saved as never, save: (s: unknown) => { saved = structuredClone(s); } };
+    await run(new RateLimiter({ store, dailyBudget: budget(150) }));
+    const { result, writes } = await run(new RateLimiter({ store, dailyBudget: budget(150) }));
+    assert.deepEqual([writes, result.successCount, result.cancelled], [0, 0, true]);
+  });
+});

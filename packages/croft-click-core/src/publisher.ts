@@ -47,6 +47,12 @@ export interface PublisherCallbacks {
    * Off by default, so unattended runs keep waiting as before.
    */
   stopAtMargin?: boolean;
+  /**
+   * The quota limiter to pace with, for a caller that keeps one between runs or
+   * shares one between calls. It decides the reserve; `dangerZone` then only
+   * warns. Without it each call starts with a new one that knows nothing.
+   */
+  limiter?: RateLimiter;
 }
 
 /** Shown when `stopAtMargin` ends an import early, for the reserve or for a PDS refusal. */
@@ -127,7 +133,7 @@ export async function publishRecords(
   const ac = new AbortController();
   const cancelPoll = setInterval(() => { if (isCancelled()) ac.abort(); }, 50);
 
-  const rl = new RateLimiter({ headroom: dangerZone ? 0 : 0.15 });
+  const rl = callbacks.limiter ?? new RateLimiter({ headroom: dangerZone ? 0 : 0.15 });
   const calculator = new DynamicBatchCalculator();
   const pacer = new ProactiveRatePacer();
 
@@ -171,6 +177,23 @@ export async function publishRecords(
 
   onLog('info', `Publishing ${total.toLocaleString()} records to ATProto...`);
 
+  // The last progress sent was from before the latest write, so report again:
+  // a caller that saves progress must not be a batch behind.
+  const stopEarly = (message: string) => {
+    onLog('warn', message);
+    onProgress({
+      batchIndex: batchCounter,
+      totalBatches: Math.ceil(total / currentBatchSize),
+      recordsProcessed: i,
+      totalRecords: total,
+      successCount,
+      errorCount,
+      currentBatchSize,
+      message,
+    });
+    return { successCount, errorCount, cancelled: true };
+  };
+
   try {
     while (i < total) {
       if (isCancelled()) {
@@ -198,10 +221,7 @@ export async function publishRecords(
         });
       };
 
-      if (stopAtMargin && rl.isBlocked()) {
-        onLog('warn', STOP_AT_MARGIN_BLOCKED);
-        return { successCount, errorCount, cancelled: true };
-      }
+      if (stopAtMargin && rl.isBlocked()) return stopEarly(STOP_AT_MARGIN_BLOCKED);
 
       // Sit out any 429 first, so the batch is sized for the quota that follows.
       await rl.waitOutBlock(isCancelled, emitQuotaWait, retryNow);
@@ -256,10 +276,7 @@ export async function publishRecords(
       // headroom line in phantom-blocking mode.
       const batchPoints = batch.length * rl.getPointsPerRecord(POINTS_PER_RECORD);
 
-      if (stopAtMargin && rl.wouldWaitForQuota(batchPoints)) {
-        onLog('warn', STOP_AT_MARGIN_RESERVE);
-        return { successCount, errorCount, cancelled: true };
-      }
+      if (stopAtMargin && rl.wouldWaitForQuota(batchPoints)) return stopEarly(STOP_AT_MARGIN_RESERVE);
 
       await rl.waitForPermit(batchPoints, isCancelled, emitQuotaWait, retryNow);
       if (isCancelled()) {

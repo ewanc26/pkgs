@@ -33,6 +33,7 @@ import {
   type ExistingRecord,
 } from '@ewanc26/croft-click-core';
 import { publishRecords, type PublishProgress, type PermitWaitInfo } from '@ewanc26/croft-click-core';
+import { createWriteLimiter, type RateLimiter } from './rate-limiter.js';
 import { analyzeLegacyRecords, migrateLegacyRecords, analyzeArtistNames, applyArtistCleanup } from '@ewanc26/croft-click-core';
 import { downloadCleanupBackup } from './cleanup-backup.js';
 import {
@@ -177,6 +178,7 @@ async function crossPostToRocksky(
   dryRun: boolean,
   dangerZone: boolean,
   stopAtMargin: boolean,
+  limiter: RateLimiter | undefined,
   { onLog, isCancelled, onWaiting, retryNow }: ImportCallbacks,
   signal: AbortSignal
 ): Promise<ImportResult> {
@@ -211,6 +213,7 @@ async function crossPostToRocksky(
     isCancelled,
     retryNow,
     stopAtMargin,
+    limiter,
   }, 'rocksky', dangerZone, false, ROCKSKY_PUBLISH_TARGET);
   if (!dryRun && !res.cancelled) {
     onLog('success', `Cross-posted ${res.successCount.toLocaleString()} scrobble(s) to Rocksky`);
@@ -247,6 +250,9 @@ export async function runImport(
   const sig = ac.signal;
 
   const run = async (): Promise<ImportResult> => {
+    // One for the whole run: teal and rocksky writes spend the same quota.
+    const limiter = dryRun ? undefined : createWriteLimiter(client.assertDid!, dangerZone);
+
     if (rocksky && !(await canWriteRocksky(client))) {
       const message = "This sign-in doesn't allow writing Rocksky scrobbles yet. Sign out and sign in again to grant it.";
       if (!dryRun) throw new Error(message);
@@ -257,7 +263,7 @@ export async function runImport(
     // stops both. Returns whether the rocksky step was stopped.
     const crossPost = async (plays: PlayRecord[]): Promise<boolean> =>
       rocksky
-        ? (await crossPostToRocksky(client, plays, dryRun, dangerZone ?? false, stopAtMargin ?? false, callbacks, sig)).cancelled
+        ? (await crossPostToRocksky(client, plays, dryRun, dangerZone ?? false, stopAtMargin ?? false, limiter, callbacks, sig)).cancelled
         : false;
 
     // ── Deduplicate mode ─────────────────────────────────────────────────────
@@ -615,11 +621,18 @@ export async function runImport(
     onLog('warn', 'Do not close this tab while publishing.');
     let lastProgress: PublishProgress | null = null;
     const res = await publishRecords(client, records, dryRun, {
-      onProgress: (p) => { lastProgress = p; onWaiting(p.waiting ?? null); onProgress(p); },
+      onProgress: (p) => {
+        // Counts are of this run's records; the saved resume offset is of them all.
+        const overall = { ...p, recordsProcessed: offset + p.recordsProcessed, totalRecords: offset + p.totalRecords };
+        lastProgress = overall;
+        onWaiting(p.waiting ?? null);
+        onProgress(overall);
+      },
       onLog: (level, msg) => onLog(level as LogEntry['level'], msg),
       isCancelled,
       retryNow,
       stopAtMargin,
+      limiter,
     }, 'publish', dangerZone ?? false);
 
     // The page saves progress as the resume offset, and the last update it saw

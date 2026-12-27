@@ -89,7 +89,8 @@
   </div>
 
   {#if waiting && isRunning && !result && !stopping}
-    <WaitBanner {waiting} {onretry} />
+    <!-- Spent daily points stay spent, so there is nothing to try early. -->
+    <WaitBanner {waiting} onretry={waiting.retryable === false ? undefined : onretry} />
   {/if}
 
   {#if progress && !result}

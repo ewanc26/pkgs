@@ -226,7 +226,9 @@ off by default, so an unattended run without the flag keeps waiting, as before.
 The check uses the quota the PDS reports. If the PDS reports the reserve as
 used, the import stops even when the real bucket may still have room. Leave the
 flag off if you would rather it keep going. The web app has the same option under
-import options as **Stop instead of waiting**, also off by default.
+import options as **Stop instead of waiting**, also off by default. The web app
+keeps its count of the daily budget in the browser, so writes made from another
+browser or the CLI are not counted.
 
 ## Deduplication & sync guarantees
 
