@@ -15,6 +15,11 @@ countdown during rate-limit waits. Ctrl+C stops after the current batch; press i
 again to force quit. Pipes, CI and `--non-interactive` get plain text output, as
 does `--no-tui`. The interface needs Node 22 or later.
 
+`malachite tui` runs the same menus, prompts and progress on the whole screen.
+PgUp and PgDn scroll what has been printed, and it is printed again to your
+terminal when the run ends. It takes the same options (`malachite tui -v`), and
+wherever `malachite` would print plain text, so does `malachite tui`.
+
 In a terminal, malachite also tells the terminal what it is doing, with escape
 sequences that terminals which don't know them ignore. This holds with
 `--non-interactive` and `--no-tui` too, so an unattended run still shows its
