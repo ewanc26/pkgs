@@ -4,14 +4,21 @@ export interface LogLine {
   text: string;
 }
 
-/** Cursor movement, erasing and resets, which would corrupt the screen. Colours and links stay. */
-const CONTROL = /\x1b(?:\[[0-?]*[ -/]*[@-ln-~]|[ -/]+[0-~]|[0-Z^-~])|[\x00-\x06\x08\x0b\x0c\x0e-\x1a]/g;
+/**
+ * Cursor movement, erasing, resets and terminal commands (clipboard, window title),
+ * which would corrupt the screen or act on the terminal. Colours and links stay.
+ */
+const CONTROL = /\x1b\](?!8;)[^\x07\x1b]*(?:\x07|\x1b\\)|\x1b[P_^X][^\x1b]*\x1b\\|\x1b(?:\[[0-?]*[ -/]*[@-ln-~]|[ -/]+[0-~]|[0-Z^-~])|[\x00-\x06\x08\x0b\x0c\x0e-\x1a]/g;
 const COLOUR = /\x1b\[[0-9;:]*m/g;
 
-/** What a terminal would be left showing of a line: the text after the last carriage return. */
+/**
+ * What a terminal would be left showing of a line: the text after the last carriage
+ * return, with the colour codes of the rest so that none is left open.
+ */
 function visible(line: string): string {
   const parts = line.replace(CONTROL, '').split('\r');
-  return (parts.filter((part) => part.replace(COLOUR, '')).at(-1) ?? '').replaceAll('\t', '    ');
+  const shown = parts.map((part) => part.replace(COLOUR, '') !== '').lastIndexOf(true);
+  return parts.map((part, i) => (i === shown ? part : (part.match(COLOUR)?.join('') ?? ''))).join('');
 }
 
 export class LogBuffer {

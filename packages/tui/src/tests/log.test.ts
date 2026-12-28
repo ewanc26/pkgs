@@ -12,7 +12,7 @@ describe('LogBuffer', () => {
     log.add('stderr', 'old\r\u001b[2Knew\r\n');
     assert.deepEqual(
       log.lines.map((line) => line.text),
-      ['\u001b[32mone\u001b[39m', '    two', 'new'],
+      ['\u001b[32mone\u001b[39m', '\ttwo', 'new'],
     );
   });
 
@@ -22,7 +22,27 @@ describe('LogBuffer', () => {
     log.add('stdout', 'done\r\u001b[0m\n');
     assert.deepEqual(
       log.lines.map((line) => line.text),
-      ['abc\u001b]8;;u\u001b\\d', 'done'],
+      ['abc\u001b]8;;u\u001b\\d', 'done\u001b[0m'],
+    );
+  });
+
+  it('keeps a reset from a part of a line that a carriage return hid', () => {
+    const log = new LogBuffer();
+    log.add('stdout', '\u001b[31ma\nb\n\u001b[0m\n');
+    log.add('stdout', '\u001b[31mold\rnew\r\u001b[0m\n');
+    assert.deepEqual(
+      log.lines.map((line) => line.text),
+      ['\u001b[31ma', 'b', '\u001b[0m', '\u001b[31mnew\u001b[0m'],
+    );
+  });
+
+  it('drops whole terminal commands but keeps links', () => {
+    const log = new LogBuffer();
+    log.add('stdout', 'a\u001b]52;c;Zm9v\u0007b\u001b]0;title\u001b\\c\u001bPpayload\u001b\\d\u001b_apc\u001b\\e\n');
+    log.add('stdout', '\u001b]8;;http://x\u0007link\u001b]8;;\u0007\n');
+    assert.deepEqual(
+      log.lines.map((line) => line.text),
+      ['abcde', '\u001b]8;;http://x\u0007link\u001b]8;;\u0007'],
     );
   });
 

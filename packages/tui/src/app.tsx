@@ -25,6 +25,7 @@ function keystrokes(input: string): { text: string; enter: boolean } {
   return newline < 0 ? { text: input, enter: false } : { text: input.slice(0, newline), enter: true };
 }
 
+const STOPPING = 'Stopping after the current batch… Ctrl+C again to force quit.';
 const SELECT_HELP = '↑↓ or a number to choose · Enter to confirm';
 
 /** Rows a long list leaves for the log: the latest few lines explain the question. */
@@ -263,7 +264,11 @@ export function App({
   });
 
   const { prompt, wait, progress, status, stopping } = state;
-  const reserved = (title ? textRows(` ${title} `, columns) : 0) + (log?.lines.length ? LOG_ROWS : 0);
+  const reserved =
+    (title ? textRows(` ${title} `, columns) : 0) +
+    (log?.lines.length ? LOG_ROWS : 0) +
+    (progress ? 2 : 0) +
+    (stopping ? textRows(STOPPING, columns) : 0);
   const live = (
     <Box flexDirection="column" flexShrink={0}>
       {progress ? <ProgressView progress={progress} /> : null}
@@ -273,7 +278,7 @@ export function App({
       {prompt?.kind === 'input' ? <Input key={prompt.id} prompt={prompt} /> : null}
       {prompt?.kind === 'confirm' ? <Confirm key={prompt.id} prompt={prompt} /> : null}
       {stopping ? (
-        <Text color="yellow">Stopping after the current batch… Ctrl+C again to force quit.</Text>
+        <Text color="yellow">{STOPPING}</Text>
       ) : null}
     </Box>
   );
