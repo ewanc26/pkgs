@@ -8,7 +8,7 @@ export interface LogLine {
  * Cursor movement, erasing, resets and terminal commands (clipboard, window title),
  * which would corrupt the screen or act on the terminal. Colours and links stay.
  */
-const CONTROL = /\x1b\](?!8;)[^\x07\x1b]*(?:\x07|\x1b\\)|\x1b[P_^X][^\x1b]*\x1b\\|\x1b(?:\[[0-?]*[ -/]*[@-ln-~]|[ -/]+[0-~]|[0-Z^-~])|[\x00-\x06\x08\x0b\x0c\x0e-\x1a]/g;
+const CONTROL = /\x1b\](?!8;)[^\x07\x1b]*(?:\x07|\x1b\\)|\x1b[P_^X][^\x1b]*\x1b\\|\x1b\](?!8;[^\x07\x1b]*(?:\x07|\x1b\\))|\x1b(?:\[[0-?]*[ -/]*[@-ln-~]|[ -/]+[0-~]|[0-Z^-~])|[\x00-\x06\x08\x0b\x0c\x0e-\x1a]/g;
 const COLOUR = /\x1b\[[0-9;:]*m/g;
 
 /**
