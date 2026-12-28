@@ -10,13 +10,21 @@ export interface LogLine {
  */
 const CONTROL = /\x1b\](?!8;)[^\x07\x1b]*(?:\x07|\x1b\\)|\x1b[P_^X][^\x1b]*\x1b\\|\x1b\](?!8;[^\x07\x1b]*(?:\x07|\x1b\\))|\x1b(?:\[[0-?]*[ -/]*[@-ln-~]|[ -/]+[0-~]|[0-Z^-~])|[\x00-\x06\x08\x0b\x0c\x0e-\x1a]/g;
 const COLOUR = /\x1b\[[0-9;:]*m/g;
+/**
+ * The last word on what reaches the terminal. Removing one sequence can splice the text
+ * around it into another, so whatever is left may keep only whole colour codes and links
+ * (the captured group), and no other control character, C1 ones included.
+ */
+const DISALLOWED =
+  /(\x1b\[[0-9;:]*m|\x1b\]8;[^\x00-\x1f\x7f-\x9f]*(?:\x07|\x1b\\))|[\x00-\x08\x0a-\x0c\x0e-\x1f\x7f-\x9f]/g;
 
 /**
  * What a terminal would be left showing of a line: the text after the last carriage
  * return, with the colour codes of the rest so that none is left open.
  */
 function visible(line: string): string {
-  const parts = line.replace(CONTROL, '').split('\r');
+  const safe = line.replace(CONTROL, '').replace(DISALLOWED, (_, allowed?: string) => allowed ?? '');
+  const parts = safe.split('\r');
   const shown = parts.map((part) => part.replace(COLOUR, '') !== '').lastIndexOf(true);
   return parts.map((part, i) => (i === shown ? part : (part.match(COLOUR)?.join('') ?? ''))).join('');
 }

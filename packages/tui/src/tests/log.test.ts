@@ -109,3 +109,32 @@ describe('logWindow', () => {
     assert.equal(seen.size, 11);
   });
 });
+
+describe('logged text cannot command the terminal', () => {
+  const hostile = [
+    '\x1b]5\x1b]0;x\x072;c;aGk=\x07',
+    '\x1b\x1b[2J]52;c;aGk=\x07',
+    '\x1b\x00]52;c;aGk=\x07',
+    '\x9d52;c;aGk=\x9c',
+    '\x9b2J',
+    '\x1b]52;c;aGk=',
+    '\x1b]8;;http://a\x9d52;c;aGk=\x07',
+    'a\x7fb\x1b',
+  ];
+
+  it('leaves only colour codes and links', () => {
+    for (const input of hostile) {
+      const buffer = new LogBuffer();
+      buffer.add('stdout', `${input}\n`);
+      const rest = buffer.lines[0]!.text.replace(/\x1b\[[0-9;:]*m|\x1b\]8;[^\x00-\x1f\x7f-\x9f]*(?:\x07|\x1b\\)/g, '');
+      assert.doesNotMatch(rest, /[\x00-\x08\x0a-\x1f\x7f-\x9f]/, JSON.stringify(input));
+    }
+  });
+
+  it('keeps colour, links and tabs', () => {
+    const line = '\x1b[31mred\x1b[0m\t\x1b]8;;https://example.com/é\x1b\\link\x1b]8;;\x07';
+    const buffer = new LogBuffer();
+    buffer.add('stdout', `${line}\n`);
+    assert.equal(buffer.lines[0]!.text, line);
+  });
+});
