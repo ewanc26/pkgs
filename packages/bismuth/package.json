@@ -59,7 +59,7 @@
     "dev": "tsup --watch",
     "prepare": "pnpm run build",
     "type-check": "tsc --noEmit",
-    "test": "pnpm run build && node --test dist/tests/bismuth.test.js dist/tests/wizard.test.js",
+    "test": "pnpm run build && node --test dist/tests/bismuth.test.js dist/tests/wizard.test.js dist/tests/tui-command.test.js",
     "clean": "rm -rf dist"
   },
   "dependencies": {

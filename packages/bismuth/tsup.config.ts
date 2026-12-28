@@ -46,4 +46,11 @@ export default defineConfig([
     platform: 'node',
     removeNodeProtocol: false,
   },
+  {
+    entry: { 'tests/tui-command.test': 'src/tests/tui-command.test.ts' },
+    format: ['esm'],
+    dts: false,
+    platform: 'node',
+    removeNodeProtocol: false,
+  },
 ])
