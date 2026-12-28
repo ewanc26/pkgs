@@ -8,7 +8,7 @@ import { readFile, writeFile } from 'node:fs/promises'
 import { createReadStream } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
-import { CliUsageError, runCli, standardOptions, type CliSpec, type CliValues } from '@ewanc26/tui/cli'
+import { CliUsageError, runCli, takeTuiCommand, standardOptions, type CliSpec, type CliValues } from '@ewanc26/tui/cli'
 import { log } from '@ewanc26/tui/log'
 import { isNonInteractive } from '@ewanc26/tui/prompt'
 import { startTui, stopTui } from '@ewanc26/tui/session'
@@ -36,7 +36,7 @@ const formats = FORMATS.map((f) => f.value).join(', ')
 export const spec: CliSpec = {
   name: 'bismuth',
   summary: `Convert ATProto rich-text documents to Markdown (${formats})`,
-  usage: ['[options] [file]', 'fetch --did <did> --rkey <rkey> [options]'],
+  usage: ['[options] [file]', 'fetch --did <did> --rkey <rkey> [options]', 'tui [options] [file]'],
   allowPositionals: true,
   options: [
     { name: 'frontmatter', short: 'f', type: 'boolean', description: 'Start the Markdown with YAML front matter from the document' },
@@ -54,6 +54,7 @@ export const spec: CliSpec = {
     `bismuth fetch: saves every document in a publication as Markdown (see bismuth fetch --help).`,
     'Without a file, bismuth reads JSON piped to it.',
     'Run bismuth with no arguments in a terminal to be asked what to convert.',
+    'bismuth tui asks the same questions on the whole screen; the Markdown is then written as plain text, as bismuth writes it.',
   ],
 }
 
@@ -138,10 +139,12 @@ async function fetch({ values }: { values: CliValues }): Promise<void> {
   for (const r of results) log.info(`  ${r.rkey}  ${r.title}`)
 }
 
-export async function runCLI(argv: string[] = process.argv.slice(2)): Promise<void> {
+export async function runCLI(args: string[] = process.argv.slice(2)): Promise<void> {
+  const command = takeTuiCommand(args)
+  let { argv } = command
   // Nothing to do and a person at the terminal: ask, then run what they chose.
   if (argv.length === 0 && process.stdin.isTTY && !isNonInteractive()) {
-    await startTui()
+    await startTui(command.fullScreen ? { fullScreen: true, title: 'Bismuth' } : {})
     try {
       argv = await runWizard()
     } finally {

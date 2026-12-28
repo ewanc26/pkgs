@@ -23,6 +23,7 @@ const MAX_DESCRIPTION_LENGTH = 300
 
 export const spec: CliSpec = {
   name: 'geode',
+  tui: 'Geode',
   summary: 'Import a ZIP of images, or a single image, as a Colibri Social emoji pack',
   usage: ['-i <emoji.zip or image> [options]'],
   options: [

@@ -23,6 +23,7 @@ import { runWizard } from './wizard.js';
 
 export const spec: CliSpec = {
   name: 'opal',
+  tui: 'Opal',
   summary: 'Convert microblog posts to Bluesky posts',
   usage: ['--source <platform> -i <path> [options]', '--source <platform> -i <path> --publish [--handle <handle>]'],
   options: [

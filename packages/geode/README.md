@@ -40,6 +40,11 @@ pnpm dlx @ewanc26/geode --help
 geode --input <emoji.zip or image> [options]
 ```
 
+`geode tui` runs the same prompts and progress on the whole screen. PgUp and
+PgDn scroll what has been printed, and the last 10,000 lines are printed to your
+terminal on closing. It takes the same options, and wherever `geode` would print
+plain text, so does `geode tui`.
+
 | Option | Description |
 | --- | --- |
 | `--input`, `-i` | A ZIP of images, or one image to import as a single emoji (required) |

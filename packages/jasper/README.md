@@ -48,3 +48,8 @@ to resume.
 
 Pipes, CI, `--non-interactive` and `--no-tui` keep the plain output. The interface
 needs Node 22 or later.
+
+`jasper tui` runs the same menus, prompts and progress on the whole screen.
+PgUp and PgDn scroll what has been printed, and the last 10,000 lines are
+printed to your terminal on closing. It takes the same options, and wherever
+`jasper` would print plain text, so does `jasper tui`.
