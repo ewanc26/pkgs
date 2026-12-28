@@ -9,6 +9,16 @@ import { reportWorking } from './status.js';
 import type { Tui, TuiOptions } from './index.js';
 
 let active: Tui | null = null;
+let screen: Pick<TuiOptions, 'fullScreen' | 'title'> = {};
+
+/** How the next interface is drawn: set by `<tool> tui`. */
+export function setScreen(options: Pick<TuiOptions, 'fullScreen' | 'title'>): void {
+  screen = options;
+}
+
+export function screenOptions(): Pick<TuiOptions, 'fullScreen' | 'title'> {
+  return screen;
+}
 
 /** The running interface, or null in plain mode. */
 export function getTui(): Tui | null {
@@ -24,7 +34,7 @@ export async function startTui(options: TuiOptions = {}): Promise<Tui | null> {
   if (active || !shouldUseTui()) return active;
   try {
     const { createTui } = await import('./index.js');
-    active = createTui(options);
+    active = createTui({ ...screen, ...options });
   } catch (error) {
     console.warn(
       `Terminal interface unavailable (${(error as Error).message}); continuing in plain mode.`,
