@@ -1,7 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import * as path from 'path';
-import { resumeCommand } from '../lib/cli.js';
+import { resumeCommand, toArgs } from '../lib/cli.js';
 import { listenBrainzSnapshotDir } from '../lib/listenbrainz.js';
 
 const self = ['/home/me/malachite/dist/malachite.mjs'];
@@ -17,6 +17,12 @@ describe('resume command for a terminal restart', () => {
   it('comes back on the full screen when it was run as malachite tui', () => {
     assert.deepEqual(resumeCommand({ tui: true, mode: 'tidy' }, self, {}), [...self, 'tui', '--mode', 'tidy']);
     assert.deepEqual(resumeCommand({ tui: false, mode: 'tidy' }, self, {}), [...self, '--mode', 'tidy']);
+  });
+
+  it('stays in plain text when --no-tui was given', () => {
+    const args = toArgs({ mode: 'tidy', 'no-tui': true });
+    assert.ok(resumeCommand({ ...args, tui: true }, self, {})!.includes('--no-tui'));
+    assert.ok(!resumeCommand(toArgs({ mode: 'tidy' }), self, {})!.includes('--no-tui'));
   });
 
   it('skips a question only once it was answered yes', () => {

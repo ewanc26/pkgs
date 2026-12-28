@@ -36,6 +36,8 @@ export interface TuiOptions {
 }
 
 export interface Tui {
+  /** Whether it has the whole terminal, and so wraps the log itself. */
+  readonly fullScreen?: boolean;
   select<T>(message: string, options: SelectOption<T>[], initial?: number): Promise<T>;
   input(
     message: string,
@@ -133,6 +135,7 @@ export function createTui(options: TuiOptions = {}): Tui {
   }
 
   return {
+    fullScreen,
     async select<T>(message: string, choices: SelectOption<T>[], initial = 0) {
       const index = await ask<number>(
         (id, done) => ({ kind: 'select', id, message, options: choices, initial, done }),

@@ -39,7 +39,10 @@ export async function browserSignIn<S extends SignedIn<unknown>>(store: AccountS
   try {
     const session = await store.login(handle, {
       onAuthUrl: (url) => {
-        log.info(`If your browser doesn't open, visit:\n  ${url}`);
+        // Full screen wraps the log itself, which would break the address when
+        // copied: there it is also a link (OSC 8), whole on every row.
+        const shown = tui?.fullScreen ? `\u001b]8;;${url}\u0007${url}\u001b]8;;\u0007` : url;
+        log.info(`If your browser doesn't open, visit:\n  ${shown}`);
         tui?.status('Waiting for you to approve the sign-in in your browser…');
       },
     });
