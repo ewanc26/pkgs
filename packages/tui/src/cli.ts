@@ -55,6 +55,8 @@ export interface CliSpec {
   allowPositionals?: boolean;
   /** Offer `<name> tui`, the same tool on the full screen under this heading. */
   tui?: string;
+  /** What the help says `<name> tui` does, where the usual description does not fit. */
+  tuiNote?: string;
   examples?: Array<{ note?: string; command: string }>;
   /** Paragraphs after the examples. */
   notes?: string[];
@@ -242,7 +244,7 @@ export function renderHelp(spec: CliSpec, columns = 80): string {
     }
     out.pop();
   }
-  const tuiNote = `${spec.name} tui draws on the whole screen: PgUp and PgDn scroll what has been printed, and the last 10,000 lines are printed to the terminal on closing. Where ${spec.name} would use plain text, so does ${spec.name} tui.`;
+  const tuiNote = spec.tuiNote ?? `${spec.name} tui draws on the whole screen: PgUp and PgDn scroll what has been printed, and the last 10,000 lines are printed to the terminal on closing. Where ${spec.name} would use plain text, so does ${spec.name} tui.`;
   for (const note of [...(spec.notes ?? []), ...(spec.tui ? [tuiNote] : [])]) out.push('', wrap(note, columns, 0).join('\n'));
   out.push('', heading('Support:'), ...SUPPORT_LINKS.map((l) => `  ${l}`));
   return out.join('\n');

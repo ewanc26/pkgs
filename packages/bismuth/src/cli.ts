@@ -36,7 +36,7 @@ const formats = FORMATS.map((f) => f.value).join(', ')
 export const spec: CliSpec = {
   name: 'bismuth',
   summary: `Convert ATProto rich-text documents to Markdown (${formats})`,
-  usage: ['[options] [file]', 'fetch --did <did> --rkey <rkey> [options]', 'tui [options] [file]'],
+  usage: ['[options] [file]', 'fetch --did <did> --rkey <rkey> [options]', 'tui'],
   allowPositionals: true,
   options: [
     { name: 'frontmatter', short: 'f', type: 'boolean', description: 'Start the Markdown with YAML front matter from the document' },
@@ -54,7 +54,7 @@ export const spec: CliSpec = {
     `bismuth fetch: saves every document in a publication as Markdown (see bismuth fetch --help).`,
     'Without a file, bismuth reads JSON piped to it.',
     'Run bismuth with no arguments in a terminal to be asked what to convert.',
-    'bismuth tui asks the same questions on the whole screen; the Markdown is then written as plain text, as bismuth writes it.',
+    'bismuth tui, on its own, asks the same questions on the whole screen; the Markdown is then written as plain text, as bismuth writes it.',
   ],
 }
 
