@@ -26,6 +26,7 @@ const PUBLICATION = 'Publication'
 
 export const spec: CliSpec = {
   name: 'rock-tumbl',
+  tui: 'Rock Tumbl',
   summary: 'Convert Tumblr exports to Standard.site documents',
   usage: ['-i <archive.zip|export-dir> -s <publication-url|at-uri> [options]'],
   options: [

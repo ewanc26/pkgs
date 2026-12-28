@@ -122,3 +122,8 @@ Run `opal` with no arguments in a terminal for a guided flow: choose the export,
 drag in the file, then preview, convert or publish. Publishing shows a progress
 bar and a countdown during rate-limit waits. Pipes, CI, `--non-interactive` and
 `--no-tui` keep the plain output. The interface needs Node 22 or later.
+
+`opal tui` runs the same menus, prompts and progress on the whole screen.
+PgUp and PgDn scroll what has been printed, and the last 10,000 lines are
+printed to your terminal on closing. It takes the same options, and wherever
+`opal` would print plain text, so does `opal tui`.

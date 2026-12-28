@@ -47,3 +47,6 @@ which publication to fetch. Piping works as before.
 
 Pipes, CI, `--non-interactive` and `--no-tui` keep the plain output. The interface
 needs Node 22 or later.
+
+`bismuth tui` asks the same questions on the whole screen. The Markdown is then
+written as plain text, as `bismuth` writes it, so pipes and `-o` work as before.

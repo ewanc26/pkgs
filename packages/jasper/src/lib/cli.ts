@@ -10,6 +10,7 @@ const DAILY = "Daily limit";
 
 export const spec: CliSpec = {
   name: "jasper",
+  tui: "Jasper",
   summary: `Import Instagram photos to ${TARGETS.map((t) => t.label).join(" or ")}`,
   usage: ["-i <export.zip|dir> [--target <platform>] [options]", "--resume [--session <n>]"],
   options: [

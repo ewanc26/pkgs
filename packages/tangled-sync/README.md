@@ -50,3 +50,6 @@ Scheduled and piped runs behave as before.
 
 Pipes, CI, `--non-interactive` and `--no-tui` keep the plain output. The interface
 needs Node 22 or later.
+
+`tangled-sync tui` asks its questions on the whole screen, then closes it and
+syncs in plain text, so that Ctrl+C can still interrupt git.

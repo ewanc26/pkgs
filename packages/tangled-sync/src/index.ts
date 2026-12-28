@@ -19,6 +19,7 @@ dotenv.config();
 
 export const spec: CliSpec = {
   name: "tangled-sync",
+  tui: "Tangled Sync",
   summary: "Mirror your GitHub repositories to Tangled",
   usage: ["[--dry-run] [--force]"],
   options: [
