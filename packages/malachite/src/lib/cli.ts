@@ -227,6 +227,7 @@ export function toArgs(values: CliValues): CommandLineArgs {
   }
   const unresolvedApple = unresolvedAppleAction(str('unresolved-apple'), bool('allow-unresolved-apple'));
   return {
+    'no-tui': bool('no-tui'),
     handle: str('handle'),
     input: str('input'),
     'spotify-input': str('spotify-input'),

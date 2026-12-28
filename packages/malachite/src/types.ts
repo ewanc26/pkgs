@@ -41,6 +41,8 @@ export interface CommandLineArgs {
   help?: boolean;
   /** Run as `malachite tui`: a restart comes back on the full screen. */
   tui?: boolean;
+  /** Read by the interface from the command line itself; kept so a restart has it. */
+  'no-tui'?: boolean;
   
   // Authentication
   handle?: string;
