@@ -26,7 +26,7 @@ await runCLI();
 `,
     );
     const fd = openSync(out, 'w');
-    const env: NodeJS.ProcessEnv = { ...process.env, HOME: dir, USERPROFILE: dir, TERM: 'xterm-256color', NO_PROGRAM_STATUS: '1' };
+    const env: NodeJS.ProcessEnv = { ...process.env, HOME: dir, USERPROFILE: dir, EWANC26_STATE_DIR: join(dir, 'state'), TERM: 'xterm-256color', NO_PROGRAM_STATUS: '1' };
     delete env.CI;
     const { status } = spawnSync(process.execPath, [script], { input, env, stdio: ['pipe', fd, fd], timeout: 30_000 });
     closeSync(fd);
@@ -37,7 +37,7 @@ await runCLI();
     const { status, output } = run(['tui'], { input: '\u0003' });
     assert.equal(status, 130);
     assert.match(output, /what would you like to do/);
-    assert.ok(output.includes(ENTER_SCREEN));
+    assert.ok(output.includes(ENTER_SCREEN) && output.includes(LEAVE_SCREEN));
     assert.ok(output.lastIndexOf(LEAVE_SCREEN) > output.lastIndexOf(ENTER_SCREEN));
   });
 
@@ -52,6 +52,12 @@ await runCLI();
     const { status, output } = run(['tui', '--clear-all-caches']);
     assert.equal(status, 0);
     assert.ok(output.lastIndexOf('All caches cleared') > output.lastIndexOf(LEAVE_SCREEN));
+    assert.ok(output.includes(ENTER_SCREEN));
+  });
+
+  it('allows for the -- that pnpm passes on', () => {
+    const { status, output } = run(['--', 'tui', '--clear-all-caches']);
+    assert.equal(status, 0);
     assert.ok(output.includes(ENTER_SCREEN));
   });
 
