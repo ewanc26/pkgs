@@ -175,7 +175,7 @@ export const spec: CliSpec = {
     `Modes: ${MODES.map((m) => `${m.value} (${m.hint.charAt(0).toLowerCase()}${m.hint.slice(1)})`).join('; ')}.`,
     'Rate limits are worked out from your PDS as the import runs. Ctrl+C stops after the batch in flight; run the same command again to carry on.',
     'Run malachite with no arguments in a terminal to be asked for everything.',
-    'malachite tui does the same on the whole screen: PgUp and PgDn scroll what has been printed, and it is printed again to the terminal at the end. Where malachite would use plain text, so does malachite tui.',
+    'malachite tui does the same on the whole screen: PgUp and PgDn scroll what has been printed, and the last 10,000 lines are printed to the terminal at the end. Where malachite would use plain text, so does malachite tui.',
   ],
 };
 
@@ -278,6 +278,8 @@ export function toArgs(values: CliValues): CommandLineArgs {
 /** Flags a restart leaves out: one-off actions, starting over, and secrets Rex would store in plain text. */
 const NOT_RESUMED = new Set<string>([
   'fresh', 'clear-cache', 'clear-all-caches', 'clear-credentials', 'lastfm-api-key', 'listenbrainz-token',
+  // A subcommand rather than a flag, so it goes back before the flags.
+  'tui',
   // Derived from --unresolved-apple, which is passed on.
   'allow-unresolved-apple',
 ]);
@@ -310,7 +312,7 @@ export function resumeCommand(
     flags.push(`--${name}`);
     if (value !== true) flags.push(String(value));
   }
-  return [...self, ...flags];
+  return [...self, ...(args.tui ? ['tui'] : []), ...flags];
 }
 
 /**
@@ -669,7 +671,7 @@ async function main({ values }: { values: CliValues }, fullScreen: boolean): Pro
   let listenbrainzTempFile: string | null = null;
   try {
     registerKillswitch();
-    let args = toArgs(values);
+    let args: CommandLineArgs = { ...toArgs(values), tui: fullScreen };
     await startTui(fullScreen ? { fullScreen, title: 'Malachite' } : {});
 
     if (!hasTask(args)) {
@@ -1711,6 +1713,7 @@ export function runCLI(argv: string[] = process.argv.slice(2)): Promise<void> {
     return Promise.resolve();
   }
   // `tui` asks for the full screen; everything after it is read as usual.
-  const fullScreen = argv[0] === 'tui';
-  return runCli({ ...spec, version: VERSION }, (cli) => main(cli, fullScreen), fullScreen ? argv.slice(1) : argv);
+  const rest = argv[0] === '--' ? argv.slice(1) : argv; // pnpm passes one on
+  const fullScreen = rest[0] === 'tui';
+  return runCli({ ...spec, version: VERSION }, (cli) => main(cli, fullScreen), fullScreen ? rest.slice(1) : argv);
 }

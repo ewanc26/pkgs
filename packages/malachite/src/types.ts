@@ -39,6 +39,8 @@ export interface PlayRecord {
 export interface CommandLineArgs {
   // Help
   help?: boolean;
+  /** Run as `malachite tui`: a restart comes back on the full screen. */
+  tui?: boolean;
   
   // Authentication
   handle?: string;
