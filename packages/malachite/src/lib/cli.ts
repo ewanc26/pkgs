@@ -97,7 +97,7 @@ const deprecated = (name: string, short?: string): OptionSpec => ({
 export const spec: CliSpec = {
   name: 'malachite',
   summary: 'Import your listening history to Teal (fm.teal.feed.play)',
-  usage: ['-i <export> [-m <mode>] [options]', '-m deduplicate | polish | cleanup | tidy [options]'],
+  usage: ['-i <export> [-m <mode>] [options]', '-m deduplicate | polish | cleanup | tidy [options]', 'tui [options]'],
   options: [
     {
       name: 'mode', short: 'm', type: 'string', value: 'mode',
@@ -175,6 +175,7 @@ export const spec: CliSpec = {
     `Modes: ${MODES.map((m) => `${m.value} (${m.hint.charAt(0).toLowerCase()}${m.hint.slice(1)})`).join('; ')}.`,
     'Rate limits are worked out from your PDS as the import runs. Ctrl+C stops after the batch in flight; run the same command again to carry on.',
     'Run malachite with no arguments in a terminal to be asked for everything.',
+    'malachite tui does the same on the whole screen: PgUp and PgDn scroll what has been printed, and it is printed again to the terminal at the end. Where malachite would use plain text, so does malachite tui.',
   ],
 };
 
@@ -662,14 +663,14 @@ async function canonicalizeWithLog(
   return result.records;
 }
 
-async function main({ values }: { values: CliValues }): Promise<void> {
+async function main({ values }: { values: CliValues }, fullScreen: boolean): Promise<void> {
   if (await runAccountCommand(oauth, spec.name, values)) return;
   let lastfmTempFile: string | null = null;
   let listenbrainzTempFile: string | null = null;
   try {
     registerKillswitch();
     let args = toArgs(values);
-    await startTui();
+    await startTui(fullScreen ? { fullScreen, title: 'Malachite' } : {});
 
     if (!hasTask(args)) {
       if (isNonInteractive()) {
@@ -1709,5 +1710,7 @@ export function runCLI(argv: string[] = process.argv.slice(2)): Promise<void> {
     process.exitCode = 2;
     return Promise.resolve();
   }
-  return runCli({ ...spec, version: VERSION }, main, argv);
+  // `tui` asks for the full screen; everything after it is read as usual.
+  const fullScreen = argv[0] === 'tui';
+  return runCli({ ...spec, version: VERSION }, (cli) => main(cli, fullScreen), fullScreen ? argv.slice(1) : argv);
 }
