@@ -6,8 +6,10 @@ import { closeSync, mkdtempSync, openSync, readFileSync, rmSync, writeFileSync }
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { PassThrough } from 'node:stream';
+import { browserSignIn } from '../accounts.js';
 import { createTui } from '../index.js';
 import { textRows, visibleRange } from '../layout.js';
+import { setTui } from '../session.js';
 
 const ENTER_SCREEN = '\u001b[?1049h';
 const LEAVE_SCREEN = '\u001b[?1049l';
@@ -199,6 +201,37 @@ describe('full screen at a fake terminal', () => {
     assert.doesNotMatch(term.output(), /hunter2|secret/);
     assert.match(term.output(), /••••/);
     await tui.close();
+  });
+
+  // A wrapped address copies with line breaks in it, so it has to stay a link.
+  it('keeps a long sign-in address one link on every row it wraps to', async () => {
+    const term = terminal(20);
+    const tui = createTui({ fullScreen: true, stdin: term.stdin, stdout: term.stdout });
+    const url = `https://pds.example/oauth/authorize?request_uri=${'abcdefghij'.repeat(25)}&end`;
+    setTui(tui);
+    try {
+      await browserSignIn(
+        {
+          storePath: '/dev/null',
+          login: async (_handle, options) => {
+            term.clear();
+            options?.onAuthUrl?.(url);
+            await tick();
+            const links = [...term.output().matchAll(/\u001b\]8;;([^\u0007\u001b]+)(?:\u0007|\u001b\\)(.*?)\u001b\]8;;(?:\u0007|\u001b\\)/g)];
+            assert.ok(links.length > 1, 'wrapped over several rows');
+            assert.ok(links.every((link) => link[1] === url), 'every row links to the whole address');
+            return { did: 'did:plc:a', client: null };
+          },
+          restore: async () => null,
+          listAccounts: async () => [],
+          logout: async () => null,
+        },
+        'a.example',
+      );
+    } finally {
+      setTui(null);
+      await tui.close();
+    }
   });
 
   it('shows the log under the title and scrolls it', async () => {
