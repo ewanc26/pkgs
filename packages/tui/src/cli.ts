@@ -11,7 +11,7 @@ import { parseArgs } from 'node:util';
 import chalk from 'chalk';
 import { levelFromFlags, log, Logger, setGlobalLogger } from './log.js';
 import { NonInteractiveError, setProgramName } from './prompt.js';
-import { stopTui } from './session.js';
+import { setScreen, stopTui } from './session.js';
 import { reportFailure, startStatus } from './status.js';
 
 /** One thing a tool offers (a source, mode or target), shown in menus, help and web pages. */
@@ -53,6 +53,8 @@ export interface CliSpec {
   /** Add the sign-in flags (--handle, --login, --logout, --accounts). */
   signIn?: boolean;
   allowPositionals?: boolean;
+  /** Offer `<name> tui`, the same tool on the full screen under this heading. */
+  tui?: string;
   examples?: Array<{ note?: string; command: string }>;
   /** Paragraphs after the examples. */
   notes?: string[];
@@ -178,6 +180,12 @@ export function parseCli(spec: CliSpec, argv: string[]): ParsedCli {
   return { values, positionals: parsed.positionals, notices };
 }
 
+/** Split off a leading `tui`, which asks for the full screen. */
+export function takeTuiCommand(argv: string[]): { fullScreen: boolean; argv: string[] } {
+  const rest = argv[0] === '--' ? argv.slice(1) : argv; // pnpm passes one on
+  return rest[0] === 'tui' ? { fullScreen: true, argv: rest.slice(1) } : { fullScreen: false, argv };
+}
+
 function wrap(text: string, width: number, indent: number): string[] {
   const lines: string[] = [];
   let line = '';
@@ -203,6 +211,7 @@ export function renderHelp(spec: CliSpec, columns = 80): string {
   const heading = (text: string) => chalk.bold(text);
   const out: string[] = [`${chalk.bold(spec.name)} — ${spec.summary}`, '', heading('Usage:')];
   for (const usage of spec.usage) out.push(`  ${spec.name} ${usage}`);
+  if (spec.tui) out.push(`  ${spec.name} tui [options]`);
 
   const shown = allOptions(spec).filter((o) => !o.hidden && !o.removed);
   const width = Math.min(34, Math.max(...shown.map((o) => label(o).length)) + 2);
@@ -233,7 +242,8 @@ export function renderHelp(spec: CliSpec, columns = 80): string {
     }
     out.pop();
   }
-  for (const note of spec.notes ?? []) out.push('', wrap(note, columns, 0).join('\n'));
+  const tuiNote = `${spec.name} tui draws on the whole screen: PgUp and PgDn scroll what has been printed, and the last 10,000 lines are printed to the terminal on closing. Where ${spec.name} would use plain text, so does ${spec.name} tui.`;
+  for (const note of [...(spec.notes ?? []), ...(spec.tui ? [tuiNote] : [])]) out.push('', wrap(note, columns, 0).join('\n'));
   out.push('', heading('Support:'), ...SUPPORT_LINKS.map((l) => `  ${l}`));
   return out.join('\n');
 }
@@ -255,9 +265,11 @@ export async function runCli(
   argv: string[] = process.argv.slice(2),
 ): Promise<void> {
   setProgramName(spec.name);
+  const command = spec.tui ? takeTuiCommand(argv) : { fullScreen: false, argv };
+  setScreen(command.fullScreen ? { fullScreen: true, title: spec.tui } : {});
   let cli: ParsedCli;
   try {
-    cli = parseCli(spec, argv);
+    cli = parseCli(spec, command.argv);
   } catch (error) {
     if (!(error instanceof CliUsageError)) throw error;
     return reportUsageError(spec.name, error);
