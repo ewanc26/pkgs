@@ -38,6 +38,12 @@ describe('the tui command', () => {
     process.exitCode = 0;
   });
 
+  it('lets a tool describe its own full screen', () => {
+    const help = strip(renderHelp({ ...spec, tuiNote: 'demo tui only asks there.' }));
+    assert.match(help, /only asks there/);
+    assert.doesNotMatch(help, /whole screen/);
+  });
+
   it('is listed in the help of a tool that offers it', () => {
     const help = strip(renderHelp(spec));
     assert.match(help, /demo tui \[options\]/);
