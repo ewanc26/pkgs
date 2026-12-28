@@ -139,9 +139,18 @@ async function fetch({ values }: { values: CliValues }): Promise<void> {
   for (const r of results) log.info(`  ${r.rkey}  ${r.title}`)
 }
 
+// What may follow `tui`: nothing that says what to convert.
+const WITH_TUI = new Set(['-h', '--help', '--version', '--no-tui', '--non-interactive'])
+
 export async function runCLI(args: string[] = process.argv.slice(2)): Promise<void> {
   const command = takeTuiCommand(args)
   let { argv } = command
+  // The full screen is for the questions: anything given with it would be half used.
+  if (command.fullScreen && argv.some((arg) => !WITH_TUI.has(arg))) {
+    console.error('bismuth: bismuth tui takes no file or options; it asks for them. Leave out "tui" to use them.')
+    process.exitCode = 2
+    return
+  }
   // Nothing to do and a person at the terminal: ask, then run what they chose.
   if (argv.length === 0 && process.stdin.isTTY && !isNonInteractive()) {
     await startTui(command.fullScreen ? { fullScreen: true, title: 'Bismuth' } : {})

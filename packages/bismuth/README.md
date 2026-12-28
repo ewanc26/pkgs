@@ -49,4 +49,5 @@ Pipes, CI, `--non-interactive` and `--no-tui` keep the plain output. The interfa
 needs Node 22 or later.
 
 `bismuth tui` asks the same questions on the whole screen. The Markdown is then
-written as plain text, as `bismuth` writes it, so pipes and `-o` work as before.
+written as plain text, as `bismuth` writes it. It takes no file or options: it asks
+for them. To convert a file called `tui`, run `bismuth ./tui`.
