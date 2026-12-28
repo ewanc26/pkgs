@@ -230,6 +230,75 @@ describe('full screen at a fake terminal', () => {
     await tui.close();
   });
 
+  const PAGE_UP = '\u001b[5~';
+
+  async function scrolledBack() {
+    const term = terminal(12);
+    const tui = createTui({ fullScreen: true, stdin: term.stdin, stdout: term.stdout });
+    void tui.confirm('Go on?');
+    for (let i = 1; i <= 40; i++) console.log(`entry-${i}.`);
+    await tick();
+    const press = async (keys: string) => {
+      (term.stdin as unknown as PassThrough).write(keys);
+      await tick();
+    };
+    return { term, tui, press };
+  }
+
+  it('follows new lines again once everything fits', async () => {
+    const { term, tui, press } = await scrolledBack();
+    await press(PAGE_UP);
+    term.resize(60);
+    await tick();
+    term.clear();
+    for (let i = 41; i <= 120; i++) console.log(`entry-${i}.`);
+    await tick();
+    assert.match(term.output(), /entry-120\./);
+    await tui.close();
+  });
+
+  it('keeps its place while a small screen hides the log', async () => {
+    const { term, tui, press } = await scrolledBack();
+    await press(PAGE_UP);
+    term.resize(3);
+    await tick();
+    term.resize(12);
+    await tick();
+    term.clear();
+    console.log('entry-41.');
+    await tick();
+    assert.match(term.output(), /newer \(PgDn\)/);
+    assert.doesNotMatch(term.output(), /entry-41\./);
+    await tui.close();
+  });
+
+  it('moves a page for each of two presses read at once', async () => {
+    const newer = async (presses: string[]) => {
+      const { term, tui, press } = await scrolledBack();
+      for (const keys of presses) await press(keys);
+      term.clear();
+      console.log('entry-41.');
+      await tick();
+      const count = /↓ (\d+) newer/.exec(term.output())?.[1];
+      await tui.close();
+      return count;
+    };
+    assert.equal(await newer([PAGE_UP + PAGE_UP]), await newer([PAGE_UP, PAGE_UP]));
+  });
+
+  it('leaves the log its rows under a progress bar', async (t) => {
+    const term = terminal(20);
+    const tui = createTui({ fullScreen: true, stdin: term.stdin, stdout: term.stdout });
+    t.after(() => tui.close()); // or the progress timer keeps a failed run alive
+    for (const n of [1, 2, 3]) console.log(`context-${n}.`);
+    tui.progress({ label: 'Importing', done: 1, total: 10 });
+    void tui.select('Pick', choices);
+    await tick();
+    term.resize(14);
+    await tick();
+    for (const n of [1, 2, 3]) assert.match(term.output(), new RegExp(`context-${n}\\.`));
+  });
+
   it('keeps a long list and the latest log lines on one screen', async () => {
     const term = terminal(16);
     const tui = createTui({ fullScreen: true, stdin: term.stdin, stdout: term.stdout });
