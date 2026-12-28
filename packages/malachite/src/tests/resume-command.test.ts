@@ -14,6 +14,11 @@ describe('resume command for a terminal restart', () => {
     );
   });
 
+  it('comes back on the full screen when it was run as malachite tui', () => {
+    assert.deepEqual(resumeCommand({ tui: true, mode: 'tidy' }, self, {}), [...self, 'tui', '--mode', 'tidy']);
+    assert.deepEqual(resumeCommand({ tui: false, mode: 'tidy' }, self, {}), [...self, '--mode', 'tidy']);
+  });
+
   it('skips a question only once it was answered yes', () => {
     assert.ok(!resumeCommand({ mode: 'deduplicate' }, self, {})!.includes('--yes'));
     assert.ok(resumeCommand({ mode: 'deduplicate', yes: true }, self, {})!.includes('--yes'));
