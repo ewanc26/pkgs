@@ -4,7 +4,7 @@ import { com } from '@bsky/sdk/lexicons'
 import type { PlayRecord, Config, CommandLineArgs, PublishResult, UnresolvedAppleAction } from '../types.js';
 import { MALACHITE_MODES, malachiteModeNeeds, type ImportMode, type Offering } from '@ewanc26/croft-click-core';
 import { runAccountCommand } from '@ewanc26/tui/accounts';
-import { CliUsageError, runCli, standardOptions, type CliSpec, type CliValues, type OptionSpec } from '@ewanc26/tui/cli';
+import { CliUsageError, runCli, standardOptions, takeTuiCommand, type CliSpec, type CliValues, type OptionSpec } from '@ewanc26/tui/cli';
 import { chooseOutcome, input, select } from '@ewanc26/tui/prompt';
 import { authenticate, listAccounts, oauth, resolveIdentity } from './auth.js';
 import { parseLastFmCsv, convertToPlayRecord, fetchLastFmToTempFile } from '../lib/csv.js';
@@ -1714,7 +1714,6 @@ export function runCLI(argv: string[] = process.argv.slice(2)): Promise<void> {
     return Promise.resolve();
   }
   // `tui` asks for the full screen; everything after it is read as usual.
-  const rest = argv[0] === '--' ? argv.slice(1) : argv; // pnpm passes one on
-  const fullScreen = rest[0] === 'tui';
-  return runCli({ ...spec, version: VERSION }, (cli) => main(cli, fullScreen), fullScreen ? rest.slice(1) : argv);
+  const command = takeTuiCommand(argv);
+  return runCli({ ...spec, version: VERSION }, (cli) => main(cli, command.fullScreen), command.argv);
 }
