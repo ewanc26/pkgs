@@ -46,6 +46,15 @@ describe('LogBuffer', () => {
     );
   });
 
+  it('disarms a terminal command that is never ended', () => {
+    const log = new LogBuffer();
+    log.add('stdout', 'a\u001b]52;c;Zm9v\nb\u001b]8;;http://x\n');
+    assert.deepEqual(
+      log.lines.map((line) => line.text),
+      ['a52;c;Zm9v', 'b8;;http://x'],
+    );
+  });
+
   it('keeps only the newest lines and says how many went', () => {
     const log = new LogBuffer(2);
     for (const n of [1, 2, 3]) log.add('stdout', `${n}\n`);
