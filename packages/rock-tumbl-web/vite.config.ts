@@ -1,4 +1,4 @@
-import adapter from '@sveltejs/adapter-vercel';
+import adapter from '@sveltejs/adapter-cloudflare';
 import tailwindcss from '@tailwindcss/vite';
 import { sveltekit } from '@sveltejs/kit/vite';
 import { defineConfig } from 'vite';
@@ -15,7 +15,7 @@ export default defineConfig({
 			// The upload arrives through croft.click's proxy, so its Origin is croft.click,
 			// not the host this deployment sees.
 			csrf: { trustedOrigins: ['https://croft.click'] },
-			adapter: adapter({ runtime: 'nodejs22.x' })
+			adapter: adapter()
 		})],
 
 	server: {
