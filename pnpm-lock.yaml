@@ -6036,8 +6036,8 @@ packages:
   tar-stream@3.1.7:
     resolution: {integrity: sha512-qJj60CXt7IU1Ffyc3NJMjh6EkuCFej46zUqJ4J7pqYlThyd9bO0XBTmcOIhSzZJVWfsLks0+nle/j538YAW9RQ==}
 
-  tar@8.1.4:
-    resolution: {integrity: sha512-ECla8hXoVFtWxeDk4vZe7841EcAwLBP+W6YqKHZ95O+GEiyw5xI94UF6fKe4jTg+fa+njyf2iaBLtpn3zzPx/g==}
+  tar@8.2.3:
+    resolution: {integrity: sha512-we+Kl9CewW7UKfWyucbG0RaTM19pAroyV7nb1+/nW39rv04rj3Re08IAdsSACxGDbQLWbwTDuToWT0nWVJHBeQ==}
     engines: {node: '>=22'}
 
   terminal-size@4.0.1:
@@ -7510,7 +7510,7 @@ snapshots:
       node-fetch: 2.7.0
       nopt: 8.1.0
       semver: 7.8.6
-      tar: 8.1.4
+      tar: 8.2.3
     transitivePeerDependencies:
       - encoding
       - supports-color
@@ -11176,7 +11176,7 @@ snapshots:
       - bare-abort-controller
       - react-native-b4a
 
-  tar@8.1.4: {}
+  tar@8.2.3: {}
 
   terminal-size@4.0.1: {}
 
