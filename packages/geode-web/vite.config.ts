@@ -1,4 +1,4 @@
-import adapter from '@sveltejs/adapter-vercel';
+import adapter from '@sveltejs/adapter-cloudflare';
 import tailwindcss from '@tailwindcss/vite';
 import { sveltekit } from '@sveltejs/kit/vite';
 import { defineConfig } from 'vite';
@@ -14,7 +14,7 @@ export default defineConfig({
 		sveltekit({
 			// Served at croft.click/geode: croft.click proxies this path here.
 			paths: { base: '/geode' },
-			adapter: adapter({ runtime: 'nodejs22.x' })
+			adapter: adapter()
 		})
 	],
 

@@ -25,5 +25,11 @@
 			"destination": "https://croft.click/geode/:path*",
 			"permanent": true
 		}
-	]
+	],
+	"git": {
+		"deploymentEnabled": {
+			"*": false,
+			"**": false
+		}
+	}
 }

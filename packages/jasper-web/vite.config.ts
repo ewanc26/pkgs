@@ -1,4 +1,4 @@
-import adapter from '@sveltejs/adapter-vercel';
+import adapter from '@sveltejs/adapter-cloudflare';
 import tailwindcss from '@tailwindcss/vite';
 import { sveltekit } from '@sveltejs/kit/vite';
 import { defineConfig, type Plugin } from 'vite';
@@ -32,7 +32,7 @@ export default defineConfig({
 	plugins: [jasperBrowserModules, tailwindcss(), sveltekit({
 			// Served at croft.click/jasper: croft.click proxies this path here.
 			paths: { base: '/jasper' },
-			adapter: adapter({ runtime: 'nodejs22.x' })
+			adapter: adapter()
 		})],
 
 	server: {
