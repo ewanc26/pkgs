@@ -1,0 +1,8 @@
+{
+	// Routed on croft.click/client-metadata.json in Cloudflare; no
+	// route is declared here so deploying leaves routing alone.
+	"name": "croft-client-metadata",
+	"main": "worker.js",
+	"compatibility_date": "2026-12-30",
+	"workers_dev": false
+}
