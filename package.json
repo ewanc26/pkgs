@@ -22,6 +22,7 @@
     "py:check": "python3 -m py_compile packages/*/main.py packages/*/src/*.py 2>/dev/null || echo 'Some Python files have syntax errors'",
     "py:install": "pip install -r packages/llm-analyser/requirements.txt"
   },
+  "packageManager": "pnpm@10.34.9",
   "engines": {
     "node": "24.x",
     "pnpm": ">=9"
