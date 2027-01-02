@@ -2,8 +2,7 @@
 	"git": {
 		"deploymentEnabled": {
 			"*": false,
-			"**": false,
-			"main": true
+			"**": false
 		}
 	},
 	"framework": "sveltekit",
