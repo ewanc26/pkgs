@@ -1,0 +1,8 @@
+{
+	// Routed on the legacy <slug>.croft.click hosts in Cloudflare; no
+	// routes are declared here so deploying leaves routing alone.
+	"name": "croft-legacy-redirects",
+	"main": "worker.js",
+	"compatibility_date": "2026-12-30",
+	"workers_dev": false
+}
